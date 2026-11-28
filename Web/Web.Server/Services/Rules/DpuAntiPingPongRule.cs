@@ -31,18 +31,17 @@ namespace Web.Server.Services.Rules
 
             var minutesAgo = context.Telemetry.CreatedAt.AddMinutes(-TIME_WINDOW_MINUTES);
 
-            // Get recent telemetry for this train within the time window.
-            var recentTelemetry = await _telemetryRepository
-                .GetRecentsForTrainWithinTimeOffsetAsync(context.Telemetry.TrainID.Value, context.RailroadId, minutesAgo);
+            // Get recent telemetry for this train within the time window, with the current one first.
+            var recentTelemetry = await GetRecentTelemetryAsync(context, minutesAgo);
 
-            if (recentTelemetry == null || recentTelemetry.Count <= 1)
+            recentTelemetry.RemoveAt(0); // Remove the current telemetry being evaluated.
+            recentTelemetry.RemoveAll(t => t.Discarded == true);
+
+            if (recentTelemetry.Count == 0)
             {
-                // Only zero or one previous telemetry exists, so no ping-pong possible.
+                // No earlier telemetry exists, so no ping-pong possible.
                 return TelemetryRuleResult.NotDiscarded();
             }
-
-            recentTelemetry.RemoveAt(0); // Remove the most recent telemetry which is the current one being evaluated.
-            recentTelemetry.RemoveAll(t => t.Discarded == true);
 
             if (await BeaconIdAlreadyUsed(context.Telemetry.BeaconID, recentTelemetry[0].BeaconID, recentTelemetry))
             {
@@ -52,6 +51,31 @@ namespace Web.Server.Services.Rules
 
             // No ping-pong detected.
             return TelemetryRuleResult.NotDiscarded();
+        }
+
+        /// <summary>
+        /// Recent telemetry for the train, newest first, with the telemetry under evaluation at index 0.
+        ///
+        /// When the context names a map pin, history is that pin's own telemetry. Train IDs are reused
+        /// by different trains on one railroad (this happens on CN), and mixing their readings would make
+        /// a train's real move look like a return to a beacon another train passed. Without a map pin,
+        /// falls back to every reading for the train ID on the railroad.
+        /// </summary>
+        private async Task<List<Telemetry>> GetRecentTelemetryAsync(TelemetryRuleContext context, DateTime sinceUtc)
+        {
+            if (context.MapPinId == null)
+            {
+                var byTrainId = await _telemetryRepository
+                    .GetRecentsForTrainWithinTimeOffsetAsync(context.Telemetry.TrainID!.Value, context.RailroadId, sinceUtc);
+
+                return byTrainId is { Count: > 0 } ? byTrainId : [context.Telemetry];
+            }
+
+            // The telemetry under evaluation is not stamped with its map pin until it is accepted,
+            // so the query never returns it and it is placed at the front explicitly.
+            var history = await _telemetryRepository.GetRecentsForMapPinAsync(context.MapPinId.Value, sinceUtc) ?? [];
+
+            return [context.Telemetry, .. history];
         }
 
         private async Task<bool> BeaconIdAlreadyUsed(int newBeaconId, int lastBeaconId, List<Telemetry> recentTelemetry)

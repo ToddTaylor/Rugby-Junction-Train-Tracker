@@ -3425,27 +3425,12 @@ namespace Web.ServerTests.Services
             _mapPinRepositoryMock.Setup(r => r.UpsertAsync(toMapPinBeforeUpdate, It.IsAny<DateTime>()))
                 .ReturnsAsync(toMapPinAfterUpdate);
 
+            // The rule reads the map pin's own accepted readings (the current one is not yet stamped with
+            // the pin): the train went Sussex -> Rugby, and now reports at Sussex again.
             var minutesAgo = telemetry.CreatedAt.AddMinutes(-DpuAntiPingPongRule.TIME_WINDOW_MINUTES);
-            _telemetryRepositoryMock.Setup(r => r.GetRecentsForTrainWithinTimeOffsetAsync(trainID, CNSussexBeacon.Subdivision.RailroadID, minutesAgo))
+            _telemetryRepositoryMock.Setup(r => r.GetRecentsForMapPinAsync(fromMapPin.ID, minutesAgo))
                 .ReturnsAsync(
                 [
-                    new Telemetry
-                    {
-                        TrainID = trainID,
-                        AddressID = addressID21348,
-                        BeaconID = CNSussexBeacon.BeaconID,
-                        Discarded = false,
-                        CreatedAt = telemetry.CreatedAt
-                    },
-                    new Telemetry
-                    {
-                        TrainID = trainID,
-                        AddressID = addressID47622,
-                        BeaconID = CNSussexBeacon.BeaconID,
-                        DiscardReason = DpuAntiPingPongRule.DISCARD_REASON,
-                        Discarded = true,
-                        CreatedAt = telemetry.CreatedAt.AddMinutes(-3)
-                    },
                     new Telemetry
                     {
                         TrainID = trainID,
@@ -3460,7 +3445,7 @@ namespace Web.ServerTests.Services
                         AddressID = addressID47622,
                         BeaconID = CNSussexBeacon.BeaconID,
                         Discarded = false,
-                        CreatedAt = telemetry.CreatedAt
+                        CreatedAt = telemetry.CreatedAt.AddMinutes(-10)
                     },
                 ]);
 
@@ -3620,7 +3605,7 @@ namespace Web.ServerTests.Services
                 .ReturnsAsync(toMapPinAfterUpdate);
 
             var minutesAgo = telemetry.CreatedAt.AddMinutes(-DpuAntiPingPongRule.TIME_WINDOW_MINUTES);
-            _telemetryRepositoryMock.Setup(r => r.GetRecentsForTrainWithinTimeOffsetAsync(trainID, CNJunctionCity.Subdivision.RailroadID, minutesAgo))
+            _telemetryRepositoryMock.Setup(r => r.GetRecentsForMapPinAsync(fromMapPin.ID, minutesAgo))
                 .ReturnsAsync(
                 [
                     new Telemetry

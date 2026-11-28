@@ -90,6 +90,9 @@ Repositories under `Web/Web.Server/Repositories` own EF Core persistence logic. 
 - Treat map pin direction, freshness, and merge behavior as correctness-sensitive.
 - Treat tracked pin persistence as user-specific behavior with expiration semantics.
 - Respect ordered rule execution where rule registration order matters.
+- `TelemetryConsumerService` processes one telemetry message at a time. `MapPinService` reads a map pin, decides the update and writes the whole pin back, so two readings for one train processed together could undo a move to the next beacon.
+- The anti ping-pong rules compare a reading with its map pin's own history (`TelemetryRuleContext.MapPinId`), never with every reading for the address or DPU train ID, because both are reused by different trains.
+- On the map, a tracked train is placed by its live map pin (same ID). The tracked pin's saved beacon is used only when that map pin is not loaded.
 
 ## Planning Checklist For Future Features
 When planning a change, identify:

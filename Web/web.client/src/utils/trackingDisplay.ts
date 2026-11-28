@@ -33,6 +33,55 @@ export function buildTrackingLookup(trackedPins: TrackedPin[]): (pin: MapPin) =>
     };
 }
 
+function addressesOverlap(trackedPin: TrackedPin, mapPin: MapPin): boolean {
+    return Array.isArray(trackedPin.addresses) && Array.isArray(mapPin.addresses) && trackedPin.addresses.some(a =>
+        mapPin.addresses!.some(b => a.id === String(b.addressID) && a.source === b.source)
+    );
+}
+
+function newestFirst(a: MapPin, b: MapPin): number {
+    return new Date(b.lastUpdate).getTime() - new Date(a.lastUpdate).getTime();
+}
+
+/**
+ * Finds the live map pin a tracked pin follows. The map pin with the tracked pin's ID always wins: the server
+ * moves that same map pin from beacon to beacon. Only when it is not loaded does this fall back to a pin with the
+ * same share code, then the most recently updated pin sharing an address. An older pin can share an address
+ * (a second train with the same address ID), and taking it would put the tracked train back where it was.
+ */
+export function findMapPinForTrackedPin(trackedPin: TrackedPin, mapPins: MapPin[]): MapPin | undefined {
+    const byId = mapPins.find(mp => String(mp.id) === String(trackedPin.id));
+    if (byId) return byId;
+
+    if (trackedPin.shareCode) {
+        const byShareCode = mapPins.find(mp => !!mp.shareCode && mp.shareCode === trackedPin.shareCode);
+        if (byShareCode) return byShareCode;
+    }
+
+    return mapPins.filter(mp => addressesOverlap(trackedPin, mp)).sort(newestFirst)[0];
+}
+
+/**
+ * True when the tracked pin's saved location, share code, or addresses no longer match its live map pin.
+ * IDs are compared as strings: the saved location holds strings, and the server sends numbers.
+ */
+export function trackedPinNeedsRefresh(trackedPin: TrackedPin, mapPin: MapPin): boolean {
+    const mapAddresses = Array.isArray(mapPin.addresses)
+        ? mapPin.addresses.map(addr => ({ id: String(addr.addressID), source: addr.source }))
+        : undefined;
+
+    const locationChanged = String(trackedPin.lastBeaconID ?? '') !== String(mapPin.beaconID ?? '')
+        || String(trackedPin.lastSubdivisionID ?? '') !== String(mapPin.subdivisionID ?? '');
+    const shareCodeChanged = !!mapPin.shareCode && trackedPin.shareCode !== mapPin.shareCode;
+    const addressesChanged = !!mapAddresses && (
+        !trackedPin.addresses ||
+        trackedPin.addresses.length !== mapAddresses.length ||
+        trackedPin.addresses.some((a, idx) => a.id !== mapAddresses[idx].id || a.source !== mapAddresses[idx].source)
+    );
+
+    return locationChanged || shareCodeChanged || addressesChanged;
+}
+
 /**
  * True when two tracked pin lists hold the same data. The map re-reads tracked pins from storage every few
  * seconds; keeping the old array when nothing changed stops each read from re-rendering the whole map.

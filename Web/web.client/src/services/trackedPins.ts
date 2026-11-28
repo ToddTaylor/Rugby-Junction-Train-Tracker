@@ -95,7 +95,9 @@ function hydrateTrackedPinFromMapPin(trackedPin: TrackedPin, mapPin: any): Track
         nextTrackedPin.shareCode = String(mapPin.shareCode);
     }
 
-    if ((!nextTrackedPin.addresses || nextTrackedPin.addresses.length === 0) && Array.isArray(mapPin?.addresses)) {
+    // Always take the live addresses: a train gains addresses as its other units are heard, and stale ones
+    // would make every map update look like a change that needs saving.
+    if (Array.isArray(mapPin?.addresses)) {
         nextTrackedPin.addresses = mapPin.addresses.map((addr: any) => ({ id: String(addr.addressID), source: addr.source }));
     }
 

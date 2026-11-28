@@ -10,7 +10,15 @@ namespace Web.Server.BackgroundServices
     {
         private readonly ILogger<TelemetryConsumerService> _logger;
         private readonly IServiceProvider _serviceProvider;
-        private const int MaxConcurrency = 2; // Adjust as needed for throttling
+        /// <summary>
+        /// Telemetry is processed one message at a time, in the order received. Processing reads a
+        /// train's map pin, decides the update, and writes the whole pin back. Two readings for one
+        /// train processed together (a train's head heard at the next beacon while its rear is still
+        /// heard at the last one) would each start from the same pin, and the later write would undo
+        /// the move. The pin's history would then show a return to the last beacon, so the anti
+        /// ping-pong rule would discard the train's next readings at the new beacon.
+        /// </summary>
+        public const int MaxConcurrency = 1;
 
         public TelemetryConsumerService(
             ILogger<TelemetryConsumerService> logger,
