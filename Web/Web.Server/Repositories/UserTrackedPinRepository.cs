@@ -103,6 +103,29 @@ namespace Web.Server.Repositories
             }
         }
 
+        public async Task<IReadOnlyList<UserTrackedPin>> UpdateLocationByMapPinIdAsync(int mapPinId, int beaconId, int subdivisionId)
+        {
+            var moved = await _context.UserTrackedPins
+                .Where(utp => utp.MapPinId == mapPinId && (utp.BeaconID != beaconId || utp.SubdivisionID != subdivisionId))
+                .ToListAsync();
+
+            if (moved.Count == 0)
+            {
+                return moved;
+            }
+
+            var now = DateTime.UtcNow;
+            foreach (var trackedPin in moved)
+            {
+                trackedPin.BeaconID = beaconId;
+                trackedPin.SubdivisionID = subdivisionId;
+                trackedPin.LastUpdate = now;
+            }
+
+            await _context.SaveChangesAsync();
+            return moved;
+        }
+
         public async Task UpdateMapPinIdAsync(int oldMapPinId, int newMapPinId)
         {
             var sourceTrackedPins = await _context.UserTrackedPins

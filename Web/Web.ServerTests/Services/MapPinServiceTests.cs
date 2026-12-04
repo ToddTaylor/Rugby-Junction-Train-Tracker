@@ -166,6 +166,54 @@ namespace Web.ServerTests.Services
         }
 
         [TestMethod]
+        public async Task UpsertMapPin_MovesTrackedPinLocations_AndTellsTheirUsers()
+        {
+            // Arrange: no page is open to save a tracked train's new location, so the server must.
+            var beacon = TestData.CN_RugbyJunction_WI(_timeProviderMock.Object.UtcNow);
+            var telemetry = new Telemetry
+            {
+                BeaconID = beacon.BeaconID,
+                Beacon = new Beacon { ID = beacon.BeaconID, Name = beacon.Beacon.Name, BeaconRailroads = [beacon] },
+                AddressID = 32862,
+                Source = SourceEnum.HOT,
+                CreatedAt = _timeProviderMock.Object.UtcNow,
+                LastUpdate = _timeProviderMock.Object.UtcNow
+            };
+
+            _mapPinRepositoryMock.Setup(r => r.GetByAddressIdAsync(telemetry.AddressID)).ReturnsAsync((MapPin?)null);
+            _mapPinRepositoryMock.Setup(r => r.UpsertAsync(It.IsAny<MapPin>(), It.IsAny<DateTime>()))
+                .ReturnsAsync((MapPin mapPin, DateTime _) => { mapPin.ID = 2538626; return mapPin; });
+
+            var movedTrackedPin = new UserTrackedPin
+            {
+                ID = 1441,
+                UserId = 7,
+                MapPinId = 2538626,
+                BeaconID = beacon.BeaconID,
+                SubdivisionID = beacon.Subdivision.ID,
+                Color = "#FF3366",
+                Symbol = "TEST"
+            };
+            _userTrackedPinRepositoryMock
+                .Setup(r => r.UpdateLocationByMapPinIdAsync(2538626, beacon.BeaconID, beacon.Subdivision.ID))
+                .ReturnsAsync([movedTrackedPin]);
+
+            var userClientProxyMock = new Mock<IClientProxy>();
+            _hubClientsMock.Setup(h => h.Group(NotificationHub.GetUserGroup(7))).Returns(userClientProxyMock.Object);
+
+            // Act
+            await _service.UpsertMapPin(telemetry);
+
+            // Assert
+            _userTrackedPinRepositoryMock.Verify(
+                r => r.UpdateLocationByMapPinIdAsync(2538626, beacon.BeaconID, beacon.Subdivision.ID), Times.Once);
+            userClientProxyMock.Verify(proxy => proxy.SendCoreAsync(
+                NotificationMethods.TrackedPinUpdated,
+                It.Is<object[]>(args => args.Length == 1 && ((UserTrackedPinDTO)args[0]).MapPinId == 2538626 && ((UserTrackedPinDTO)args[0]).BeaconID == beacon.BeaconID),
+                It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [TestMethod]
         public void CalculateDirection_WhenConstrainedDirectionIsEmpty_FallsBackToAllDirections()
         {
             // Arrange
