@@ -209,7 +209,7 @@ namespace Web.ServerTests.Services
                 r => r.UpdateLocationByMapPinIdAsync(2538626, beacon.BeaconID, beacon.Subdivision.ID), Times.Once);
             userClientProxyMock.Verify(proxy => proxy.SendCoreAsync(
                 NotificationMethods.TrackedPinUpdated,
-                It.Is<object[]>(args => args.Length == 1 && ((UserTrackedPinDTO)args[0]).MapPinId == 2538626 && ((UserTrackedPinDTO)args[0]).BeaconID == beacon.BeaconID),
+                It.Is<object[]>(args => args.Length == 1 && ((UserTrackedPinDTO)args[0]).MapPinId == 2538626 && ((UserTrackedPinDTO)args[0]).BeaconID == beacon.BeaconID && ((UserTrackedPinDTO)args[0]).MapPinLastUpdate.HasValue),
                 It.IsAny<CancellationToken>()), Times.Once);
         }
 

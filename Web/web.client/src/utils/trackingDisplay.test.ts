@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTrackingLookup, findMapPinForTrackedPin, sameTrackedPins, trackedPinNeedsRefresh } from './trackingDisplay';
+import { buildTrackingLookup, findMapPinForTrackedPin, sameTrackedPins, trackedPinNeedsRefresh, visibleTrackedPins } from './trackingDisplay';
 import { propsEqualWithShallowPin } from './shallowEqual';
 import type { MapPin } from '../types/MapPin';
 import type { TrackedPin } from '../services/trackedPins';
@@ -100,5 +100,33 @@ describe('trackedPinNeedsRefresh', () => {
     const pin = { ...livePin('7'), beaconID: 2, subdivisionID: 4 } as unknown as MapPin;
 
     expect(trackedPinNeedsRefresh(tracked('7', { lastBeaconID: '1', lastSubdivisionID: '4' }), pin)).toBe(true);
+  });
+});
+
+describe('visibleTrackedPins', () => {
+  const now = new Date('2026-12-04T12:00:00Z').getTime();
+  const minutesAgo = (minutes: number) => new Date(now - minutes * 60_000);
+
+  it('shows a tracked train whose live map pin was heard within the hour', () => {
+    const trackedPin = tracked('7');
+
+    expect(visibleTrackedPins([trackedPin], [livePin('7', { lastUpdate: minutesAgo(59).toISOString() })], now)).toEqual([trackedPin]);
+  });
+
+  it('hides a tracked train whose live map pin was last heard over an hour ago', () => {
+    expect(visibleTrackedPins([tracked('7')], [livePin('7', { lastUpdate: minutesAgo(61).toISOString() })], now)).toEqual([]);
+  });
+
+  it('uses the last-heard time from the server when the map pin is not loaded', () => {
+    const recent = tracked('7', { lastHeard: minutesAgo(30).getTime() });
+    const stale = tracked('8', { lastHeard: minutesAgo(95).getTime() });
+
+    expect(visibleTrackedPins([recent, stale], [], now)).toEqual([recent]);
+  });
+
+  it('shows a tracked train with no last-heard time', () => {
+    const trackedPin = tracked('7');
+
+    expect(visibleTrackedPins([trackedPin], [], now)).toEqual([trackedPin]);
   });
 });

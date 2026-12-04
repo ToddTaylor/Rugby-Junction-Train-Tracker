@@ -82,6 +82,23 @@ export function trackedPinNeedsRefresh(trackedPin: TrackedPin, mapPin: MapPin): 
     return locationChanged || shareCodeChanged || addressesChanged;
 }
 
+/** A tracked train not heard for this long is left off the map until it is heard again. */
+export const TRACKED_TRAIN_HIDE_AFTER_MINUTES = 60;
+
+/**
+ * The tracked pins to show on the map: those whose train was heard within TRACKED_TRAIN_HIDE_AFTER_MINUTES.
+ * The last-heard time is the live map pin's, or, when that pin is not loaded, the time the server sent with the
+ * tracked pin. A tracked pin with neither is shown. Tracking itself is kept, so the train reappears when heard again.
+ */
+export function visibleTrackedPins(trackedPins: TrackedPin[], mapPins: MapPin[], nowMs: number): TrackedPin[] {
+    const maxAgeMs = TRACKED_TRAIN_HIDE_AFTER_MINUTES * 60_000;
+    return trackedPins.filter(trackedPin => {
+        const mapPin = findMapPinForTrackedPin(trackedPin, mapPins);
+        const lastHeard = mapPin?.lastUpdate ? new Date(mapPin.lastUpdate).getTime() : trackedPin.lastHeard;
+        return lastHeard === undefined || Number.isNaN(lastHeard) || nowMs - lastHeard <= maxAgeMs;
+    });
+}
+
 /**
  * True when two tracked pin lists hold the same data. The map re-reads tracked pins from storage every few
  * seconds; keeping the old array when nothing changed stops each read from re-rendering the whole map.

@@ -323,7 +323,9 @@ namespace Web.Server.Services
                 var userGroup = clients.Group(NotificationHub.GetUserGroup(trackedPin.UserId));
                 if (userGroup != null)
                 {
-                    await userGroup.SendCoreAsync(NotificationMethods.TrackedPinUpdated, [_mapper.Map<UserTrackedPinDTO>(trackedPin)], default);
+                    var dto = _mapper.Map<UserTrackedPinDTO>(trackedPin);
+                    dto.MapPinLastUpdate = mapPin.LastUpdate;
+                    await userGroup.SendCoreAsync(NotificationMethods.TrackedPinUpdated, [dto], default);
                 }
             }
         }

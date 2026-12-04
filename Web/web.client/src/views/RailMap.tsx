@@ -39,7 +39,7 @@ import { DEFAULT_SELECTED_OWNERS, isTrackSelected, summarizeOwners } from '../ut
 import { getPassengerMapPins } from '../api/passengerMapPins';
 import { checkSession } from '../api/auth';
 import LiveStatusBanner from '../components/LiveStatusBanner';
-import { findMapPinForTrackedPin, sameTrackedPins, trackedPinNeedsRefresh } from '../utils/trackingDisplay';
+import { findMapPinForTrackedPin, sameTrackedPins, trackedPinNeedsRefresh, visibleTrackedPins } from '../utils/trackingDisplay';
 
 const ICON_CACHE_BUSTER = import.meta.env.VITE_APP_VERSION
     ? `?v=${import.meta.env.VITE_APP_VERSION}`
@@ -450,6 +450,17 @@ const RailMap: React.FC = () => {
         const interval = setInterval(() => setPruneNow(Date.now()), 30 * 1000);
         return () => clearInterval(interval);
     }, []);
+
+    // Tracked trains shown under the beacon labels: those heard within the last hour. The previous array is kept
+    // while the result is the same, so map pin updates and timer ticks do not re-render every label.
+    const labelTrackedPinsRef = useRef<ReturnType<typeof getTrackedMapPins>>([]);
+    const labelTrackedPins = useMemo(() => {
+        const next = visibleTrackedPins(trackedPinsState, mapPins, pruneNow);
+        if (!sameTrackedPins(labelTrackedPinsRef.current, next)) {
+            labelTrackedPinsRef.current = next;
+        }
+        return labelTrackedPinsRef.current;
+    }, [trackedPinsState, mapPins, pruneNow]);
 
     // Build a filtered list of pins that are not older than X minutes (.env variable).
     // Apply half-life only when:
@@ -1097,7 +1108,7 @@ const RailMap: React.FC = () => {
                     mapTheme={mapTheme as 'dark' | 'light'} 
                     beaconLastUpdateMap={beaconLastUpdateMap}
                     onBeaconClick={handleBeaconClick}
-                    trackedPins={trackedPinsState}
+                    trackedPins={labelTrackedPins}
                     mapPins={mapPins}
                     hourFormat={hourFormat}
                 />}

@@ -205,7 +205,7 @@ When the pop-up appears, give the train a symbol of up to 10 characters that is 
 
 <img src={require('@site/static/img/userguide/tracking_track.png').default} alt="Track a Train" width="450" />
 
-Once tracked, you'll see a colored "T" icon on the map pin _if the train is actually at that map pin_. Once the train is out of range of an antenna, you'll see the symbol you gave the train below the antenna name. The symbol stays at the last antenna the train was detected at and only moves once the train approaches another antenna location.
+Once tracked, you'll see a colored "T" icon on the map pin _if the train is actually at that map pin_. Once the train is out of range of an antenna, you'll see the symbol you gave the train below the antenna name. The symbol stays at the last antenna the train was detected at and only moves once the train approaches another antenna location. If the train isn't detected for an hour, its symbol is removed from the map. You are still tracking the train, and the symbol comes back when the train is detected again.
 
 <img src={require('@site/static/img/userguide/tracking_flyout_tracked.png').default} alt="Antenna Details Fly-Out" width="450" />
 

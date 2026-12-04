@@ -21,6 +21,7 @@ namespace Web.Server.Repositories
         public async Task<IEnumerable<UserTrackedPin>> GetByUserIdAsync(int userId)
         {
             return await _context.UserTrackedPins
+                .Include(utp => utp.MapPin)
                 .Where(utp => utp.UserId == userId && utp.ExpiresUtc > DateTime.UtcNow)
                 .ToListAsync();
         }
