@@ -13,20 +13,31 @@ public class MachineDiagnosticsCollectorTests
     public void Collect_CountsRunningAndHungInstancesPerProgram()
     {
         var probe = new FakeSystemProbe();
-        probe.Processes["SDRSharp*"] = [true, true];
+        probe.Processes["RugbyJunctionTrainSDR"] = [true];
         probe.Processes["SoftEOT"] = [true];
         probe.Processes["SoftDPU"] = [true, false, true, true];
-        probe.Windows[("SDRSharp*", "Sharp Slicer")] = [true, true, true, false, true, true];
 
         var report = CreateCollector(probe).Collect(CreateSettings(), CreateSubscriber("collector-programs"), Now);
 
         report.Programs.Should().BeEquivalentTo(new[]
         {
-            new ProgramStatus { Name = "SDR#", Running = 2, NotResponding = 0 },
-            new ProgramStatus { Name = "SDR# slices", Running = 6, NotResponding = 1 },
+            new ProgramStatus { Name = "Train SDR", Running = 1, NotResponding = 0 },
             new ProgramStatus { Name = "SoftEOT", Running = 1, NotResponding = 0 },
             new ProgramStatus { Name = "SoftDPU", Running = 4, NotResponding = 1 },
         });
+    }
+
+    [TestMethod]
+    public void Collect_ProgramWithWindowTitle_CountsMatchingWindows()
+    {
+        var probe = new FakeSystemProbe();
+        probe.Windows[("Viewer*", "Live view")] = [true, true, false];
+        var settings = CreateSettings();
+        settings.MonitoredProcesses = [new MonitoredProcess { Name = "Viewer windows", ProcessName = "Viewer*", WindowTitleContains = "Live view" }];
+
+        var report = CreateCollector(probe).Collect(settings, CreateSubscriber("collector-windows"), Now);
+
+        report.Programs.Should().BeEquivalentTo(new[] { new ProgramStatus { Name = "Viewer windows", Running = 3, NotResponding = 1 } });
     }
 
     [TestMethod]
@@ -48,11 +59,11 @@ public class MachineDiagnosticsCollectorTests
     {
         var probe = new FakeSystemProbe();
         var settings = CreateSettings();
-        settings.MonitoredScheduledTasks = ["Start SDR#", "Start SoftEOT"];
+        settings.MonitoredScheduledTasks = ["Start Train SDR", "Start SoftEOT"];
 
         var report = CreateCollector(probe).Collect(settings, CreateSubscriber("collector-tasks"), Now);
 
-        report.StartupTasks.Select(t => t.Name).Should().Equal("Start SDR#", "Start SoftEOT");
+        report.StartupTasks.Select(t => t.Name).Should().Equal("Start Train SDR", "Start SoftEOT");
         report.Hostname.Should().Be("RJ-SDR01");
         report.HealthPingIntervalMinutes.Should().Be(2);
         report.CollectedAt.Should().Be(Now);

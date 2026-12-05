@@ -105,11 +105,11 @@ public class BeaconServerStatusEvaluatorTests
     public void ExpectedProgramNotRunning_IsDegraded()
     {
         var diagnostics = Healthy();
-        diagnostics.Programs.Single(p => p.Name == "SDR#").Running = 0;
+        diagnostics.Programs.Single(p => p.Name == "Train SDR").Running = 0;
 
         var result = Evaluate(Expecting(), diagnostics);
 
-        CollectionAssert.AreEqual(new[] { "SDR# is not running" }, result.Reasons.ToArray());
+        CollectionAssert.AreEqual(new[] { "Train SDR is not running" }, result.Reasons.ToArray());
     }
 
     [TestMethod]
@@ -181,11 +181,11 @@ public class BeaconServerStatusEvaluatorTests
     public void FailedStartupTask_IsDegraded()
     {
         var diagnostics = Healthy();
-        diagnostics.StartupTasks.Add(new DiagnosticsStartupTaskStatus { Name = "Start SDR#", Found = true, LastResult = 1, LastRunAt = Now.AddHours(-6) });
+        diagnostics.StartupTasks.Add(new DiagnosticsStartupTaskStatus { Name = "Start Train SDR", Found = true, LastResult = 1, LastRunAt = Now.AddHours(-6) });
 
         var result = Evaluate(Expecting(), diagnostics);
 
-        CollectionAssert.AreEqual(new[] { "Startup task 'Start SDR#' failed (0x1)" }, result.Reasons.ToArray());
+        CollectionAssert.AreEqual(new[] { "Startup task 'Start Train SDR' failed (0x1)" }, result.Reasons.ToArray());
     }
 
     [TestMethod]
@@ -255,83 +255,120 @@ public class BeaconServerStatusEvaluatorTests
         Assert.AreEqual("9 days", BeaconServerStatusEvaluator.FormatDuration(TimeSpan.FromDays(9.2)));
     }
 
-    // ── SDR# slices ─────────────────────────────────────────────────────────
+    // ── Train SDR ───────────────────────────────────────────────────────────
 
     [TestMethod]
-    public void AllExpectedSlicesOpen_IsOnline()
+    public void TrainSdrMissingFromOlderReport_IsNotAProblem()
     {
+        // An older ConsoleApp reports SDR# instead, which is no longer checked.
         var diagnostics = Healthy();
-        diagnostics.Programs.Add(new DiagnosticsProgramStatus { Name = "SDR# slices", Running = 3 });
-        var beacon = Expecting();
-        beacon.ExpectedSdrSliceCount = 3;
+        diagnostics.Programs.RemoveAll(p => p.Name == "Train SDR");
+        diagnostics.Programs.Add(new DiagnosticsProgramStatus { Name = "SDR#", Running = 0 });
 
-        var result = Evaluate(beacon, diagnostics);
+        var result = Evaluate(Expecting(), diagnostics);
 
         Assert.AreEqual(ServerStatus.Online, result.Status);
     }
 
     [TestMethod]
-    public void FewerSlicesThanExpected_IsDegraded()
+    public void TrainSdrNotResponding_IsDegraded()
     {
         var diagnostics = Healthy();
-        diagnostics.Programs.Add(new DiagnosticsProgramStatus { Name = "SDR# slices", Running = 4 });
-        var beacon = Expecting();
-        beacon.ExpectedSdrSliceCount = 6;
+        diagnostics.Programs.Single(p => p.Name == "Train SDR").NotResponding = 1;
 
-        var result = Evaluate(beacon, diagnostics);
+        CollectionAssert.AreEqual(new[] { "Train SDR is not responding" }, Evaluate(Expecting(), diagnostics).Reasons.ToArray());
+    }
+
+    [TestMethod]
+    public void ExpectedPrograms_AreTrainSdrSoftEotAndSoftDpu()
+    {
+        CollectionAssert.AreEqual(
+            new[] { "Train SDR", "SoftEOT", "SoftDPU" },
+            BeaconServerStatusEvaluator.GetExpectedPrograms(Expecting()).Select(p => p.Name).ToArray());
+    }
+
+    // ── Cleared problems ────────────────────────────────────────────────────
+
+    [TestMethod]
+    public void ClearedProblem_DoesNotCount_AndIsListedAsCleared()
+    {
+        var diagnostics = Healthy();
+        diagnostics.StartupTasks.Add(new DiagnosticsStartupTaskStatus { Name = @"\TrainTracker\Daily Restart", Found = true, LastResult = 1, LastRunAt = Now.AddHours(-6) });
+        var cleared = new[] { Cleared(@"Startup task '\TrainTracker\Daily Restart' failed (0x1)", Now.AddHours(-1)) };
+
+        var result = Evaluate(Expecting(), diagnostics, cleared);
+
+        Assert.AreEqual(ServerStatus.Online, result.Status);
+        Assert.AreEqual(0, result.Reasons.Count);
+        CollectionAssert.AreEqual(new[] { @"Startup task '\TrainTracker\Daily Restart' failed (0x1)" }, result.ClearedReasons.ToArray());
+    }
+
+    [TestMethod]
+    public void ClearedStartupTaskFailure_ComesBackWhenTheTaskRunsAgainAndFails()
+    {
+        var diagnostics = Healthy();
+        diagnostics.StartupTasks.Add(new DiagnosticsStartupTaskStatus { Name = "Daily Restart", Found = true, LastResult = 2, LastRunAt = Now.AddMinutes(-10) });
+        var cleared = new[] { Cleared("Startup task 'Daily Restart' failed (0x1)", Now.AddHours(-20)) };
+
+        var result = Evaluate(Expecting(), diagnostics, cleared);
 
         Assert.AreEqual(ServerStatus.Degraded, result.Status);
-        CollectionAssert.AreEqual(new[] { "Only 4 of 6 SDR# slices open" }, result.Reasons.ToArray());
+        CollectionAssert.AreEqual(new[] { "Startup task 'Daily Restart' failed (0x2)" }, result.Reasons.ToArray());
+        Assert.AreEqual(0, result.ClearedReasons.Count);
     }
 
     [TestMethod]
-    public void NoSlicesOpen_IsDegraded()
+    public void ClearedProblem_StillClearedWhenOnlyItsDetailsChange()
     {
         var diagnostics = Healthy();
-        diagnostics.Programs.Add(new DiagnosticsProgramStatus { Name = "SDR# slices", Running = 0 });
-        var beacon = Expecting();
-        beacon.ExpectedSdrSliceCount = 6;
+        diagnostics.TelemetrySendFailuresLastHour = 9;
+        diagnostics.LastTelemetrySentAt = Now.AddHours(-2);
+        var cleared = new[] { Cleared("Telemetry sends failing (4 in the last hour)", Now.AddMinutes(-30)) };
 
-        var result = Evaluate(beacon, diagnostics);
-
-        CollectionAssert.AreEqual(new[] { "No SDR# slices are open" }, result.Reasons.ToArray());
-    }
-
-    [TestMethod]
-    public void SlicesMissingFromOlderReport_AreNotAProblem()
-    {
-        var beacon = Expecting();
-        beacon.ExpectedSdrSliceCount = 6;
-
-        var result = Evaluate(beacon, Healthy());
+        var result = Evaluate(Expecting(), diagnostics, cleared);
 
         Assert.AreEqual(ServerStatus.Online, result.Status);
+        CollectionAssert.AreEqual(new[] { "Telemetry sends failing (9 in the last hour)" }, result.ClearedReasons.ToArray());
     }
 
     [TestMethod]
-    public void SliceCountNotSet_SkipsCheck_ButReportsHungSlices()
+    public void ClearingOneProblem_LeavesOthersCounting()
     {
         var diagnostics = Healthy();
-        diagnostics.Programs.Add(new DiagnosticsProgramStatus { Name = "SDR# slices", Running = 0 });
+        diagnostics.Programs.Single(p => p.Name == "SoftEOT").Running = 0;
+        diagnostics.LogDriveFreeBytes = 1_000_000_000;
+        var cleared = new[] { Cleared("Low disk space (0.9 GB free)", Now.AddMinutes(-5)) };
 
-        Assert.AreEqual(ServerStatus.Online, Evaluate(Expecting(), diagnostics).Status);
+        var result = Evaluate(Expecting(), diagnostics, cleared);
 
-        diagnostics.Programs.Single(p => p.Name == "SDR# slices").Running = 6;
-        diagnostics.Programs.Single(p => p.Name == "SDR# slices").NotResponding = 2;
+        Assert.AreEqual(ServerStatus.Degraded, result.Status);
+        CollectionAssert.AreEqual(new[] { "SoftEOT is not running" }, result.Reasons.ToArray());
+    }
 
-        CollectionAssert.AreEqual(new[] { "2 SDR# slices are not responding" }, Evaluate(Expecting(), diagnostics).Reasons.ToArray());
+    [TestMethod]
+    public void ClearedProblems_DoNotHideOffline()
+    {
+        var cleared = new[] { Cleared("No check-in for 47 min", Now.AddMinutes(-1)) };
+
+        var result = BeaconServerStatusEvaluator.Evaluate(Expecting(), Healthy(Now.AddMinutes(-47)), Now.AddMinutes(-47), Now, cleared);
+
+        Assert.AreEqual(ServerStatus.Offline, result.Status);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
 
-    private static BeaconServerStatusEvaluator.Result Evaluate(Beacon beacon, BeaconDiagnostics diagnostics) =>
-        BeaconServerStatusEvaluator.Evaluate(beacon, diagnostics, diagnostics.LastUpdate, Now);
+    private static BeaconServerStatusEvaluator.Result Evaluate(
+        Beacon beacon, BeaconDiagnostics diagnostics, IReadOnlyCollection<ClearedServerAlert>? cleared = null) =>
+        BeaconServerStatusEvaluator.Evaluate(beacon, diagnostics, diagnostics.LastUpdate, Now, cleared);
 
-    private static Beacon Expecting(int sdrSharp = 1, int softEot = 1, int softDpu = 2) => new()
+    private static ClearedServerAlert Cleared(string reason, DateTime clearedAt) =>
+        new() { Reason = reason, ClearedAt = clearedAt, ClearedBy = "Todd Taylor" };
+
+    private static Beacon Expecting(int trainSdr = 1, int softEot = 1, int softDpu = 2) => new()
     {
         ID = 1,
         Name = "Rugby Junction",
-        ExpectedSdrSharpCount = sdrSharp,
+        ExpectedTrainSdrCount = trainSdr,
         ExpectedSoftEotCount = softEot,
         ExpectedSoftDpuCount = softDpu,
     };
@@ -346,7 +383,7 @@ public class BeaconServerStatusEvaluatorTests
         LastTelemetrySentAt = Now.AddMinutes(-12),
         Programs =
         [
-            new DiagnosticsProgramStatus { Name = "SDR#", Running = 1 },
+            new DiagnosticsProgramStatus { Name = "Train SDR", Running = 1 },
             new DiagnosticsProgramStatus { Name = "SoftEOT", Running = 1 },
             new DiagnosticsProgramStatus { Name = "SoftDPU", Running = 2 },
         ],

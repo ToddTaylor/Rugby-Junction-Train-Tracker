@@ -33,10 +33,10 @@ function server(beaconName: string, status: ServerHealth['status']): ServerHealt
     offlineThresholdMinutes: 6,
     hasDiagnostics: true,
     subdivisions: [],
-    expectedSdrSharpCount: null,
+    expectedTrainSdrCount: null,
     expectedSoftEotCount: null,
     expectedSoftDpuCount: null,
-    expectedSdrSliceCount: null,
+    clearedAlerts: [],
     statusSince: null,
     alertsMuted: false,
     alertsMutedUntil: null,
@@ -222,9 +222,9 @@ describe('describeStatusChange', () => {
   });
 
   it('lists the reasons for a problem', () => {
-    expect(describeStatusChange(change('Degraded', 'Online', ['SDR# is not running', 'Low disk space']))).toEqual({
+    expect(describeStatusChange(change('Degraded', 'Online', ['Train SDR is not running', 'Low disk space']))).toEqual({
       title: 'Sussex is degraded',
-      body: 'SDR# is not running · Low disk space',
+      body: 'Train SDR is not running · Low disk space',
     });
   });
 

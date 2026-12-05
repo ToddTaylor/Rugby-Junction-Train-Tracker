@@ -29,10 +29,14 @@ namespace Web.Server.DTOs
         public bool HasDiagnostics { get; set; }
 
         public List<string> Subdivisions { get; set; } = [];
-        public int? ExpectedSdrSharpCount { get; set; }
+        public int? ExpectedTrainSdrCount { get; set; }
         public int? ExpectedSoftEotCount { get; set; }
         public int? ExpectedSoftDpuCount { get; set; }
-        public int? ExpectedSdrSliceCount { get; set; }
+
+        /// <summary>
+        /// Problems the PC still reports that a support user cleared, so they are not in Reasons and do not count.
+        /// </summary>
+        public List<ClearedServerAlertDTO> ClearedAlerts { get; set; } = [];
 
         /// <summary>
         /// When the server entered its current status, as far as the alert monitor knows. Null until the monitor has seen it.
@@ -138,9 +142,23 @@ namespace Web.Server.DTOs
 
     public class UpdateServerExpectationsDTO
     {
-        public int? ExpectedSdrSharpCount { get; set; }
+        public int? ExpectedTrainSdrCount { get; set; }
         public int? ExpectedSoftEotCount { get; set; }
         public int? ExpectedSoftDpuCount { get; set; }
-        public int? ExpectedSdrSliceCount { get; set; }
+    }
+
+    public class ClearedServerAlertDTO
+    {
+        public string Reason { get; set; } = string.Empty;
+        public DateTime ClearedAt { get; set; }
+        public string? ClearedBy { get; set; }
+    }
+
+    /// <summary>
+    /// A problem to clear or restore, exactly as the Server Health page shows it.
+    /// </summary>
+    public class ServerAlertReasonDTO
+    {
+        public string Reason { get; set; } = string.Empty;
     }
 }

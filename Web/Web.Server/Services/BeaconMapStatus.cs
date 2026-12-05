@@ -20,7 +20,7 @@ namespace Web.Server.Services
         public static BeaconMapStatus Resolve(Beacon beacon, BeaconDiagnostics? diagnostics, BeaconServerState? state, DateTime utcNow)
         {
             var observed = BeaconServerStatusEvaluator.Evaluate(
-                beacon, diagnostics, ServerHealthService.GetLastCheckIn(beacon, diagnostics), utcNow);
+                beacon, diagnostics, ServerHealthService.GetLastCheckIn(beacon, diagnostics), utcNow, state?.ClearedAlerts);
 
             if (state == null)
             {

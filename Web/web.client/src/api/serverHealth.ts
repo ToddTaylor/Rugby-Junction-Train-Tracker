@@ -88,6 +88,22 @@ export async function unmuteServerAlerts(beaconId: number): Promise<ApiResponse<
   return fetchApi<null>(`/api/v1/ServerHealth/${beaconId}/mute`, { method: 'DELETE' });
 }
 
+/** Clears a problem the server reports now, so it no longer makes the server Degraded. */
+export async function clearServerAlert(beaconId: number, reason: string): Promise<ApiResponse<null>> {
+  return fetchApi<null>(`/api/v1/ServerHealth/${beaconId}/cleared-alerts`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+}
+
+/** Counts a cleared problem toward the server's status again. */
+export async function restoreServerAlert(beaconId: number, reason: string): Promise<ApiResponse<null>> {
+  return fetchApi<null>(`/api/v1/ServerHealth/${beaconId}/cleared-alerts/restore`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+}
+
 /** Creates or replaces the server's device key. The key is returned only this once. */
 export async function createDeviceKey(beaconId: number): Promise<ApiResponse<{ deviceKey: string }>> {
   return fetchApi<{ deviceKey: string }>(`/api/v1/ServerHealth/${beaconId}/device-key`, { method: 'POST' });

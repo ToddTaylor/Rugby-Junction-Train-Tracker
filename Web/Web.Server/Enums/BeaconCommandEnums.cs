@@ -9,7 +9,7 @@ namespace Web.Server.Enums
     public enum BeaconCommandType
     {
         /// <summary>
-        /// Restart Windows. The startup tasks then start SDR#, SoftEOT, SoftDPU and the ConsoleApp again.
+        /// Restart Windows. The startup tasks then start Train SDR, SoftEOT, SoftDPU and the ConsoleApp again.
         /// </summary>
         Reboot,
 

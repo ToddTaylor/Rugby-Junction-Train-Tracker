@@ -30,9 +30,9 @@ public class ScheduledTaskCsvParserTests
     public void Parse_TaskThatNeverRan_HasNoLastRunTime()
     {
         var csv = Header + "\n" +
-            "\"RJ-SDR01\",\"\\Start SDR#\",\"N/A\",\"Ready\",\"Interactive only\",\"11/30/1999 12:00:00 AM\",\"267011\",\"x\",\"y\"\n";
+            "\"RJ-SDR01\",\"\\Start Train SDR\",\"N/A\",\"Ready\",\"Interactive only\",\"11/30/1999 12:00:00 AM\",\"267011\",\"x\",\"y\"\n";
 
-        var status = ScheduledTaskCsvParser.Parse("Start SDR#", csv, EnUs, TimeZoneInfo.Utc);
+        var status = ScheduledTaskCsvParser.Parse("Start Train SDR", csv, EnUs, TimeZoneInfo.Utc);
 
         status.Found.Should().BeTrue();
         status.LastRunAt.Should().BeNull();

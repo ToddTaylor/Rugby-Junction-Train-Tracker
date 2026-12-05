@@ -83,7 +83,7 @@ public class ServerHealthControllerTests
     public async Task UpdateExpectations_Allowed_SavesCounts()
     {
         var (controller, serviceMock) = CreateController(userId: 1, roleName: "Admin");
-        var dto = new UpdateServerExpectationsDTO { ExpectedSdrSharpCount = 2, ExpectedSoftEotCount = 2, ExpectedSoftDpuCount = 4 };
+        var dto = new UpdateServerExpectationsDTO { ExpectedTrainSdrCount = 2, ExpectedSoftEotCount = 2, ExpectedSoftDpuCount = 4 };
         serviceMock.Setup(s => s.CanManageBeaconAsync(It.IsAny<User>(), 1)).ReturnsAsync(true);
         serviceMock.Setup(s => s.UpdateExpectedProgramsAsync(1, dto)).ReturnsAsync(true);
 
@@ -163,6 +163,42 @@ public class ServerHealthControllerTests
         var result = await controller.UnmuteAlerts(9);
 
         AssertStatus(StatusCodes.Status404NotFound, result);
+    }
+
+    [TestMethod]
+    public async Task ClearAndRestoreAlert_CustodianOfAnotherSubdivision_IsForbidden()
+    {
+        var (controller, serviceMock) = CreateController(userId: 40, roleName: "Custodian");
+        serviceMock.Setup(s => s.CanManageBeaconAsync(It.IsAny<User>(), 1)).ReturnsAsync(false);
+        var dto = new ServerAlertReasonDTO { Reason = "Low disk space (1.2 GB free)" };
+
+        AssertStatus(StatusCodes.Status403Forbidden, await controller.ClearAlert(1, dto));
+        AssertStatus(StatusCodes.Status403Forbidden, await controller.RestoreAlert(1, dto));
+        serviceMock.Verify(s => s.ClearAlertAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<User>()), Times.Never);
+        serviceMock.Verify(s => s.RestoreAlertAsync(It.IsAny<int>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task ClearAlert_ReturnsResultOfTheClear()
+    {
+        var (controller, serviceMock) = CreateController(userId: 40, roleName: "Custodian");
+        serviceMock.Setup(s => s.CanManageBeaconAsync(It.IsAny<User>(), 2)).ReturnsAsync(true);
+        serviceMock.Setup(s => s.ClearAlertAsync(2, "Cleared one", It.Is<User>(u => u.ID == 40))).ReturnsAsync(ClearAlertResult.Cleared);
+        serviceMock.Setup(s => s.ClearAlertAsync(2, "Gone already", It.IsAny<User>())).ReturnsAsync(ClearAlertResult.NotActive);
+
+        AssertStatus(StatusCodes.Status204NoContent, await controller.ClearAlert(2, new ServerAlertReasonDTO { Reason = "Cleared one" }));
+        AssertStatus(StatusCodes.Status409Conflict, await controller.ClearAlert(2, new ServerAlertReasonDTO { Reason = "Gone already" }));
+        AssertStatus(StatusCodes.Status400BadRequest, await controller.ClearAlert(2, new ServerAlertReasonDTO { Reason = " " }));
+    }
+
+    [TestMethod]
+    public async Task RestoreAlert_NotCleared_IsNotFound()
+    {
+        var (controller, serviceMock) = CreateController(userId: 1, roleName: "Admin");
+        serviceMock.Setup(s => s.CanManageBeaconAsync(It.IsAny<User>(), 2)).ReturnsAsync(true);
+        serviceMock.Setup(s => s.RestoreAlertAsync(2, "Not cleared")).ReturnsAsync(false);
+
+        AssertStatus(StatusCodes.Status404NotFound, await controller.RestoreAlert(2, new ServerAlertReasonDTO { Reason = "Not cleared" }));
     }
 
     [TestMethod]

@@ -8,12 +8,16 @@ namespace Web.Server.Services
     /// Decides whether a beacon PC is Online, Degraded or Offline from its last check-in and its latest
     /// diagnostics report, and lists the problems in plain language. Log file ages are reported but never
     /// mark a PC Degraded: SoftEOT and SoftDPU only write when they decode a train, so a quiet line leaves
-    /// a healthy program's log untouched for hours.
+    /// a healthy program's log untouched for hours. Problems a support user cleared are left out of the status
+    /// while they last; a cleared startup task failure comes back when the task runs again and fails.
     /// </summary>
     public static class BeaconServerStatusEvaluator
     {
-        public const string SdrSharp = "SDR#";
-        public const string SdrSlices = "SDR# slices";
+        /// <summary>
+        /// Rugby Junction Train SDR. A scheduled task starts it again within a minute after it stops, so a report
+        /// that it is not running normally clears by itself at the next check-in.
+        /// </summary>
+        public const string TrainSdr = "Train SDR";
         public const string SoftEot = "SoftEOT";
         public const string SoftDpu = "SoftDPU";
 
@@ -28,7 +32,20 @@ namespace Web.Server.Services
         private const int TaskStillRunning = 0x41301;
         private const int TaskHasNotRun = 0x41303;
 
-        public sealed record Result(ServerStatus Status, IReadOnlyList<string> Reasons, int OfflineThresholdMinutes, bool UsesDiagnostics);
+        /// <param name="Reasons">Problems behind the status, without the cleared ones.</param>
+        /// <param name="ClearedReasons">Problems still present that a support user cleared, so they do not count.</param>
+        public sealed record Result(
+            ServerStatus Status,
+            IReadOnlyList<string> Reasons,
+            int OfflineThresholdMinutes,
+            bool UsesDiagnostics,
+            IReadOnlyList<string> ClearedReasons)
+        {
+            public Result(ServerStatus status, IReadOnlyList<string> reasons, int offlineThresholdMinutes, bool usesDiagnostics)
+                : this(status, reasons, offlineThresholdMinutes, usesDiagnostics, [])
+            {
+            }
+        }
 
         /// <summary>
         /// The longest a PC may go without a check-in before it is Offline.
@@ -54,13 +71,17 @@ namespace Web.Server.Services
         /// </summary>
         public static IReadOnlyList<(string Name, int? Expected)> GetExpectedPrograms(Beacon beacon) =>
         [
-            (SdrSharp, beacon.ExpectedSdrSharpCount),
-            (SdrSlices, beacon.ExpectedSdrSliceCount),
+            (TrainSdr, beacon.ExpectedTrainSdrCount),
             (SoftEot, beacon.ExpectedSoftEotCount),
             (SoftDpu, beacon.ExpectedSoftDpuCount),
         ];
 
-        public static Result Evaluate(Beacon beacon, BeaconDiagnostics? diagnostics, DateTime? lastCheckIn, DateTime utcNow)
+        public static Result Evaluate(
+            Beacon beacon,
+            BeaconDiagnostics? diagnostics,
+            DateTime? lastCheckIn,
+            DateTime utcNow,
+            IReadOnlyCollection<ClearedServerAlert>? clearedAlerts = null)
         {
             var threshold = GetOfflineThresholdMinutes(diagnostics?.HealthPingIntervalMinutes);
 
@@ -81,90 +102,81 @@ namespace Web.Server.Services
                 return new Result(ServerStatus.Online, [], threshold, false);
             }
 
-            var reasons = new List<string>();
-            AddProgramReasons(beacon, diagnostics, reasons);
-            AddStartupTaskReasons(diagnostics, reasons);
-            AddTelemetrySendReasons(diagnostics, utcNow, reasons);
+            // Each problem with the time after which a clear no longer covers it (null: a clear lasts while the problem does).
+            var problems = new List<(string Reason, DateTime? ClearExpiresAfter)>();
+            AddProgramReasons(beacon, diagnostics, problems);
+            AddStartupTaskReasons(diagnostics, problems);
+            AddTelemetrySendReasons(diagnostics, utcNow, problems);
 
             if (diagnostics.LogDriveFreeBytes is { } freeBytes && freeBytes < LowDiskSpaceBytes)
             {
-                reasons.Add($"Low disk space ({(freeBytes / (1024d * 1024 * 1024)).ToString("0.0", CultureInfo.InvariantCulture)} GB free)");
+                problems.Add(($"Low disk space ({(freeBytes / (1024d * 1024 * 1024)).ToString("0.0", CultureInfo.InvariantCulture)} GB free)", null));
             }
 
-            return new Result(reasons.Count > 0 ? ServerStatus.Degraded : ServerStatus.Online, reasons, threshold, true);
+            var reasons = new List<string>();
+            var cleared = new List<string>();
+            foreach (var (reason, clearExpiresAfter) in problems)
+            {
+                var isCleared = clearedAlerts?.Any(c => c.Matches(reason) && (clearExpiresAfter == null || clearExpiresAfter <= c.ClearedAt)) == true;
+                (isCleared ? cleared : reasons).Add(reason);
+            }
+
+            return new Result(reasons.Count > 0 ? ServerStatus.Degraded : ServerStatus.Online, reasons, threshold, true, cleared);
         }
 
-        private static void AddProgramReasons(Beacon beacon, BeaconDiagnostics diagnostics, List<string> reasons)
+        private static void AddProgramReasons(Beacon beacon, BeaconDiagnostics diagnostics, List<(string, DateTime?)> problems)
         {
             foreach (var (name, expected) in GetExpectedPrograms(beacon))
             {
                 var reported = FindProgram(diagnostics, name);
-                var running = reported?.Running ?? 0;
 
-                if (name == SdrSlices)
+                // ConsoleApp versions before Train SDR monitoring do not report it; that says nothing about whether it runs.
+                if (reported == null && IsReportedOnlyByNewerClients(name))
                 {
-                    // ConsoleApp versions before slice counting do not report slices; that is not a slice problem.
-                    if (reported != null)
-                    {
-                        AddSliceReasons(expected, running, reported.NotResponding, reasons);
-                    }
                     continue;
                 }
 
+                var running = reported?.Running ?? 0;
                 if (expected is > 0 && running == 0)
                 {
-                    reasons.Add($"{name} is not running");
+                    problems.Add(($"{name} is not running", null));
                 }
                 else if (expected.HasValue && running < expected.Value)
                 {
-                    reasons.Add($"Only {running} of {expected.Value} {name} instances running");
+                    problems.Add(($"Only {running} of {expected.Value} {name} instances running", null));
                 }
 
                 if (reported is { NotResponding: > 0 })
                 {
-                    reasons.Add(reported.NotResponding == 1
+                    problems.Add((reported.NotResponding == 1
                         ? $"{name} is not responding"
-                        : $"{reported.NotResponding} {name} instances are not responding");
+                        : $"{reported.NotResponding} {name} instances are not responding", null));
                 }
             }
         }
 
-        // Slices are windows inside SDR#, so they are "open" rather than "running".
-        private static void AddSliceReasons(int? expected, int open, int notResponding, List<string> reasons)
-        {
-            if (expected is > 0 && open == 0)
-            {
-                reasons.Add("No SDR# slices are open");
-            }
-            else if (expected.HasValue && open < expected.Value)
-            {
-                reasons.Add($"Only {open} of {expected.Value} SDR# slices open");
-            }
+        /// <summary>
+        /// True for a program that older ConsoleApp versions leave out of their reports, so its absence means unknown.
+        /// </summary>
+        public static bool IsReportedOnlyByNewerClients(string programName) => programName == TrainSdr;
 
-            if (notResponding > 0)
-            {
-                reasons.Add(notResponding == 1
-                    ? "An SDR# slice is not responding"
-                    : $"{notResponding} SDR# slices are not responding");
-            }
-        }
-
-        private static void AddStartupTaskReasons(BeaconDiagnostics diagnostics, List<string> reasons)
+        private static void AddStartupTaskReasons(BeaconDiagnostics diagnostics, List<(string, DateTime?)> problems)
         {
             foreach (var task in diagnostics.StartupTasks)
             {
                 if (!task.Found)
                 {
-                    reasons.Add($"Startup task '{task.Name}' not found");
+                    problems.Add(($"Startup task '{task.Name}' not found", null));
                 }
                 else if (task.LastResult is { } result && result != 0 && result != TaskStillRunning && result != TaskHasNotRun)
                 {
-                    reasons.Add($"Startup task '{task.Name}' failed (0x{result:X})");
+                    // Clearing a failure covers that run only: the next run that fails is a new problem.
+                    problems.Add(($"Startup task '{task.Name}' failed (0x{result:X})", task.LastRunAt));
                 }
             }
         }
 
-        private static void AddTelemetrySendReasons(BeaconDiagnostics diagnostics, DateTime utcNow, List<string> reasons)
+        private static void AddTelemetrySendReasons(BeaconDiagnostics diagnostics, DateTime utcNow, List<(string, DateTime?)> problems)
         {
             if (diagnostics.TelemetrySendFailuresLastHour == 0)
             {
@@ -176,7 +188,7 @@ namespace Web.Server.Services
 
             if (!recentSuccess)
             {
-                reasons.Add($"Telemetry sends failing ({diagnostics.TelemetrySendFailuresLastHour} in the last hour)");
+                problems.Add(($"Telemetry sends failing ({diagnostics.TelemetrySendFailuresLastHour} in the last hour)", null));
             }
         }
 

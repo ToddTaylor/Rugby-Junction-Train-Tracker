@@ -53,7 +53,7 @@ public class WindowsSystemProbeTests
         var currentName = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
         var probe = new WindowsSystemProbe();
 
-        probe.GetWindowRespondingStates("NoSuchProcessRjtt*", "Sharp Slicer").Should().BeEmpty();
+        probe.GetWindowRespondingStates("NoSuchProcessRjtt*", "Live view").Should().BeEmpty();
         probe.GetWindowRespondingStates(currentName, "No window has this title Rjtt").Should().BeEmpty();
     }
 

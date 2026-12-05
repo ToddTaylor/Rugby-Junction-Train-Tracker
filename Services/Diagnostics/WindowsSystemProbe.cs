@@ -117,7 +117,7 @@ namespace Services.Diagnostics
             return matches;
         }
 
-        // GetWindowTextLength can send the window a message, which Windows blocks when SDR# runs as administrator
+        // GetWindowTextLength can send the window a message, which Windows blocks when the program runs as administrator
         // and the ConsoleApp does not, so the title is read with a fixed buffer instead. GetWindowText reads another
         // program's window title without sending it a message.
         private static string GetWindowTitle(IntPtr hWnd)

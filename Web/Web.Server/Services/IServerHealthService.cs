@@ -42,10 +42,33 @@ namespace Web.Server.Services
         Task<bool> UnmuteAlertsAsync(int beaconId);
 
         /// <summary>
+        /// Clears a problem the beacon PC reports now, so it no longer counts toward the server's status. The clear
+        /// ends when the PC stops reporting the problem; a cleared startup task failure also comes back when the task
+        /// runs again and fails. When nothing else is wrong, the server becomes Online at once without a pop-up.
+        /// </summary>
+        Task<ClearAlertResult> ClearAlertAsync(int beaconId, string reason, User clearedBy);
+
+        /// <summary>
+        /// Counts a cleared problem toward the server's status again. Returns false when it is not cleared.
+        /// </summary>
+        Task<bool> RestoreAlertAsync(int beaconId, string reason);
+
+        /// <summary>
         /// Evaluates every beacon, saves its alert state, and returns the status changes support users should be told
         /// about, each with the users who may see that beacon. Called once a minute by ServerHealthMonitorService.
         /// </summary>
         Task<IReadOnlyList<ServerStatusChange>> DetectStatusChangesAsync();
+    }
+
+    public enum ClearAlertResult
+    {
+        Cleared,
+        NotFound,
+
+        /// <summary>
+        /// The PC is not reporting that problem now, or the server is offline.
+        /// </summary>
+        NotActive,
     }
 
     /// <summary>

@@ -22,9 +22,9 @@ namespace Web.Server.Entities
         public ICollection<Telemetry> Telemetries { get; set; } = [];
 
         /// <summary>
-        /// Number of SDR# instances that should be running on this beacon PC. Null means the count is not checked.
+        /// Number of Rugby Junction Train SDR instances that should be running on this beacon PC. Null means the count is not checked.
         /// </summary>
-        public int? ExpectedSdrSharpCount { get; set; }
+        public int? ExpectedTrainSdrCount { get; set; }
 
         /// <summary>
         /// Number of SoftEOT instances that should be running on this beacon PC. Null means the count is not checked.
@@ -35,12 +35,6 @@ namespace Web.Server.Entities
         /// Number of SoftDPU instances that should be running on this beacon PC. Null means the count is not checked.
         /// </summary>
         public int? ExpectedSoftDpuCount { get; set; }
-
-        /// <summary>
-        /// Number of SDR# slice windows (Sharp Slicer) that should be open on this beacon PC, usually one per SoftEOT
-        /// and SoftDPU instance. Null means the count is not checked, for PCs that do not run SDR# in slice mode.
-        /// </summary>
-        public int? ExpectedSdrSliceCount { get; set; }
 
         public override bool Equals(object? obj)
         {
@@ -55,10 +49,9 @@ namespace Web.Server.Entities
                    ID == other.ID &&
                    OwnerID == other.OwnerID &&
                    Name == other.Name &&
-                   ExpectedSdrSharpCount == other.ExpectedSdrSharpCount &&
+                   ExpectedTrainSdrCount == other.ExpectedTrainSdrCount &&
                    ExpectedSoftEotCount == other.ExpectedSoftEotCount &&
                    ExpectedSoftDpuCount == other.ExpectedSoftDpuCount &&
-                   ExpectedSdrSliceCount == other.ExpectedSdrSliceCount &&
                    EqualityComparer<User>.Default.Equals(Owner, other.Owner) &&
                    EqualityComparer<ICollection<BeaconRailroad>>.Default.Equals(BeaconRailroads, other.BeaconRailroads) &&
                    EqualityComparer<ICollection<Telemetry>>.Default.Equals(Telemetries, other.Telemetries);

@@ -6,6 +6,8 @@ namespace Web.Server.Repositories
     {
         Task<IEnumerable<BeaconServerState>> GetAllAsync();
 
+        Task<BeaconServerState?> GetAsync(int beaconId);
+
         /// <summary>
         /// Saves the announced and pending status, adding a row if the beacon has none. Mute fields are left as they are.
         /// </summary>
@@ -17,5 +19,10 @@ namespace Web.Server.Repositories
         Task SetMuteAsync(int beaconId, DateTime? mutedUntil, string? note, string mutedBy);
 
         Task ClearMuteAsync(int beaconId);
+
+        /// <summary>
+        /// Replaces the beacon's cleared problems, adding a row if the beacon has none.
+        /// </summary>
+        Task SetClearedAlertsAsync(int beaconId, List<ClearedServerAlert> clearedAlerts);
     }
 }

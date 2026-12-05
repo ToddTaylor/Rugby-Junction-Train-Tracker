@@ -9,29 +9,38 @@ namespace Services.Models
         /// <summary>
         /// Programs whose running instances are counted and reported with each beacon health check.
         /// Name is the label shown on the Server Health dashboard; ProcessName is the exe name without ".exe".
-        /// A trailing "*" matches any exe name starting with the text before it, so "SDRSharp*" covers SDRSharp.dotnet9.exe.
+        /// A trailing "*" matches any exe name starting with the text before it.
         /// An entry with WindowTitleContains counts that program's open windows whose title contains the text instead
-        /// of its processes, which is how the SDR# slices opened by the Sharp Slicer plugin are counted.
-        /// Saved settings keep the list as it was when they were saved, so AddMissingMonitoredProcesses is called
-        /// after loading to add programs that were added to the defaults later.
+        /// of its processes.
+        /// Saved settings keep the list as it was when they were saved, so UpdateMonitoredProcesses is called
+        /// after loading to add programs that were added to the defaults later and drop programs no longer used.
         /// </summary>
         public List<MonitoredProcess> MonitoredProcesses { get; set; } = DefaultMonitoredProcesses();
 
+        /// <summary>
+        /// The Rugby Junction Train SDR exe name is the same in every version, so the version is never part of the match.
+        /// </summary>
         public static List<MonitoredProcess> DefaultMonitoredProcesses() => new()
         {
-            new MonitoredProcess { Name = "SDR#", ProcessName = "SDRSharp*" },
-            new MonitoredProcess { Name = "SDR# slices", ProcessName = "SDRSharp*", WindowTitleContains = "Sharp Slicer" },
+            new MonitoredProcess { Name = "Train SDR", ProcessName = "RugbyJunctionTrainSDR" },
             new MonitoredProcess { Name = "SoftEOT", ProcessName = "SoftEOT" },
             new MonitoredProcess { Name = "SoftDPU", ProcessName = "SoftDPU" },
         };
 
         /// <summary>
-        /// Adds each default monitored program whose Name is not in MonitoredProcesses. Entries already there,
-        /// including changed ones, are kept as they are.
+        /// Names of programs that earlier versions monitored by default and that beacon PCs no longer run
+        /// (AirSpy SDR# and its Sharp Slicer windows, replaced by Rugby Junction Train SDR).
         /// </summary>
-        public void AddMissingMonitoredProcesses()
+        public static readonly IReadOnlyList<string> RetiredMonitoredProcessNames = ["SDR#", "SDR# slices"];
+
+        /// <summary>
+        /// Removes retired programs and adds each default monitored program whose Name is not in MonitoredProcesses.
+        /// Other entries already there, including changed ones, are kept as they are.
+        /// </summary>
+        public void UpdateMonitoredProcesses()
         {
             MonitoredProcesses ??= new();
+            MonitoredProcesses.RemoveAll(p => p == null || RetiredMonitoredProcessNames.Contains(p.Name, StringComparer.OrdinalIgnoreCase));
             foreach (var program in DefaultMonitoredProcesses())
             {
                 if (!MonitoredProcesses.Any(p => string.Equals(p.Name, program.Name, StringComparison.OrdinalIgnoreCase)))
@@ -53,8 +62,8 @@ namespace Services.Models
         public bool AllowRemoteCommands { get; set; }
 
         /// <summary>
-        /// Full path of a program (for example a compiled AutoIt script) that closes and reopens SDR#, SoftEOT and
-        /// SoftDPU. Run for the "Restart apps" command; exit code 0 means it worked. Leave empty to offer reboot only.
+        /// Full path of a program (for example a compiled AutoIt script) that closes and reopens Train SDR, SoftEOT
+        /// and SoftDPU. Run for the "Restart apps" command; exit code 0 means it worked. Leave empty to offer reboot only.
         /// </summary>
         public string? RestartAppsCommand { get; set; }
     }

@@ -69,8 +69,8 @@ export function formatProgramCount(program: ServerProgram): string {
 }
 
 /**
- * False for a program that is not checked and has nothing running or reported, such as SDR# slices on a PC
- * without slice mode.
+ * False for a program that is not checked and has nothing running or reported, such as Train SDR on a PC
+ * whose ConsoleApp does not report it yet.
  */
 export function isProgramInSummary(program: ServerProgram): boolean {
   return program.expected !== null || (program.running ?? 0) > 0 || program.notResponding > 0;

@@ -49,11 +49,12 @@ export interface ServerHealth {
   offlineThresholdMinutes: number;
   hasDiagnostics: boolean;
   subdivisions: string[];
-  expectedSdrSharpCount: number | null;
+  /** Rugby Junction Train SDR instances that should be running. */
+  expectedTrainSdrCount: number | null;
   expectedSoftEotCount: number | null;
   expectedSoftDpuCount: number | null;
-  /** SDR# slice windows (Sharp Slicer) that should be open. Null for PCs that do not run SDR# in slice mode. */
-  expectedSdrSliceCount: number | null;
+  /** Problems the PC still reports that a support user cleared; they are not in reasons and do not count. */
+  clearedAlerts: ClearedServerAlert[];
   /** When the server entered its current status. Null until the alert monitor has seen it. */
   statusSince: string | null;
   alertsMuted: boolean;
@@ -74,12 +75,16 @@ export interface ServerHealth {
   diagnostics: ServerDiagnostics | null;
 }
 
+export interface ClearedServerAlert {
+  reason: string;
+  clearedAt: string;
+  clearedBy: string | null;
+}
+
 export interface UpdateServerExpectations {
-  expectedSdrSharpCount: number | null;
+  expectedTrainSdrCount: number | null;
   expectedSoftEotCount: number | null;
   expectedSoftDpuCount: number | null;
-  /** SDR# slice windows (Sharp Slicer) that should be open. Null for PCs that do not run SDR# in slice mode. */
-  expectedSdrSliceCount: number | null;
 }
 
 export interface MuteServerAlerts {

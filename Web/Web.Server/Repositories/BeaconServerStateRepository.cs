@@ -21,6 +21,18 @@ namespace Web.Server.Repositories
             return await _context.BeaconServerStates.AsNoTracking().ToListAsync();
         }
 
+        public async Task<BeaconServerState?> GetAsync(int beaconId)
+        {
+            return await _context.BeaconServerStates.AsNoTracking().FirstOrDefaultAsync(s => s.BeaconID == beaconId);
+        }
+
+        public async Task SetClearedAlertsAsync(int beaconId, List<ClearedServerAlert> clearedAlerts)
+        {
+            var existing = await GetOrAddAsync(beaconId);
+            existing.ClearedAlerts = clearedAlerts.ToList();
+            await _context.SaveChangesAsync();
+        }
+
         public async Task UpdateStatusAsync(BeaconServerState state)
         {
             var existing = await GetOrAddAsync(state.BeaconID);

@@ -5,7 +5,8 @@ namespace Web.Server.Entities
 {
     /// <summary>
     /// Alert state for one beacon PC: the last status support users were told about, a status
-    /// change still waiting to be confirmed, and whether alerts are muted. All times are UTC.
+    /// change still waiting to be confirmed, whether alerts are muted, and the problems support users cleared.
+    /// All times are UTC.
     /// </summary>
     public class BeaconServerState : EntityBase
     {
@@ -46,7 +47,13 @@ namespace Web.Server.Entities
         /// </summary>
         public string? AlertsMutedBy { get; set; }
 
+        /// <summary>
+        /// Problems a support user cleared. They do not count toward the status until they stop and happen again.
+        /// </summary>
+        public List<ClearedServerAlert> ClearedAlerts { get; set; } = [];
+
         public bool IsMuted(DateTime utcNow) =>
             AlertsMutedAt.HasValue && (!AlertsMutedUntil.HasValue || AlertsMutedUntil.Value > utcNow);
     }
 }
+
