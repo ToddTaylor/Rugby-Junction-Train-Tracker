@@ -93,10 +93,10 @@ describe('getBeaconVisualState', () => {
 
     describe('buildServerStatusPopupHtml', () => {
         it('lists each reason under the status', () => {
-            const html = buildServerStatusPopupHtml('Eagle', 'Degraded', ['SDR# not running (0 of 1)', 'Low disk space']);
+            const html = buildServerStatusPopupHtml('Eagle', 'Degraded', ['Train SDR not running (0 of 1)', 'Low disk space']);
             expect(html).toContain('<strong>Eagle</strong>');
             expect(html).toContain('Degraded');
-            expect(html).toContain('<li>SDR# not running (0 of 1)</li>');
+            expect(html).toContain('<li>Train SDR not running (0 of 1)</li>');
             expect(html).toContain('<li>Low disk space</li>');
         });
 

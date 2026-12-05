@@ -83,7 +83,7 @@ namespace Web.Server.Controllers.v1
                     return StatusCode(StatusCodes.Status403Forbidden, response);
                 }
 
-                var counts = new[] { dto.ExpectedSdrSharpCount, dto.ExpectedSoftEotCount, dto.ExpectedSoftDpuCount, dto.ExpectedSdrSliceCount };
+                var counts = new[] { dto.ExpectedTrainSdrCount, dto.ExpectedSoftEotCount, dto.ExpectedSoftDpuCount };
                 if (counts.Any(c => c is < 0 or > MaxExpectedProgramCount))
                 {
                     response.Errors.Add($"Expected program counts must be between 0 and {MaxExpectedProgramCount}, or empty to skip the check.");
@@ -180,6 +180,73 @@ namespace Web.Server.Controllers.v1
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An error occurred while turning alerts back on for beacon {BeaconId}.", beaconId);
+                response.Errors.Add(ex.Message);
+                return StatusCode(StatusCodes.Status500InternalServerError, response);
+            }
+        }
+
+        // POST: api/v1/ServerHealth/5/cleared-alerts
+        /// <summary>
+        /// Clears a problem the PC reports now, so it no longer makes the server Degraded.
+        /// </summary>
+        [HttpPost("{beaconId:int}/cleared-alerts")]
+        public async Task<IActionResult> ClearAlert(int beaconId, ServerAlertReasonDTO dto)
+        {
+            var response = new MessageEnvelope<object?>(null, []);
+            try
+            {
+                var (currentUser, denied) = await AuthorizeManageAsync(beaconId);
+                if (denied != null)
+                {
+                    return denied;
+                }
+
+                if (string.IsNullOrWhiteSpace(dto.Reason))
+                {
+                    response.Errors.Add("Say which problem to clear.");
+                    return BadRequest(response);
+                }
+
+                switch (await _serverHealthService.ClearAlertAsync(beaconId, dto.Reason, currentUser!))
+                {
+                    case ClearAlertResult.Cleared:
+                        return NoContent();
+                    case ClearAlertResult.NotFound:
+                        return NotFound();
+                    default:
+                        response.Errors.Add("The server is not reporting that problem now. Refresh the page to see its current problems.");
+                        return Conflict(response);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while clearing an alert for beacon {BeaconId}.", beaconId);
+                response.Errors.Add(ex.Message);
+                return StatusCode(StatusCodes.Status500InternalServerError, response);
+            }
+        }
+
+        // POST: api/v1/ServerHealth/5/cleared-alerts/restore
+        /// <summary>
+        /// Counts a cleared problem toward the server's status again.
+        /// </summary>
+        [HttpPost("{beaconId:int}/cleared-alerts/restore")]
+        public async Task<IActionResult> RestoreAlert(int beaconId, ServerAlertReasonDTO dto)
+        {
+            var response = new MessageEnvelope<object?>(null, []);
+            try
+            {
+                var (_, denied) = await AuthorizeManageAsync(beaconId);
+                if (denied != null)
+                {
+                    return denied;
+                }
+
+                return await _serverHealthService.RestoreAlertAsync(beaconId, dto.Reason) ? NoContent() : NotFound();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while restoring an alert for beacon {BeaconId}.", beaconId);
                 response.Errors.Add(ex.Message);
                 return StatusCode(StatusCodes.Status500InternalServerError, response);
             }

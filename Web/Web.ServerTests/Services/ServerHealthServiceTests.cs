@@ -133,8 +133,9 @@ public class ServerHealthServiceTests
         var softEot = row.Programs.Single(p => p.Name == "SoftEOT");
         Assert.AreEqual(2, softEot.Expected);
         Assert.AreEqual(1, softEot.Running);
-        Assert.AreEqual(0, row.Programs.Single(p => p.Name == "SDR#").Running);
-        Assert.IsNull(row.Programs.Single(p => p.Name == "SDR# slices").Running, "slices missing from the report are unknown, not 0");
+        Assert.AreEqual(0, row.Programs.Single(p => p.Name == "SoftDPU").Running);
+        Assert.IsNull(row.Programs.Single(p => p.Name == "Train SDR").Running, "Train SDR missing from the report is unknown, not 0");
+        Assert.IsFalse(row.Programs.Any(p => p.Name.StartsWith("SDR#")), "SDR# is no longer tracked");
     }
 
     [TestMethod]
@@ -179,15 +180,14 @@ public class ServerHealthServiceTests
     {
         var (service, beaconRepositoryMock, _) = CreateService([], []);
         beaconRepositoryMock
-            .Setup(r => r.UpdateExpectedProgramCountsAsync(3, 1, 2, 4, 6))
+            .Setup(r => r.UpdateExpectedProgramCountsAsync(3, 1, 2, 4))
             .ReturnsAsync((Beacon?)null);
 
         var updated = await service.UpdateExpectedProgramsAsync(3, new UpdateServerExpectationsDTO
         {
-            ExpectedSdrSharpCount = 1,
+            ExpectedTrainSdrCount = 1,
             ExpectedSoftEotCount = 2,
             ExpectedSoftDpuCount = 4,
-            ExpectedSdrSliceCount = 6,
         });
 
         Assert.IsFalse(updated);
@@ -370,6 +370,114 @@ public class ServerHealthServiceTests
         Assert.IsFalse(await service.UnmuteAlertsAsync(9));
     }
 
+    // ── Clearing problems ───────────────────────────────────────────────────
+
+    private const string DailyRestartFailed = @"Startup task '\TrainTracker\Daily Restart' failed (0x1)";
+
+    [TestMethod]
+    public async Task ClearAlert_OnlyProblem_MakesServerOnlineAtOnceWithoutAPopUp()
+    {
+        var clock = new Clock(Now);
+        var (beacon, diagnostics) = CreateBeaconWithFailedDailyRestart();
+        var states = new InMemoryServerStateRepository();
+        var (service, _, _) = CreateService([beacon], [diagnostics], states, [CreateUser(1, "Admin")], clock);
+        await service.DetectStatusChangesAsync();
+        Assert.AreEqual(ServerStatus.Degraded, states.Get(1)!.Status);
+
+        clock.UtcNow = Now.AddMinutes(1);
+        var result = await service.ClearAlertAsync(1, DailyRestartFailed, CreateUser(1, "Admin"));
+
+        Assert.AreEqual(ClearAlertResult.Cleared, result);
+        Assert.AreEqual(ServerStatus.Online, states.Get(1)!.Status);
+        var row = (await service.GetServerHealthAsync(CreateUser(1, "Admin"))).Single();
+        Assert.AreEqual(ServerStatus.Online, row.Status);
+        Assert.AreEqual(0, row.Reasons.Count);
+        var cleared = row.ClearedAlerts.Single();
+        Assert.AreEqual(DailyRestartFailed, cleared.Reason);
+        Assert.AreEqual("User 1", cleared.ClearedBy);
+        Assert.AreEqual(Now.AddMinutes(1), cleared.ClearedAt);
+
+        CheckIn(beacon, diagnostics, clock, Now.AddMinutes(10));
+        Assert.AreEqual(0, (await service.DetectStatusChangesAsync()).Count);
+        Assert.AreEqual(1, states.Get(1)!.ClearedAlerts.Count, "the clear lasts while the PC still reports the problem");
+    }
+
+    [TestMethod]
+    public async Task ClearAlert_EndsWhenTheProblemStops_SoItAlertsAgainIfItReturns()
+    {
+        var clock = new Clock(Now);
+        var (beacon, diagnostics) = CreateBeaconWithFailedDailyRestart();
+        var states = new InMemoryServerStateRepository();
+        var (service, _, _) = CreateService([beacon], [diagnostics], states, [CreateUser(1, "Admin")], clock);
+        await service.DetectStatusChangesAsync();
+        await service.ClearAlertAsync(1, DailyRestartFailed, CreateUser(1, "Admin"));
+
+        diagnostics.StartupTasks[0].LastResult = 0;
+        CheckIn(beacon, diagnostics, clock, Now.AddMinutes(5));
+        await service.DetectStatusChangesAsync();
+
+        Assert.AreEqual(0, states.Get(1)!.ClearedAlerts.Count);
+    }
+
+    [TestMethod]
+    public async Task ClearAlert_IsKeptWhileTheServerIsOffline()
+    {
+        var clock = new Clock(Now);
+        var (beacon, diagnostics) = CreateBeaconWithFailedDailyRestart();
+        var states = new InMemoryServerStateRepository();
+        var (service, _, _) = CreateService([beacon], [diagnostics], states, [CreateUser(1, "Admin")], clock);
+        await service.DetectStatusChangesAsync();
+        await service.ClearAlertAsync(1, DailyRestartFailed, CreateUser(1, "Admin"));
+
+        clock.UtcNow = Now.AddMinutes(30);
+        await service.DetectStatusChangesAsync();
+
+        Assert.AreEqual(1, states.Get(1)!.ClearedAlerts.Count);
+    }
+
+    [TestMethod]
+    public async Task ClearAlert_ProblemNotReported_IsNotActive()
+    {
+        var clock = new Clock(Now);
+        var (beacon, diagnostics) = CreateBeaconWithFailedDailyRestart();
+        var states = new InMemoryServerStateRepository();
+        var (service, _, _) = CreateService([beacon], [diagnostics], states, [], clock);
+
+        Assert.AreEqual(ClearAlertResult.NotActive, await service.ClearAlertAsync(1, "SoftEOT is not running", CreateUser(1, "Admin")));
+        Assert.AreEqual(ClearAlertResult.NotFound, await service.ClearAlertAsync(9, DailyRestartFailed, CreateUser(1, "Admin")));
+
+        clock.UtcNow = Now.AddMinutes(30);
+        Assert.AreEqual(ClearAlertResult.NotActive, await service.ClearAlertAsync(1, "No check-in for 30 min", CreateUser(1, "Admin")));
+    }
+
+    [TestMethod]
+    public async Task RestoreAlert_CountsTheProblemAgain()
+    {
+        var clock = new Clock(Now);
+        var (beacon, diagnostics) = CreateBeaconWithFailedDailyRestart();
+        var states = new InMemoryServerStateRepository();
+        var (service, _, _) = CreateService([beacon], [diagnostics], states, [], clock);
+        await service.ClearAlertAsync(1, DailyRestartFailed, CreateUser(1, "Admin"));
+
+        Assert.IsTrue(await service.RestoreAlertAsync(1, DailyRestartFailed));
+        Assert.IsFalse(await service.RestoreAlertAsync(1, DailyRestartFailed));
+
+        var row = (await service.GetServerHealthAsync(CreateUser(1, "Admin"))).Single();
+        Assert.AreEqual(ServerStatus.Degraded, row.Status);
+        CollectionAssert.AreEqual(new[] { DailyRestartFailed }, row.Reasons);
+        Assert.AreEqual(0, row.ClearedAlerts.Count);
+    }
+
+    private static (Beacon Beacon, BeaconDiagnostics Diagnostics) CreateBeaconWithFailedDailyRestart()
+    {
+        var (beacon, diagnostics) = CreateReportingBeacon(softEotRunning: 2);
+        diagnostics.StartupTasks =
+        [
+            new DiagnosticsStartupTaskStatus { Name = @"\TrainTracker\Daily Restart", Found = true, LastResult = 1, LastRunAt = Now.AddHours(-3) },
+        ];
+        return (beacon, diagnostics);
+    }
+
     private static (Beacon Beacon, BeaconDiagnostics Diagnostics) CreateReportingBeacon(int softEotRunning)
     {
         var beacon = CreateBeacon(1, "Rugby Junction", custodianId: null, lastHealthCheck: Now);
@@ -418,7 +526,11 @@ public class ServerHealthServiceTests
             .ReturnsAsync((int id) => beaconList.FirstOrDefault(b => b.ID == id));
 
         var diagnosticsRepositoryMock = new Mock<IBeaconDiagnosticsRepository>();
-        diagnosticsRepositoryMock.Setup(r => r.GetAllAsync()).ReturnsAsync(diagnostics.ToList());
+        var diagnosticsList = diagnostics.ToList();
+        diagnosticsRepositoryMock.Setup(r => r.GetAllAsync()).ReturnsAsync(diagnosticsList);
+        diagnosticsRepositoryMock
+            .Setup(r => r.GetAsync(It.IsAny<int>()))
+            .ReturnsAsync((int id) => diagnosticsList.FirstOrDefault(d => d.BeaconID == id));
 
         var userRepositoryMock = new Mock<IUserRepository>();
         userRepositoryMock.Setup(r => r.GetAllAsync()).ReturnsAsync(users.ToList());
@@ -508,6 +620,14 @@ public class ServerHealthServiceTests
             return Task.CompletedTask;
         }
 
+        public Task<BeaconServerState?> GetAsync(int beaconId) => Task.FromResult(Get(beaconId));
+
+        public Task SetClearedAlertsAsync(int beaconId, List<ClearedServerAlert> clearedAlerts)
+        {
+            GetOrAdd(beaconId).ClearedAlerts = clearedAlerts.ToList();
+            return Task.CompletedTask;
+        }
+
         public Task SetMuteAsync(int beaconId, DateTime? mutedUntil, string? note, string mutedBy)
         {
             var stored = GetOrAdd(beaconId);
@@ -553,6 +673,7 @@ public class ServerHealthServiceTests
             AlertsMutedUntil = state.AlertsMutedUntil,
             AlertsMuteNote = state.AlertsMuteNote,
             AlertsMutedBy = state.AlertsMutedBy,
+            ClearedAlerts = state.ClearedAlerts.ToList(),
         };
     }
 }

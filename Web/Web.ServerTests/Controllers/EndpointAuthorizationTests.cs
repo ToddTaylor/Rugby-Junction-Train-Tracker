@@ -36,6 +36,8 @@ public class EndpointAuthorizationTests
         ["ServerHealthController.UpdateExpectations"] = ServerHealth,
         ["ServerHealthController.MuteAlerts"] = ServerHealth,
         ["ServerHealthController.UnmuteAlerts"] = ServerHealth,
+        ["ServerHealthController.ClearAlert"] = ServerHealth,
+        ["ServerHealthController.RestoreAlert"] = ServerHealth,
         ["ServerHealthController.CreateDeviceKey"] = ServerHealth,
         ["ServerHealthController.RemoveDeviceKey"] = ServerHealth,
         ["ServerHealthController.RequestCommand"] = ServerHealth,

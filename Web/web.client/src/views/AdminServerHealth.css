@@ -379,3 +379,19 @@
   font-size: 0.9rem;
   line-height: 1.5;
 }
+
+/* A problem with its Clear button, and cleared problems with Restore. */
+.server-reason-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.server-reason-row .server-link-button { flex-shrink: 0; }
+
+.server-cleared-alert {
+  color: var(--admin-text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}

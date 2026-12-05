@@ -118,10 +118,9 @@ namespace Web.Server.Services
         {
             var beacon = await _beaconRepository.UpdateExpectedProgramCountsAsync(
                 beaconId,
-                expectations.ExpectedSdrSharpCount,
+                expectations.ExpectedTrainSdrCount,
                 expectations.ExpectedSoftEotCount,
-                expectations.ExpectedSoftDpuCount,
-                expectations.ExpectedSdrSliceCount);
+                expectations.ExpectedSoftDpuCount);
             return beacon != null;
         }
 
@@ -149,6 +148,71 @@ namespace Web.Server.Services
             return true;
         }
 
+        public async Task<ClearAlertResult> ClearAlertAsync(int beaconId, string reason, User clearedBy)
+        {
+            var beacon = await _beaconRepository.GetByIdAsync(beaconId);
+            if (beacon == null)
+            {
+                return ClearAlertResult.NotFound;
+            }
+
+            var utcNow = _timeProvider.UtcNow;
+            var diagnostics = await _diagnosticsRepository.GetAsync(beaconId);
+            var state = await _stateRepository.GetAsync(beaconId);
+            var cleared = state?.ClearedAlerts.ToList() ?? [];
+            var lastCheckIn = GetLastCheckIn(beacon, diagnostics);
+
+            // Only a problem the PC is reporting now can be cleared. Offline is never cleared: it ends when the PC checks in.
+            var current = BeaconServerStatusEvaluator.Evaluate(beacon, diagnostics, lastCheckIn, utcNow, cleared);
+            var match = current.UsesDiagnostics
+                ? current.Reasons.FirstOrDefault(r => string.Equals(r, reason?.Trim(), StringComparison.OrdinalIgnoreCase))
+                : null;
+            if (match == null)
+            {
+                return ClearAlertResult.NotActive;
+            }
+
+            cleared.RemoveAll(c => c.Matches(match));
+            cleared.Add(new ClearedServerAlert { Reason = match, ClearedAt = utcNow, ClearedBy = ServerSupportUsers.DisplayName(clearedBy) });
+            var after = BeaconServerStatusEvaluator.Evaluate(beacon, diagnostics, lastCheckIn, utcNow, cleared);
+
+            if (state == null)
+            {
+                // The alert monitor has not seen this server yet; record where it stands now, as the monitor would.
+                await _stateRepository.UpdateStatusAsync(new BeaconServerState { BeaconID = beaconId, Status = after.Status, StatusSince = utcNow });
+            }
+
+            await _stateRepository.SetClearedAlertsAsync(beaconId, cleared);
+
+            // When nothing else is wrong, the server is Online straight away, without a "back online" pop-up.
+            if (state != null && after.Status == ServerStatus.Online && (state.Status != ServerStatus.Online || state.PendingStatus != null))
+            {
+                if (state.Status != ServerStatus.Online)
+                {
+                    state.Status = ServerStatus.Online;
+                    state.StatusSince = utcNow;
+                }
+
+                state.PendingStatus = null;
+                state.PendingSince = null;
+                await _stateRepository.UpdateStatusAsync(state);
+            }
+
+            return ClearAlertResult.Cleared;
+        }
+
+        public async Task<bool> RestoreAlertAsync(int beaconId, string reason)
+        {
+            var state = await _stateRepository.GetAsync(beaconId);
+            if (state == null || !state.ClearedAlerts.Any(c => c.Matches(reason ?? string.Empty)))
+            {
+                return false;
+            }
+
+            await _stateRepository.SetClearedAlertsAsync(beaconId, state.ClearedAlerts.Where(c => !c.Matches(reason!)).ToList());
+            return true;
+        }
+
         public async Task<IReadOnlyList<ServerStatusChange>> DetectStatusChangesAsync()
         {
             var utcNow = _timeProvider.UtcNow;
@@ -160,9 +224,15 @@ namespace Web.Server.Services
             foreach (var beacon in beacons)
             {
                 var diagnostics = diagnosticsByBeacon.GetValueOrDefault(beacon.ID);
-                var result = BeaconServerStatusEvaluator.Evaluate(beacon, diagnostics, GetLastCheckIn(beacon, diagnostics), utcNow);
+                statesByBeacon.TryGetValue(beacon.ID, out var state);
+                var result = BeaconServerStatusEvaluator.Evaluate(beacon, diagnostics, GetLastCheckIn(beacon, diagnostics), utcNow, state?.ClearedAlerts);
 
-                if (!statesByBeacon.TryGetValue(beacon.ID, out var state))
+                if (state != null && result.UsesDiagnostics)
+                {
+                    await ForgetEndedClearsAsync(state, result);
+                }
+
+                if (state == null)
                 {
                     // First time the monitor sees this server: record where it stands without alerting,
                     // so a deploy or a new beacon does not set off a burst of pop-ups.
@@ -207,6 +277,27 @@ namespace Web.Server.Services
             return announced
                 .Select(a => new ServerStatusChange(a.Notification, ServerSupportUsers.GetRecipientIds(a.Beacon, users)))
                 .ToList();
+        }
+
+        /// <summary>
+        /// Drops each clear whose problem the PC no longer reports, or that no longer covers it (a startup task ran
+        /// again and failed), so the problem alerts again if it comes back. Only called with a fresh diagnostics
+        /// report: a PC that is offline or restarting says nothing about its problems.
+        /// </summary>
+        private async Task ForgetEndedClearsAsync(BeaconServerState state, BeaconServerStatusEvaluator.Result result)
+        {
+            if (state.ClearedAlerts.Count == 0)
+            {
+                return;
+            }
+
+            var stillCleared = state.ClearedAlerts
+                .Where(c => result.ClearedReasons.Any(c.Matches))
+                .ToList();
+            if (stillCleared.Count != state.ClearedAlerts.Count)
+            {
+                await _stateRepository.SetClearedAlertsAsync(state.BeaconID, stillCleared);
+            }
         }
 
         /// <summary>
@@ -265,7 +356,7 @@ namespace Web.Server.Services
             DateTime utcNow)
         {
             var lastCheckIn = GetLastCheckIn(beacon, diagnostics);
-            var result = BeaconServerStatusEvaluator.Evaluate(beacon, diagnostics, lastCheckIn, utcNow);
+            var result = BeaconServerStatusEvaluator.Evaluate(beacon, diagnostics, lastCheckIn, utcNow, state?.ClearedAlerts);
             var reportedDiagnostics = result.UsesDiagnostics ? diagnostics : null;
             var isMuted = state?.IsMuted(utcNow) == true;
 
@@ -285,10 +376,19 @@ namespace Web.Server.Services
                     .Where(name => name.Length > 0)
                     .Distinct()
                     .ToList(),
-                ExpectedSdrSharpCount = beacon.ExpectedSdrSharpCount,
+                ExpectedTrainSdrCount = beacon.ExpectedTrainSdrCount,
                 ExpectedSoftEotCount = beacon.ExpectedSoftEotCount,
                 ExpectedSoftDpuCount = beacon.ExpectedSoftDpuCount,
-                ExpectedSdrSliceCount = beacon.ExpectedSdrSliceCount,
+                ClearedAlerts = (state?.ClearedAlerts ?? [])
+                    .Select(c => new ClearedServerAlertDTO
+                    {
+                        // The problem as the PC reports it now, which may differ in its details from when it was cleared.
+                        Reason = result.ClearedReasons.FirstOrDefault(c.Matches) ?? c.Reason,
+                        ClearedAt = c.ClearedAt,
+                        ClearedBy = c.ClearedBy,
+                    })
+                    .Where(c => result.ClearedReasons.Contains(c.Reason))
+                    .ToList(),
                 StatusSince = state?.Status == result.Status ? state.StatusSince : null,
                 AlertsMuted = isMuted,
                 AlertsMutedUntil = isMuted ? state!.AlertsMutedUntil : null,
@@ -312,8 +412,8 @@ namespace Web.Server.Services
                         {
                             Name = p.Name,
                             Expected = p.Expected,
-                            // Slices missing from a report were not counted (an older ConsoleApp), so they show as unknown.
-                            Running = reportedDiagnostics == null || (reported == null && p.Name == BeaconServerStatusEvaluator.SdrSlices)
+                            // Train SDR missing from a report was not counted (an older ConsoleApp), so it shows as unknown.
+                            Running = reportedDiagnostics == null || (reported == null && BeaconServerStatusEvaluator.IsReportedOnlyByNewerClients(p.Name))
                                 ? null
                                 : reported?.Running ?? 0,
                             NotResponding = reported?.NotResponding ?? 0,

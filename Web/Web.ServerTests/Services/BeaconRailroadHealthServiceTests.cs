@@ -342,7 +342,7 @@ namespace Web.ServerTests.Services
                 lastHealthUpdate: DateTime.UtcNow.AddMinutes(-1),
                 lastTelemetryUpdate: DateTime.UtcNow.AddHours(-8));
             var beacon = dbContext.Beacons.Single(b => b.ID == 1);
-            beacon.ExpectedSdrSharpCount = 1;
+            beacon.ExpectedSoftEotCount = 1;
             dbContext.BeaconDiagnostics.Add(new BeaconDiagnostics
             {
                 BeaconID = 1,
@@ -362,7 +362,7 @@ namespace Web.ServerTests.Services
             Assert.AreEqual(ServerStatus.Degraded, dto.ServerStatus);
             Assert.IsFalse(dto.Online, "Degraded beacons are drawn gray");
             Assert.IsFalse(dto.TelemetryStale, "TelemetryStale only applies to online beacons");
-            Assert.IsTrue(dto.ServerStatusReasons.Any(r => r.Contains("SDR#")), string.Join("; ", dto.ServerStatusReasons));
+            Assert.IsTrue(dto.ServerStatusReasons.Any(r => r.Contains("SoftEOT")), string.Join("; ", dto.ServerStatusReasons));
         }
 
         [TestMethod]
@@ -376,7 +376,7 @@ namespace Web.ServerTests.Services
             SeedHealthyBeacon(dbContext, beaconId: 1, subdivisionId: 1, telemetryStaleHoursOverride: null,
                 lastHealthUpdate: DateTime.UtcNow.AddMinutes(-1),
                 lastTelemetryUpdate: DateTime.UtcNow.AddHours(-1));
-            dbContext.Beacons.Single(b => b.ID == 1).ExpectedSdrSharpCount = 1;
+            dbContext.Beacons.Single(b => b.ID == 1).ExpectedSoftEotCount = 1;
             dbContext.BeaconDiagnostics.Add(new BeaconDiagnostics
             {
                 BeaconID = 1,

@@ -137,16 +137,13 @@ namespace Web.Server.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int?>("ExpectedSdrSharpCount")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("ExpectedSdrSliceCount")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int?>("ExpectedSoftDpuCount")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("ExpectedSoftEotCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ExpectedTrainSdrCount")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("LastUpdate")
@@ -387,6 +384,10 @@ namespace Web.Server.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("AlertsMutedUntil")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClearedAlerts")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("CreatedAt")

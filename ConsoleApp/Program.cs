@@ -236,7 +236,7 @@ if (appSettings == null)
 }
 
 // Settings saved by an older version list only the programs monitored then.
-appSettings.AddMissingMonitoredProcesses();
+appSettings.UpdateMonitoredProcesses();
 
 // Only prompt and update config on first run
 if (!File.Exists(firstRunFlagPath))

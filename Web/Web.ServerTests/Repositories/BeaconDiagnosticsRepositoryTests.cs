@@ -61,7 +61,7 @@ public class BeaconDiagnosticsRepositoryTests
             BeaconID = 1,
             CollectedAt = Now,
             Logs = [new DiagnosticsLogFileStatus { Prefix = "dpu1", LastWriteAt = Now.AddMinutes(-3) }],
-            StartupTasks = [new DiagnosticsStartupTaskStatus { Name = "Start SDR#", Found = true, LastResult = 1, LastRunAt = Now.AddHours(-6) }],
+            StartupTasks = [new DiagnosticsStartupTaskStatus { Name = "Start Train SDR", Found = true, LastResult = 1, LastRunAt = Now.AddHours(-6) }],
         });
 
         context.ChangeTracker.Clear();

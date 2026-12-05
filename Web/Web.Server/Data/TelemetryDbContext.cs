@@ -106,6 +106,10 @@ namespace Web.Server.Data
                 .HasConversion(new EnumToStringConverter<ServerStatus>());
 
             modelBuilder.Entity<BeaconServerState>()
+                .Property(s => s.ClearedAlerts)
+                .HasConversion(Converters.JsonListConverter<ClearedServerAlert>(), Converters.JsonListComparer<ClearedServerAlert>());
+
+            modelBuilder.Entity<BeaconServerState>()
                 .Property(s => s.StatusSince)
                 .HasConversion(Converters.UtcDateTimeConverter);
 

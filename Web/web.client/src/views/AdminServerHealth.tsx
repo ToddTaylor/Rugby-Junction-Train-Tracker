@@ -3,11 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import type { BeaconCommandType, ServerHealth, ServerStatus } from '../types/ServerHealth';
 import {
   cancelServerCommand,
+  clearServerAlert,
   createDeviceKey,
   getServerHealth,
   muteServerAlerts,
   removeDeviceKey,
   requestServerCommand,
+  restoreServerAlert,
   unmuteServerAlerts,
   updateServerExpectations,
 } from '../api/serverHealth';
@@ -54,7 +56,7 @@ const StatusChip = ({ status }: { status: ServerStatus }) => (
   </span>
 );
 
-type ExpectationsForm = { sdrSharp: string; sdrSlices: string; softEot: string; softDpu: string };
+type ExpectationsForm = { trainSdr: string; softEot: string; softDpu: string };
 
 type CommandConfirm = { server: ServerHealth; type: BeaconCommandType };
 
@@ -77,7 +79,7 @@ const AdminServerHealth = () => {
   // ?beacon=<id> opens that server's details, so other pages can link straight to it.
   const selectedId = Number(searchParams.get('beacon')) || null;
   const [editing, setEditing] = useState<ServerHealth | null>(null);
-  const [form, setForm] = useState<ExpectationsForm>({ sdrSharp: '', sdrSlices: '', softEot: '', softDpu: '' });
+  const [form, setForm] = useState<ExpectationsForm>({ trainSdr: '', softEot: '', softDpu: '' });
   const [formError, setFormError] = useState<string>();
   const [now, setNow] = useState(() => new Date());
   const [muting, setMuting] = useState<ServerHealth | null>(null);
@@ -238,6 +240,39 @@ const AdminServerHealth = () => {
     await loadServers();
   };
 
+  const handleClearAlert = async (server: ServerHealth, reason: string) => {
+    const response = await clearServerAlert(server.beaconID, reason);
+    if (response.errors.length > 0) {
+      setError(response.errors.join(', '));
+    }
+    await loadServers();
+  };
+
+  const handleRestoreAlert = async (server: ServerHealth, reason: string) => {
+    const response = await restoreServerAlert(server.beaconID, reason);
+    if (response.errors.length > 0) {
+      setError(response.errors.join(', '));
+    }
+    await loadServers();
+  };
+
+  /** A server's problems, each with a Clear button unless the server is offline, which only a check-in ends. */
+  const renderReasons = (server: ServerHealth) => server.reasons.map(reason => (
+    <div key={reason} className="server-reason-row">
+      <span className={`server-reason ${STATUS_CLASS[server.status]}`}>{reason}</span>
+      {server.status === 'Degraded' && (
+        <button
+          className="server-link-button"
+          onClick={() => handleClearAlert(server, reason)}
+          title="This problem needs no action. It stops counting until the PC stops reporting it."
+          aria-label={`Clear: ${reason}`}
+        >
+          Clear
+        </button>
+      )}
+    </div>
+  ));
+
   const renderMuteButton = (server: ServerHealth) => server.alertsMuted
     ? <button className="btn-secondary" onClick={() => handleUnmute(server)}>Turn alerts on</button>
     : <button className="btn-secondary" onClick={() => openMute(server)}>Mute alerts</button>;
@@ -343,8 +378,7 @@ const AdminServerHealth = () => {
   const openEdit = (server: ServerHealth) => {
     setEditing(server);
     setForm({
-      sdrSharp: toField(server.expectedSdrSharpCount),
-      sdrSlices: toField(server.expectedSdrSliceCount),
+      trainSdr: toField(server.expectedTrainSdrCount),
       softEot: toField(server.expectedSoftEotCount),
       softDpu: toField(server.expectedSoftDpuCount),
     });
@@ -355,20 +389,18 @@ const AdminServerHealth = () => {
     e.preventDefault();
     if (!editing) return;
 
-    const sdrSharp = parseExpectedCount(form.sdrSharp);
+    const trainSdr = parseExpectedCount(form.trainSdr);
     const softEot = parseExpectedCount(form.softEot);
     const softDpu = parseExpectedCount(form.softDpu);
-    const sdrSlices = parseExpectedCount(form.sdrSlices);
-    if (sdrSharp === undefined || softEot === undefined || softDpu === undefined || sdrSlices === undefined) {
+    if (trainSdr === undefined || softEot === undefined || softDpu === undefined) {
       setFormError('Enter a whole number from 0 to 20, or leave the field blank to skip the check.');
       return;
     }
 
     const response = await updateServerExpectations(editing.beaconID, {
-      expectedSdrSharpCount: sdrSharp,
+      expectedTrainSdrCount: trainSdr,
       expectedSoftEotCount: softEot,
       expectedSoftDpuCount: softDpu,
-      expectedSdrSliceCount: sdrSlices,
     });
     if (response.errors.length > 0) {
       setFormError(response.errors.join(', '));
@@ -385,7 +417,7 @@ const AdminServerHealth = () => {
     <div className="admin-page admin-page--wide admin-server-health">
       <AdminPageHeader
         title="Server Health"
-        description="Whether each beacon PC is checking in and running SDR#, SoftEOT and SoftDPU. Refreshes every minute and whenever a status changes."
+        description="Whether each beacon PC is checking in and running Train SDR, SoftEOT and SoftDPU. Refreshes every minute and whenever a status changes."
         actions={(
           <>
             {notificationPermission === 'default' && (
@@ -473,9 +505,10 @@ const AdminServerHealth = () => {
                 <td>
                   {server.reasons.length === 0
                     ? <span className="server-subtext">—</span>
-                    : server.reasons.map(reason => (
-                      <div key={reason} className={`server-reason ${STATUS_CLASS[server.status]}`}>{reason}</div>
-                    ))}
+                    : renderReasons(server)}
+                  {server.clearedAlerts.length > 0 && (
+                    <div className="server-subtext">{server.clearedAlerts.length} cleared</div>
+                  )}
                 </td>
                 <td>
                   <div className="server-programs">
@@ -541,11 +574,31 @@ const AdminServerHealth = () => {
 
             {renderRemoteSection(selected)}
 
-            {selected.reasons.length > 0 && (
+            {(selected.reasons.length > 0 || selected.clearedAlerts.length > 0) && (
               <section className="server-drawer-section">
                 <h3>Problems</h3>
-                {selected.reasons.map(reason => (
-                  <div key={reason} className={`server-reason ${STATUS_CLASS[selected.status]}`}>{reason}</div>
+                {renderReasons(selected)}
+                {selected.status === 'Degraded' && (
+                  <div className="server-subtext">
+                    Clear a problem that needs no action. It stops counting until the PC stops reporting it, so it alerts again if it comes back.
+                  </div>
+                )}
+                {selected.clearedAlerts.map(alert => (
+                  <div key={alert.reason} className="server-reason-row server-cleared-alert">
+                    <span>
+                      {alert.reason}
+                      <span className="server-subtext">
+                        {' · '}cleared {formatTimeAgo(alert.clearedAt, now)}{alert.clearedBy ? ` by ${alert.clearedBy}` : ''}
+                      </span>
+                    </span>
+                    <button
+                      className="server-link-button"
+                      onClick={() => handleRestoreAlert(selected, alert.reason)}
+                      aria-label={`Restore: ${alert.reason}`}
+                    >
+                      Restore
+                    </button>
+                  </div>
                 ))}
               </section>
             )}
@@ -649,10 +702,9 @@ const AdminServerHealth = () => {
             <form onSubmit={handleSave}>
               {formError && <div className="error-message">{formError}</div>}
               {([
-                ['sdrSharp', 'SDR#'],
+                ['trainSdr', 'Train SDR'],
                 ['softEot', 'SoftEOT'],
                 ['softDpu', 'SoftDPU'],
-                ['sdrSlices', 'SDR# slices'],
               ] as [keyof ExpectationsForm, string][]).map(([key, label]) => (
                 <div className="form-group" key={key}>
                   <label htmlFor={`expected-${key}`}>{label}</label>
@@ -665,9 +717,9 @@ const AdminServerHealth = () => {
                     onChange={e => setForm({ ...form, [key]: e.target.value })}
                     placeholder="Not checked"
                   />
-                  {key === 'sdrSlices' && (
+                  {key === 'trainSdr' && (
                     <div className="server-subtext">
-                      Sharp Slicer windows in SDR#, usually one per SoftEOT and SoftDPU. Leave blank if this PC does not use slice mode.
+                      Rugby Junction Train SDR, any version. Its scheduled task starts it again within a minute if it stops.
                     </div>
                   )}
                 </div>
@@ -733,7 +785,7 @@ const AdminServerHealth = () => {
               <>
                 <p className="server-subtext">
                   The PC picks this up at its next check-in, within {commandConfirm.server.diagnostics?.healthPingIntervalMinutes ?? 2} minutes,
-                  and restarts Windows 60 seconds later. Its startup tasks then open SDR#, SoftEOT, SoftDPU and the ConsoleApp again.
+                  and restarts Windows 60 seconds later. Its startup tasks then open Train SDR, SoftEOT, SoftDPU and the ConsoleApp again.
                   The server shows Offline while it restarts. If the PC does not pick it up within 10 minutes, it is not carried out.
                 </p>
                 <p className="server-subtext">
@@ -742,7 +794,7 @@ const AdminServerHealth = () => {
               </>
             ) : (
               <p className="server-subtext">
-                The PC runs its restart apps command at its next check-in. It closes and reopens SDR#, SoftEOT and SoftDPU without restarting Windows.
+                The PC runs its restart apps command at its next check-in. It closes and reopens Train SDR, SoftEOT and SoftDPU without restarting Windows.
               </p>
             )}
             <form onSubmit={handleCommand}>

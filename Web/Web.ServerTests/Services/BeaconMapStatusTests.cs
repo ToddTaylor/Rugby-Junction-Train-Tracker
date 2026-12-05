@@ -24,13 +24,13 @@ public class BeaconMapStatusTests
     [TestMethod]
     public void NoSavedState_MissingProgram_IsDegradedWithReasons()
     {
-        var beacon = CreateBeacon(lastCheckIn: Now.AddMinutes(-2), expectedSdrSharp: 1);
+        var beacon = CreateBeacon(lastCheckIn: Now.AddMinutes(-2), expectedSoftEot: 1);
 
         var status = BeaconMapStatus.Resolve(beacon, CreateDiagnostics(beacon.ID), state: null, Now);
 
         Assert.AreEqual(ServerStatus.Degraded, status.Status);
         Assert.IsFalse(status.IsOnline);
-        Assert.IsTrue(status.Reasons.Any(r => r.Contains("SDR#")), string.Join("; ", status.Reasons));
+        Assert.IsTrue(status.Reasons.Any(r => r.Contains("SoftEOT")), string.Join("; ", status.Reasons));
     }
 
     [TestMethod]
@@ -47,7 +47,7 @@ public class BeaconMapStatusTests
     [TestMethod]
     public void ConfirmedOnline_StaysOnline_WhileDegradedIsUnconfirmed()
     {
-        var beacon = CreateBeacon(lastCheckIn: Now.AddMinutes(-1), expectedSdrSharp: 1);
+        var beacon = CreateBeacon(lastCheckIn: Now.AddMinutes(-1), expectedSoftEot: 1);
         var state = new BeaconServerState
         {
             BeaconID = beacon.ID,
@@ -66,7 +66,7 @@ public class BeaconMapStatusTests
     [TestMethod]
     public void ConfirmedOnline_BecomesDegraded_OnceConfirmWindowPasses()
     {
-        var beacon = CreateBeacon(lastCheckIn: Now.AddMinutes(-1), expectedSdrSharp: 1);
+        var beacon = CreateBeacon(lastCheckIn: Now.AddMinutes(-1), expectedSoftEot: 1);
         var state = new BeaconServerState
         {
             BeaconID = beacon.ID,
@@ -130,9 +130,9 @@ public class BeaconMapStatusTests
         Assert.AreEqual(Now.AddHours(-1), state.StatusSince);
     }
 
-    private static Beacon CreateBeacon(DateTime? lastCheckIn, int? expectedSdrSharp = null)
+    private static Beacon CreateBeacon(DateTime? lastCheckIn, int? expectedSoftEot = null)
     {
-        var beacon = new Beacon { ID = 7, Name = "Eagle", ExpectedSdrSharpCount = expectedSdrSharp };
+        var beacon = new Beacon { ID = 7, Name = "Eagle", ExpectedSoftEotCount = expectedSoftEot };
         if (lastCheckIn.HasValue)
         {
             beacon.BeaconRailroads.Add(new BeaconRailroad { BeaconID = beacon.ID, SubdivisionID = 1, LastUpdate = lastCheckIn.Value });
