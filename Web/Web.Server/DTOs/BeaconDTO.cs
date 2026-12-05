@@ -14,6 +14,12 @@ namespace Web.Server.DTOs
 
         public DateTime LastUpdate { get; set; }
 
+        /// <summary>
+        /// Web page with a read-only view of the beacon PC's desktop. Null when the beacon has none or the caller
+        /// may not see it: only Admins and the beacon's Custodians get it.
+        /// </summary>
+        public string? RemoteViewUrl { get; set; }
+
         public required ICollection<BeaconRailroadDTO> BeaconRailroads { get; set; }
 
         public override bool Equals(object? obj)
@@ -29,6 +35,7 @@ namespace Web.Server.DTOs
                    Name == other.Name &&
                    CreatedAt == other.CreatedAt &&
                    LastUpdate == other.LastUpdate &&
+                   RemoteViewUrl == other.RemoteViewUrl &&
                    EqualityComparer<ICollection<BeaconRailroadDTO>>.Default.Equals(BeaconRailroads, other.BeaconRailroads);
         }
 

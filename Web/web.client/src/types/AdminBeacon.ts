@@ -4,6 +4,8 @@ export interface AdminBeacon {
   name: string;
   createdAt: string;
   lastUpdate: string;
+  /** Web page with a read-only view of the beacon PC's desktop. Null when there is none or you may not see it. */
+  remoteViewUrl?: string | null;
   beaconRailroads: BeaconRailroad[];
 }
 
@@ -24,10 +26,14 @@ export interface BeaconRailroad {
 export interface CreateBeacon {
   ownerID: number;
   name: string;
+  /** Blank or null removes it. */
+  remoteViewUrl?: string | null;
 }
 
 export interface UpdateBeacon {
   id: number;
   ownerID: number;
   name: string;
+  /** Blank or null removes it. */
+  remoteViewUrl?: string | null;
 }

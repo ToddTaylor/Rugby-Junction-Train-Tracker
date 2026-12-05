@@ -204,6 +204,15 @@
   background: var(--admin-muted-button-hover);
 }
 
+/* The beacon remote view link (RemoteViewLink) is an <a> drawn like the buttons beside it. */
+.remote-view-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 .btn-delete {
   background: var(--admin-danger);
   color: #fff;

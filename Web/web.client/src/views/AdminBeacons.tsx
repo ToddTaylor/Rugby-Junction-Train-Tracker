@@ -11,6 +11,8 @@ import IconButton from '@mui/material/IconButton';
 import ClearIcon from '@mui/icons-material/Clear';
 import AdminPageHeader from '../components/admin/AdminPageHeader';
 import { adminClearButtonSx } from '../components/admin/adminSx';
+import RemoteViewLink from '../components/admin/RemoteViewLink';
+import { REMOTE_VIEW_URL_MAX_LENGTH, validateRemoteViewUrl } from '../utils/remoteViewUrl';
 
 type SortField = 'name' | 'ownerID' | 'createdAt';
 type SortDirection = 'asc' | 'desc' | null;
@@ -22,7 +24,7 @@ const AdminBeacons = () => {
   const [error, setError] = useState<string>();
   const [showModal, setShowModal] = useState(false);
   const [editingBeacon, setEditingBeacon] = useState<AdminBeacon | null>(null);
-  const [formData, setFormData] = useState<CreateBeacon>({ name: '', ownerID: 0 });
+  const [formData, setFormData] = useState<CreateBeacon>({ name: '', ownerID: 0, remoteViewUrl: '' });
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -117,14 +119,14 @@ const AdminBeacons = () => {
 
   const handleAdd = () => {
     setEditingBeacon(null);
-    setFormData({ name: '', ownerID: users.length > 0 ? users[0].id : 0 });
+    setFormData({ name: '', ownerID: users.length > 0 ? users[0].id : 0, remoteViewUrl: '' });
     setError(undefined);
     setShowModal(true);
   };
 
   const handleEdit = (beacon: AdminBeacon) => {
     setEditingBeacon(beacon);
-    setFormData({ name: beacon.name, ownerID: beacon.ownerID });
+    setFormData({ name: beacon.name, ownerID: beacon.ownerID, remoteViewUrl: beacon.remoteViewUrl ?? '' });
     setError(undefined);
     setShowModal(true);
   };
@@ -159,11 +161,19 @@ const AdminBeacons = () => {
       return;
     }
 
+    const remoteViewUrl = formData.remoteViewUrl?.trim() ?? '';
+    const urlError = validateRemoteViewUrl(remoteViewUrl);
+    if (urlError) {
+      setError(urlError);
+      return;
+    }
+
     if (editingBeacon) {
       const updateData: UpdateBeacon = {
         id: editingBeacon.id,
         name: formData.name,
         ownerID: formData.ownerID,
+        remoteViewUrl: remoteViewUrl || null,
       };
       const response = await updateBeacon(editingBeacon.id, updateData);
       if (response.errors.length > 0) {
@@ -173,7 +183,7 @@ const AdminBeacons = () => {
         setShowModal(false);
       }
     } else {
-      const response = await createBeacon(formData);
+      const response = await createBeacon({ ...formData, remoteViewUrl: remoteViewUrl || null });
       if (response.errors.length > 0) {
         setError(response.errors.join(', '));
       } else if (response.data) {
@@ -240,7 +250,7 @@ const AdminBeacons = () => {
         <table className="admin-table">
           <thead>
             <tr>
-              <th>Beacon ID</th>
+              <th className="col-optional">Beacon ID</th>
               <th className="sortable" onClick={() => handleSort('name')}>
                 Name {getSortIcon('name')}
               </th>
@@ -248,14 +258,14 @@ const AdminBeacons = () => {
                 Owner {getSortIcon('ownerID')}
               </th>
               <th>Railroads</th>
-              <th>Created</th>
+              <th className="col-optional">Created</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             {paginatedBeacons.map(beacon => (
               <tr key={beacon.id}>
-                <td>{beacon.id}</td>
+                <td className="col-optional">{beacon.id}</td>
                 <td>{beacon.name}</td>
                 <td>{getOwnerName(beacon.ownerID)}</td>
                 <td>
@@ -271,8 +281,9 @@ const AdminBeacons = () => {
                     <span className="no-data">No railroads</span>
                   )}
                 </td>
-                <td>{formatDate(beacon.createdAt)}</td>
+                <td className="col-optional">{formatDate(beacon.createdAt)}</td>
                 <td className="actions-cell">
+                  <RemoteViewLink url={beacon.remoteViewUrl} beaconName={beacon.name} />
                   <button className="btn-edit" onClick={() => handleEdit(beacon)}>Edit</button>
                   <button className="btn-delete" onClick={() => handleDelete(beacon.id)}>Delete</button>
                 </td>
@@ -352,6 +363,27 @@ const AdminBeacons = () => {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="remoteViewUrl">Remote view URL</label>
+                <input
+                  id="remoteViewUrl"
+                  type="url"
+                  inputMode="url"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={formData.remoteViewUrl ?? ''}
+                  onChange={(e) => setFormData({ ...formData, remoteViewUrl: e.target.value })}
+                  maxLength={REMOTE_VIEW_URL_MAX_LENGTH}
+                  placeholder="https://vdo.ninja/?view=..."
+                  aria-describedby="remoteViewUrlHelp"
+                />
+                <small id="remoteViewUrlHelp" className="form-help">
+                  Optional. A web page with a read-only view of this beacon PC&apos;s desktop. Admins open it from
+                  this page; admins and the beacon&apos;s custodians also open it from Server Health.
+                </small>
               </div>
 
               <div className="form-actions">

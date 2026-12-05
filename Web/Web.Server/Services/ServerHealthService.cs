@@ -376,6 +376,8 @@ namespace Web.Server.Services
                     .Where(name => name.Length > 0)
                     .Distinct()
                     .ToList(),
+                // The page lists only beacons the user may manage, which are the ones whose desktop they may view.
+                RemoteViewUrl = beacon.RemoteViewUrl,
                 ExpectedTrainSdrCount = beacon.ExpectedTrainSdrCount,
                 ExpectedSoftEotCount = beacon.ExpectedSoftEotCount,
                 ExpectedSoftDpuCount = beacon.ExpectedSoftDpuCount,

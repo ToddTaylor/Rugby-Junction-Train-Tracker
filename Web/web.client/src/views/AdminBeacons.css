@@ -134,7 +134,16 @@
 
 .actions-cell {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
+}
+
+.form-help {
+  display: block;
+  margin-top: 0.35rem;
+  color: #999;
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 
 .btn-primary,
@@ -325,5 +334,15 @@
 
   .beacons-table {
     min-width: 800px;
+  }
+
+  /* Phones: drop the ID and date columns so the name and actions fit without scrolling sideways. */
+  .admin-beacons .col-optional {
+    display: none;
+  }
+
+  /* Finger-sized targets for View, Edit and Delete. */
+  .admin-beacons .actions-cell > * {
+    min-height: 40px;
   }
 }

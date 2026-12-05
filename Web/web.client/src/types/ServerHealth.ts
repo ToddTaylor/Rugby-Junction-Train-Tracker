@@ -49,6 +49,8 @@ export interface ServerHealth {
   offlineThresholdMinutes: number;
   hasDiagnostics: boolean;
   subdivisions: string[];
+  /** Web page with a read-only view of the PC's desktop, set on the Beacons admin page. Null when there is none. */
+  remoteViewUrl?: string | null;
   /** Rugby Junction Train SDR instances that should be running. */
   expectedTrainSdrCount: number | null;
   expectedSoftEotCount: number | null;
