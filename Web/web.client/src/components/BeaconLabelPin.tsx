@@ -151,7 +151,13 @@ const BeaconLabelPin: React.FC<BeaconLabelPinProps> = ({
 
                 const trackedAtBeaconByResolvedPin = !!resolvedMapPin && sameBeaconAndSubdivision(resolvedMapPin);
 
-                if (!trackedAtBeaconByLocation && !trackedAtBeaconByResolvedPin) {
+                // The live map pin is authoritative. The saved location is used only when the pin is not
+                // loaded; it lags behind a move, and using it as well would leave the train at its last beacon.
+                const atThisBeacon = directMapPin
+                    ? sameBeaconAndSubdivision(directMapPin)
+                    : trackedAtBeaconByLocation || trackedAtBeaconByResolvedPin;
+
+                if (!atThisBeacon) {
                     return null;
                 }
 

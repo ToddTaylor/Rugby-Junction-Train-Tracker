@@ -263,6 +263,8 @@ namespace Web.Server.Services
             // If at a single-track beacon, merge any other map pins at the same beacon into this one.
             upsertedMapPin = await MergeSingleTrackDuplicatesAsync(upsertedMapPin, telemetry);
 
+            await UpdateTrackedPinLocationsAsync(upsertedMapPin);
+
             // Rules compare a train's readings by map pin, since an address ID can be shared.
             telemetry.MapPinID = upsertedMapPin.ID;
 
@@ -296,6 +298,35 @@ namespace Web.Server.Services
             if (viewerGroup != null)
             {
                 await viewerGroup.SendCoreAsync(NotificationMethods.MapPinUpdate, [viewerMapPinDto], default);
+            }
+        }
+
+        /// <summary>
+        /// Moves the saved location of every user's tracked pin on this map pin to where the map pin is
+        /// now, and tells each user's open pages. The map places a tracked train at its saved location
+        /// when the map pin is too old to be loaded, so the location must follow the train even when no
+        /// page is open to see it move.
+        /// </summary>
+        private async Task UpdateTrackedPinLocationsAsync(MapPin mapPin)
+        {
+            var moved = await _userTrackedPinRepository.UpdateLocationByMapPinIdAsync(mapPin.ID, mapPin.BeaconID, mapPin.SubdivisionId)
+                ?? [];
+
+            var clients = _hubContext.Clients;
+            if (clients == null)
+            {
+                return;
+            }
+
+            foreach (var trackedPin in moved)
+            {
+                var userGroup = clients.Group(NotificationHub.GetUserGroup(trackedPin.UserId));
+                if (userGroup != null)
+                {
+                    var dto = _mapper.Map<UserTrackedPinDTO>(trackedPin);
+                    dto.MapPinLastUpdate = mapPin.LastUpdate;
+                    await userGroup.SendCoreAsync(NotificationMethods.TrackedPinUpdated, [dto], default);
+                }
             }
         }
 

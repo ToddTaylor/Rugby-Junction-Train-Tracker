@@ -39,7 +39,7 @@ import { DEFAULT_SELECTED_OWNERS, isTrackSelected, summarizeOwners } from '../ut
 import { getPassengerMapPins } from '../api/passengerMapPins';
 import { checkSession } from '../api/auth';
 import LiveStatusBanner from '../components/LiveStatusBanner';
-import { sameTrackedPins } from '../utils/trackingDisplay';
+import { findMapPinForTrackedPin, sameTrackedPins, trackedPinNeedsRefresh, visibleTrackedPins } from '../utils/trackingDisplay';
 
 const ICON_CACHE_BUSTER = import.meta.env.VITE_APP_VERSION
     ? `?v=${import.meta.env.VITE_APP_VERSION}`
@@ -75,36 +75,6 @@ function trackStyle(theme: string, selected: boolean): L.PathOptions {
 
 // The history modal brings in the data grid, which the map does not otherwise need, so it downloads on first use.
 const BeaconHistoryModal = lazy(() => import('../components/BeaconHistoryModal').then(m => ({ default: m.BeaconHistoryModal })));
-
-function trackedPinMatchesMapPin(trackedPin: ReturnType<typeof getTrackedMapPins>[number], mapPin: MapPin): boolean {
-    if (String(trackedPin.id) === String(mapPin.id)) {
-        return true;
-    }
-
-    if (trackedPin.shareCode && mapPin.shareCode && trackedPin.shareCode === mapPin.shareCode) {
-        return true;
-    }
-
-    return Array.isArray(trackedPin.addresses) && Array.isArray(mapPin.addresses) && trackedPin.addresses.some(a =>
-        mapPin.addresses!.some(b => a.id === String(b.addressID) && a.source === b.source)
-    );
-}
-
-function trackedPinNeedsRefresh(trackedPin: ReturnType<typeof getTrackedMapPins>[number], mapPin: MapPin): boolean {
-    const mapAddresses = Array.isArray(mapPin.addresses)
-        ? mapPin.addresses.map(addr => ({ id: String(addr.addressID), source: addr.source }))
-        : undefined;
-
-    const locationChanged = trackedPin.lastBeaconID !== mapPin.beaconID || trackedPin.lastSubdivisionID !== mapPin.subdivisionID;
-    const shareCodeChanged = !!mapPin.shareCode && trackedPin.shareCode !== mapPin.shareCode;
-    const addressesChanged = !!mapAddresses && (
-        !trackedPin.addresses ||
-        trackedPin.addresses.length !== mapAddresses.length ||
-        trackedPin.addresses.some((a, idx) => a.id !== mapAddresses[idx].id || a.source !== mapAddresses[idx].source)
-    );
-
-    return locationChanged || shareCodeChanged || addressesChanged;
-}
 
 /**
  * Keeps the map's zoom and center in state and saved for the next visit. Declared outside RailMap so it keeps
@@ -303,7 +273,7 @@ const RailMap: React.FC = () => {
         
         let updatePromises: Promise<any>[] = [];
         trackedPins.forEach(tracked => {
-            const mapPin = mapPins.find(p => trackedPinMatchesMapPin(tracked, p));
+            const mapPin = findMapPinForTrackedPin(tracked, mapPins);
             if (mapPin && mapPin.beaconID && mapPin.subdivisionID) {
                 if (trackedPinNeedsRefresh(tracked, mapPin)) {
                     updatePromises.push(updateTrackedPinLocation(tracked.id, mapPin.beaconID, mapPin.subdivisionID, mapPin.beaconName));
@@ -326,17 +296,8 @@ const RailMap: React.FC = () => {
         MapPinUpdate: (mapPin: MapPin) => {
             // Invalidate history cache for this beacon to ensure fresh data on next fetch
             invalidateBeaconHistoryCache(mapPin.beaconID);
-            
-            // Update tracked pin location if this is a tracked pin
-            const trackedPins = getTrackedMapPins();
-            const tracked = trackedPins.find(tp => trackedPinMatchesMapPin(tp, mapPin));
-            if (tracked && mapPin.beaconID && mapPin.subdivisionID) {
-                if (trackedPinNeedsRefresh(tracked, mapPin)) {
-                    updateTrackedPinLocation(tracked.id, mapPin.beaconID, mapPin.subdivisionID, mapPin.beaconName)
-                        .then(pins => setTrackedPinsState(pins || getTrackedMapPins()));
-                }
-            }
-            
+
+            // Tracked pin locations are synced by the effect that runs when mapPins changes.
             setMapPins((prevPins: MapPin[]) => updateMapPins(prevPins, mapPin));
             
             // Update beacon last update map
@@ -489,6 +450,17 @@ const RailMap: React.FC = () => {
         const interval = setInterval(() => setPruneNow(Date.now()), 30 * 1000);
         return () => clearInterval(interval);
     }, []);
+
+    // Tracked trains shown under the beacon labels: those heard within the last hour. The previous array is kept
+    // while the result is the same, so map pin updates and timer ticks do not re-render every label.
+    const labelTrackedPinsRef = useRef<ReturnType<typeof getTrackedMapPins>>([]);
+    const labelTrackedPins = useMemo(() => {
+        const next = visibleTrackedPins(trackedPinsState, mapPins, pruneNow);
+        if (!sameTrackedPins(labelTrackedPinsRef.current, next)) {
+            labelTrackedPinsRef.current = next;
+        }
+        return labelTrackedPinsRef.current;
+    }, [trackedPinsState, mapPins, pruneNow]);
 
     // Build a filtered list of pins that are not older than X minutes (.env variable).
     // Apply half-life only when:
@@ -1136,7 +1108,7 @@ const RailMap: React.FC = () => {
                     mapTheme={mapTheme as 'dark' | 'light'} 
                     beaconLastUpdateMap={beaconLastUpdateMap}
                     onBeaconClick={handleBeaconClick}
-                    trackedPins={trackedPinsState}
+                    trackedPins={labelTrackedPins}
                     mapPins={mapPins}
                     hourFormat={hourFormat}
                 />}

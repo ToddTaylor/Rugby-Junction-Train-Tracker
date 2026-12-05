@@ -1,0 +1,68 @@
+using Microsoft.EntityFrameworkCore;
+using Web.Server.Data;
+using Web.Server.Entities;
+using Web.Server.Repositories;
+
+namespace Web.ServerTests.Repositories
+{
+    [TestClass]
+    public class UserTrackedPinRepositoryTests
+    {
+        private static TelemetryDbContext CreateContext()
+        {
+            var options = new DbContextOptionsBuilder<TelemetryDbContext>()
+                .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+                .Options;
+
+            return new TelemetryDbContext(options);
+        }
+
+        private static UserTrackedPin TrackedPin(int id, int userId, int mapPinId, int? beaconId, int? subdivisionId) => new()
+        {
+            ID = id,
+            UserId = userId,
+            MapPinId = mapPinId,
+            BeaconID = beaconId,
+            SubdivisionID = subdivisionId,
+            Color = "#FF3366",
+            ExpiresUtc = DateTime.UtcNow.AddHours(12),
+            CreatedAt = DateTime.UtcNow,
+            LastUpdate = DateTime.UtcNow
+        };
+
+        [TestMethod]
+        public async Task UpdateLocationByMapPinIdAsync_MovesEveryUsersTrackedPinOnTheMapPin()
+        {
+            await using var context = CreateContext();
+            context.UserTrackedPins.AddRange(
+                TrackedPin(1, userId: 1, mapPinId: 100, beaconId: 12, subdivisionId: 1),
+                TrackedPin(2, userId: 2, mapPinId: 100, beaconId: null, subdivisionId: null),
+                TrackedPin(3, userId: 1, mapPinId: 200, beaconId: 12, subdivisionId: 1));
+            await context.SaveChangesAsync();
+
+            var repository = new UserTrackedPinRepository(context);
+
+            var moved = await repository.UpdateLocationByMapPinIdAsync(100, beaconId: 7, subdivisionId: 4);
+
+            CollectionAssert.AreEquivalent(new[] { 1, 2 }, moved.Select(p => p.ID).ToArray());
+            var stored = await context.UserTrackedPins.OrderBy(p => p.ID).ToListAsync();
+            Assert.AreEqual((7, 4), (stored[0].BeaconID!.Value, stored[0].SubdivisionID!.Value));
+            Assert.AreEqual((7, 4), (stored[1].BeaconID!.Value, stored[1].SubdivisionID!.Value));
+            Assert.AreEqual((12, 1), (stored[2].BeaconID!.Value, stored[2].SubdivisionID!.Value), "Another map pin's tracked pin must not move.");
+        }
+
+        [TestMethod]
+        public async Task UpdateLocationByMapPinIdAsync_ReturnsNothing_WhenLocationIsUnchanged()
+        {
+            await using var context = CreateContext();
+            context.UserTrackedPins.Add(TrackedPin(1, userId: 1, mapPinId: 100, beaconId: 7, subdivisionId: 4));
+            await context.SaveChangesAsync();
+
+            var repository = new UserTrackedPinRepository(context);
+
+            var moved = await repository.UpdateLocationByMapPinIdAsync(100, beaconId: 7, subdivisionId: 4);
+
+            Assert.AreEqual(0, moved.Count);
+        }
+    }
+}

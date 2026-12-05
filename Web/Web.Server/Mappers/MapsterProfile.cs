@@ -119,8 +119,10 @@ namespace Web.Server.Mappers
 
             config.NewConfig<Telemetry, MapPin>();
 
-            config.NewConfig<UserTrackedPin, UserTrackedPinDTO>();
-            config.NewConfig<UserTrackedPinDTO, UserTrackedPin>();
+            config.NewConfig<UserTrackedPin, UserTrackedPinDTO>()
+                .Map(dest => dest.MapPinLastUpdate, src => src.MapPin != null ? src.MapPin.LastUpdate : (DateTime?)null);
+            config.NewConfig<UserTrackedPinDTO, UserTrackedPin>()
+                .Ignore(dest => dest.MapPin!);
         }
     }
 }

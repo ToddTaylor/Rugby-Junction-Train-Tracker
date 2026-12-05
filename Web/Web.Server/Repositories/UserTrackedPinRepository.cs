@@ -21,6 +21,7 @@ namespace Web.Server.Repositories
         public async Task<IEnumerable<UserTrackedPin>> GetByUserIdAsync(int userId)
         {
             return await _context.UserTrackedPins
+                .Include(utp => utp.MapPin)
                 .Where(utp => utp.UserId == userId && utp.ExpiresUtc > DateTime.UtcNow)
                 .ToListAsync();
         }
@@ -101,6 +102,29 @@ namespace Web.Server.Repositories
                 _context.UserTrackedPins.RemoveRange(expired);
                 await _context.SaveChangesAsync();
             }
+        }
+
+        public async Task<IReadOnlyList<UserTrackedPin>> UpdateLocationByMapPinIdAsync(int mapPinId, int beaconId, int subdivisionId)
+        {
+            var moved = await _context.UserTrackedPins
+                .Where(utp => utp.MapPinId == mapPinId && (utp.BeaconID != beaconId || utp.SubdivisionID != subdivisionId))
+                .ToListAsync();
+
+            if (moved.Count == 0)
+            {
+                return moved;
+            }
+
+            var now = DateTime.UtcNow;
+            foreach (var trackedPin in moved)
+            {
+                trackedPin.BeaconID = beaconId;
+                trackedPin.SubdivisionID = subdivisionId;
+                trackedPin.LastUpdate = now;
+            }
+
+            await _context.SaveChangesAsync();
+            return moved;
         }
 
         public async Task UpdateMapPinIdAsync(int oldMapPinId, int newMapPinId)

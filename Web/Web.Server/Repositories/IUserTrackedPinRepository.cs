@@ -16,5 +16,11 @@ namespace Web.Server.Repositories
         Task<IEnumerable<UserTrackedPin>> GetExpiredAsync(DateTime nowUtc);
         Task DeleteExpiredAsync();
         Task UpdateMapPinIdAsync(int oldMapPinId, int newMapPinId);
+
+        /// <summary>
+        /// Sets the saved beacon and subdivision of every tracked pin on the map pin, and returns the
+        /// tracked pins that changed.
+        /// </summary>
+        Task<IReadOnlyList<UserTrackedPin>> UpdateLocationByMapPinIdAsync(int mapPinId, int beaconId, int subdivisionId);
     }
 }

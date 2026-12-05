@@ -76,6 +76,8 @@ export type TrackedPin = {
     lastBeaconID?: string;
     lastSubdivisionID?: string;
     lastBeaconName?: string;
+    /** When the train was last heard (Unix ms): its map pin's last update. */
+    lastHeard?: number;
     symbol?: string;
     addresses?: Array<{ id: string; source: string }>;
 };
@@ -95,7 +97,9 @@ function hydrateTrackedPinFromMapPin(trackedPin: TrackedPin, mapPin: any): Track
         nextTrackedPin.shareCode = String(mapPin.shareCode);
     }
 
-    if ((!nextTrackedPin.addresses || nextTrackedPin.addresses.length === 0) && Array.isArray(mapPin?.addresses)) {
+    // Always take the live addresses: a train gains addresses as its other units are heard, and stale ones
+    // would make every map update look like a change that needs saving.
+    if (Array.isArray(mapPin?.addresses)) {
         nextTrackedPin.addresses = mapPin.addresses.map((addr: any) => ({ id: String(addr.addressID), source: addr.source }));
     }
 
@@ -198,7 +202,8 @@ export async function refreshTrackedPinsFromApi(): Promise<TrackedPin[]> {
                         beaconName: pin.beaconName,
                         symbol: pin.symbol,
                         color: pin.color,
-                        expiresUtc: pin.expiresUtc
+                        expiresUtc: pin.expiresUtc,
+                        mapPinLastUpdate: pin.mapPinLastUpdate
                     };
                     const existing = cachedPins.find(p => p.id === String(pin.mapPinId));
                     let trackedPin = mapServerDtoToTrackedPin(serverDto, existing);
@@ -338,6 +343,7 @@ export type TrackedPinServerDTO = {
     symbol?: string;
     color: string;
     expiresUtc: string;
+    mapPinLastUpdate?: string | null;
 };
 
 function mapServerDtoToTrackedPin(dto: TrackedPinServerDTO, existing?: TrackedPin): TrackedPin {
@@ -351,6 +357,7 @@ function mapServerDtoToTrackedPin(dto: TrackedPinServerDTO, existing?: TrackedPi
         lastBeaconID: dto.beaconID ? String(dto.beaconID) : existing?.lastBeaconID,
         lastSubdivisionID: dto.subdivisionID ? String(dto.subdivisionID) : existing?.lastSubdivisionID,
         lastBeaconName: dto.beaconName ?? existing?.lastBeaconName,
+        lastHeard: dto.mapPinLastUpdate ? new Date(dto.mapPinLastUpdate).getTime() : existing?.lastHeard,
         symbol: dto.symbol ?? existing?.symbol,
         addresses: existing?.addresses ? [...existing.addresses] : []
     };

@@ -174,5 +174,20 @@ namespace Web.ServerTests.Mappers
 
             Assert.AreEqual("ZX82QP", dto.ShareCode);
         }
+
+        [TestMethod]
+        public void UserTrackedPinMapping_SetsMapPinLastUpdate_FromItsMapPin()
+        {
+            var config = new TypeAdapterConfig();
+            config.Scan(typeof(MapsterProfile).Assembly);
+            var lastHeard = new DateTime(2026, 12, 4, 10, 23, 35, DateTimeKind.Utc);
+
+            var withMapPin = new UserTrackedPin { MapPinId = 1, MapPin = new MapPin { ID = 1, LastUpdate = lastHeard } }
+                .Adapt<UserTrackedPinDTO>(config);
+            var withoutMapPin = new UserTrackedPin { MapPinId = 1 }.Adapt<UserTrackedPinDTO>(config);
+
+            Assert.AreEqual(lastHeard, withMapPin.MapPinLastUpdate);
+            Assert.IsNull(withoutMapPin.MapPinLastUpdate);
+        }
     }
 }

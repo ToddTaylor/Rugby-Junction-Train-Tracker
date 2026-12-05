@@ -166,6 +166,54 @@ namespace Web.ServerTests.Services
         }
 
         [TestMethod]
+        public async Task UpsertMapPin_MovesTrackedPinLocations_AndTellsTheirUsers()
+        {
+            // Arrange: no page is open to save a tracked train's new location, so the server must.
+            var beacon = TestData.CN_RugbyJunction_WI(_timeProviderMock.Object.UtcNow);
+            var telemetry = new Telemetry
+            {
+                BeaconID = beacon.BeaconID,
+                Beacon = new Beacon { ID = beacon.BeaconID, Name = beacon.Beacon.Name, BeaconRailroads = [beacon] },
+                AddressID = 32862,
+                Source = SourceEnum.HOT,
+                CreatedAt = _timeProviderMock.Object.UtcNow,
+                LastUpdate = _timeProviderMock.Object.UtcNow
+            };
+
+            _mapPinRepositoryMock.Setup(r => r.GetByAddressIdAsync(telemetry.AddressID)).ReturnsAsync((MapPin?)null);
+            _mapPinRepositoryMock.Setup(r => r.UpsertAsync(It.IsAny<MapPin>(), It.IsAny<DateTime>()))
+                .ReturnsAsync((MapPin mapPin, DateTime _) => { mapPin.ID = 2538626; return mapPin; });
+
+            var movedTrackedPin = new UserTrackedPin
+            {
+                ID = 1441,
+                UserId = 7,
+                MapPinId = 2538626,
+                BeaconID = beacon.BeaconID,
+                SubdivisionID = beacon.Subdivision.ID,
+                Color = "#FF3366",
+                Symbol = "TEST"
+            };
+            _userTrackedPinRepositoryMock
+                .Setup(r => r.UpdateLocationByMapPinIdAsync(2538626, beacon.BeaconID, beacon.Subdivision.ID))
+                .ReturnsAsync([movedTrackedPin]);
+
+            var userClientProxyMock = new Mock<IClientProxy>();
+            _hubClientsMock.Setup(h => h.Group(NotificationHub.GetUserGroup(7))).Returns(userClientProxyMock.Object);
+
+            // Act
+            await _service.UpsertMapPin(telemetry);
+
+            // Assert
+            _userTrackedPinRepositoryMock.Verify(
+                r => r.UpdateLocationByMapPinIdAsync(2538626, beacon.BeaconID, beacon.Subdivision.ID), Times.Once);
+            userClientProxyMock.Verify(proxy => proxy.SendCoreAsync(
+                NotificationMethods.TrackedPinUpdated,
+                It.Is<object[]>(args => args.Length == 1 && ((UserTrackedPinDTO)args[0]).MapPinId == 2538626 && ((UserTrackedPinDTO)args[0]).BeaconID == beacon.BeaconID && ((UserTrackedPinDTO)args[0]).MapPinLastUpdate.HasValue),
+                It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [TestMethod]
         public void CalculateDirection_WhenConstrainedDirectionIsEmpty_FallsBackToAllDirections()
         {
             // Arrange
@@ -3425,27 +3473,12 @@ namespace Web.ServerTests.Services
             _mapPinRepositoryMock.Setup(r => r.UpsertAsync(toMapPinBeforeUpdate, It.IsAny<DateTime>()))
                 .ReturnsAsync(toMapPinAfterUpdate);
 
+            // The rule reads the map pin's own accepted readings (the current one is not yet stamped with
+            // the pin): the train went Sussex -> Rugby, and now reports at Sussex again.
             var minutesAgo = telemetry.CreatedAt.AddMinutes(-DpuAntiPingPongRule.TIME_WINDOW_MINUTES);
-            _telemetryRepositoryMock.Setup(r => r.GetRecentsForTrainWithinTimeOffsetAsync(trainID, CNSussexBeacon.Subdivision.RailroadID, minutesAgo))
+            _telemetryRepositoryMock.Setup(r => r.GetRecentsForMapPinAsync(fromMapPin.ID, minutesAgo))
                 .ReturnsAsync(
                 [
-                    new Telemetry
-                    {
-                        TrainID = trainID,
-                        AddressID = addressID21348,
-                        BeaconID = CNSussexBeacon.BeaconID,
-                        Discarded = false,
-                        CreatedAt = telemetry.CreatedAt
-                    },
-                    new Telemetry
-                    {
-                        TrainID = trainID,
-                        AddressID = addressID47622,
-                        BeaconID = CNSussexBeacon.BeaconID,
-                        DiscardReason = DpuAntiPingPongRule.DISCARD_REASON,
-                        Discarded = true,
-                        CreatedAt = telemetry.CreatedAt.AddMinutes(-3)
-                    },
                     new Telemetry
                     {
                         TrainID = trainID,
@@ -3460,7 +3493,7 @@ namespace Web.ServerTests.Services
                         AddressID = addressID47622,
                         BeaconID = CNSussexBeacon.BeaconID,
                         Discarded = false,
-                        CreatedAt = telemetry.CreatedAt
+                        CreatedAt = telemetry.CreatedAt.AddMinutes(-10)
                     },
                 ]);
 
@@ -3620,7 +3653,7 @@ namespace Web.ServerTests.Services
                 .ReturnsAsync(toMapPinAfterUpdate);
 
             var minutesAgo = telemetry.CreatedAt.AddMinutes(-DpuAntiPingPongRule.TIME_WINDOW_MINUTES);
-            _telemetryRepositoryMock.Setup(r => r.GetRecentsForTrainWithinTimeOffsetAsync(trainID, CNJunctionCity.Subdivision.RailroadID, minutesAgo))
+            _telemetryRepositoryMock.Setup(r => r.GetRecentsForMapPinAsync(fromMapPin.ID, minutesAgo))
                 .ReturnsAsync(
                 [
                     new Telemetry
