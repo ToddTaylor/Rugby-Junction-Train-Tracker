@@ -14,6 +14,7 @@ import {
   updateServerExpectations,
 } from '../api/serverHealth';
 import AdminPageHeader from '../components/admin/AdminPageHeader';
+import RemoteViewLink from '../components/admin/RemoteViewLink';
 import {
   MUTE_DURATIONS,
   MuteDuration,
@@ -522,6 +523,7 @@ const AdminServerHealth = () => {
                 <td>
                   <div className="server-actions">
                     <button className="btn-primary" onClick={() => setSelectedId(server.beaconID)}>Details</button>
+                    <RemoteViewLink url={server.remoteViewUrl} beaconName={server.beaconName} label="View desktop" />
                     <button className="btn-secondary" onClick={() => openEdit(server)}>Expected programs</button>
                     {renderMuteButton(server)}
                   </div>
@@ -553,6 +555,11 @@ const AdminServerHealth = () => {
             </div>
             {selected.subdivisions.length > 0 && (
               <div className="server-subtext">Serves {selected.subdivisions.join(', ')}</div>
+            )}
+            {selected.remoteViewUrl && (
+              <div className="server-drawer-remote-view">
+                <RemoteViewLink url={selected.remoteViewUrl} beaconName={selected.beaconName} label="View desktop" />
+              </div>
             )}
 
             <section className="server-drawer-section">

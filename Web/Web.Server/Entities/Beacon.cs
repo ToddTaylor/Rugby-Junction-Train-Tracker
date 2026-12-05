@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Web.Server.Services;
 
 namespace Web.Server.Entities
 {
@@ -36,6 +37,13 @@ namespace Web.Server.Entities
         /// </summary>
         public int? ExpectedSoftDpuCount { get; set; }
 
+        /// <summary>
+        /// Web page with a read-only view of the beacon PC's desktop, such as a VDO.Ninja view link. Only Admins and the
+        /// beacon's Custodians may see it. Null when the beacon has none.
+        /// </summary>
+        [MaxLength(BeaconRemoteViewUrl.MaxLength)]
+        public string? RemoteViewUrl { get; set; }
+
         public override bool Equals(object? obj)
         {
             return Equals(obj as Beacon);
@@ -52,6 +60,7 @@ namespace Web.Server.Entities
                    ExpectedTrainSdrCount == other.ExpectedTrainSdrCount &&
                    ExpectedSoftEotCount == other.ExpectedSoftEotCount &&
                    ExpectedSoftDpuCount == other.ExpectedSoftDpuCount &&
+                   RemoteViewUrl == other.RemoteViewUrl &&
                    EqualityComparer<User>.Default.Equals(Owner, other.Owner) &&
                    EqualityComparer<ICollection<BeaconRailroad>>.Default.Equals(BeaconRailroads, other.BeaconRailroads) &&
                    EqualityComparer<ICollection<Telemetry>>.Default.Equals(Telemetries, other.Telemetries);

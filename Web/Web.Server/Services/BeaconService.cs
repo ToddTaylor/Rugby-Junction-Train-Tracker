@@ -40,6 +40,7 @@ namespace Web.Server.Services
             // Update all relevant fields, including OwnerID
             existingBeacon.Name = beacon.Name;
             existingBeacon.OwnerID = beacon.OwnerID;
+            existingBeacon.RemoteViewUrl = beacon.RemoteViewUrl;
             existingBeacon.LastUpdate = DateTime.UtcNow;
 
             return await _beaconRepository.UpdateAsync(existingBeacon);

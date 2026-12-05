@@ -21,6 +21,7 @@ namespace Web.Server.Controllers.v1
 
         private readonly IServerHealthService _serverHealthService;
         private readonly IServerCommandService _serverCommandService;
+        private readonly IUserService _userService;
         private readonly ILogger<BeaconsController> _logger;
         private readonly IMapper _mapper;
 
@@ -28,12 +29,14 @@ namespace Web.Server.Controllers.v1
             IBeaconService beaconService,
             IServerHealthService serverHealthService,
             IServerCommandService serverCommandService,
+            IUserService userService,
             ILogger<BeaconsController> logger,
             IMapper mapper)
         {
             _beaconService = beaconService;
             _serverHealthService = serverHealthService;
             _serverCommandService = serverCommandService;
+            _userService = userService;
             _logger = logger;
             _mapper = mapper;
         }
@@ -45,8 +48,9 @@ namespace Web.Server.Controllers.v1
             var response = new MessageEnvelope<IEnumerable<BeaconDTO>>(null, []);
             try
             {
-                var beacons = await _beaconService.GetBeaconsAsync();
-                response.Data = _mapper.Map<IEnumerable<BeaconDTO>>(beacons);
+                var beacons = (await _beaconService.GetBeaconsAsync()).ToList();
+                var currentUser = await GetCurrentUserAsync();
+                response.Data = beacons.Select(b => ToDto(b, currentUser)).ToList();
                 return Ok(response);
             }
             catch (Exception ex)
@@ -71,7 +75,7 @@ namespace Web.Server.Controllers.v1
                     return NotFound();
                 }
 
-                var beaconDTO = _mapper.Map<BeaconDTO>(beacon);
+                var beaconDTO = ToDto(beacon, await GetCurrentUserAsync());
 
                 return Ok(beaconDTO);
             }
@@ -95,6 +99,13 @@ namespace Web.Server.Controllers.v1
                 {
                     return BadRequest();
                 }
+
+                if (!BeaconRemoteViewUrl.TryNormalize(updateBeaconDTO.RemoteViewUrl, out var remoteViewUrl, out var urlError))
+                {
+                    response.Errors.Add(urlError!);
+                    return BadRequest(response);
+                }
+                updateBeaconDTO.RemoteViewUrl = remoteViewUrl;
 
                 var beacon = _mapper.Map<Beacon>(updateBeaconDTO);
 
@@ -127,6 +138,13 @@ namespace Web.Server.Controllers.v1
             var response = new MessageEnvelope<BeaconDTO>(null, []);
             try
             {
+                if (!BeaconRemoteViewUrl.TryNormalize(createBeaconDTO.RemoteViewUrl, out var remoteViewUrl, out var urlError))
+                {
+                    response.Errors.Add(urlError!);
+                    return BadRequest(response);
+                }
+                createBeaconDTO.RemoteViewUrl = remoteViewUrl;
+
                 var beacon = _mapper.Map<Beacon>(createBeaconDTO);
                 var createdBeacon = await _beaconService.CreateBeaconAsync(beacon);
                 response.Data = _mapper.Map<BeaconDTO>(createdBeacon);
@@ -251,6 +269,30 @@ namespace Web.Server.Controllers.v1
             }
         }
 
+        /// <summary>
+        /// Maps a beacon for a read endpoint, which anyone with the public API key may call, so the remote view URL is
+        /// left out unless the signed-in user may see it.
+        /// </summary>
+        private BeaconDTO ToDto(Beacon beacon, User? currentUser)
+        {
+            var dto = _mapper.Map<BeaconDTO>(beacon);
+            if (!BeaconRemoteViewUrl.CanView(currentUser, beacon))
+            {
+                dto.RemoteViewUrl = null;
+            }
+
+            return dto;
+        }
+
+        private async Task<User?> GetCurrentUserAsync()
+        {
+            if (!HttpContext.Items.TryGetValue("UserId", out var userIdObj) || userIdObj is not int userId)
+            {
+                return null;
+            }
+
+            return await _userService.GetUserByIdAsync(userId);
+        }
     }
 }
 

@@ -29,6 +29,12 @@ namespace Web.Server.DTOs
         public bool HasDiagnostics { get; set; }
 
         public List<string> Subdivisions { get; set; } = [];
+
+        /// <summary>
+        /// Web page with a read-only view of the PC's desktop, set on the Beacons admin page. Null when there is none.
+        /// </summary>
+        public string? RemoteViewUrl { get; set; }
+
         public int? ExpectedTrainSdrCount { get; set; }
         public int? ExpectedSoftEotCount { get; set; }
         public int? ExpectedSoftDpuCount { get; set; }

@@ -145,6 +145,82 @@ public class BeaconsControllerTests
         AssertStatus(StatusCodes.Status409Conflict, result);
     }
 
+    [TestMethod]
+    [DataRow("javascript:alert(1)")]
+    [DataRow("vdo.ninja/?view=WIOSHKOSH")]
+    [DataRow("ftp://example.com/view")]
+    public async Task PutBeacon_RemoteViewUrlNotWebAddress_ReturnsBadRequest(string url)
+    {
+        var (controller, beaconServiceMock, _, _) = CreateController(userId: 1, roleName: "Admin");
+
+        var result = await controller.PutBeacon(4, new UpdateBeaconDTO { ID = 4, OwnerID = 1, Name = "Oshkosh", RemoteViewUrl = url });
+
+        AssertStatus(StatusCodes.Status400BadRequest, result);
+        beaconServiceMock.Verify(s => s.UpdateBeaconAsync(It.IsAny<int>(), It.IsAny<Beacon>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task PutBeacon_BlankRemoteViewUrl_SavesNone()
+    {
+        var (controller, beaconServiceMock, _, mapperMock) = CreateController(userId: 1, roleName: "Admin");
+        var dto = new UpdateBeaconDTO { ID = 4, OwnerID = 1, Name = "Oshkosh", RemoteViewUrl = "   " };
+        var beacon = new Beacon { ID = 4, Name = "Oshkosh" };
+        mapperMock.Setup(m => m.Map<Beacon>(dto)).Returns(beacon);
+        beaconServiceMock.Setup(s => s.UpdateBeaconAsync(4, beacon)).ReturnsAsync(beacon);
+
+        var result = await controller.PutBeacon(4, dto);
+
+        AssertStatus(StatusCodes.Status200OK, result);
+        Assert.IsNull(dto.RemoteViewUrl);
+    }
+
+    [TestMethod]
+    public async Task PostBeacon_TrimsRemoteViewUrl()
+    {
+        var (controller, beaconServiceMock, _, mapperMock) = CreateController(userId: 1, roleName: "Admin");
+        var dto = new CreateBeaconDTO { OwnerID = 1, Name = "Oshkosh", RemoteViewUrl = " https://vdo.ninja/?view=WIOSHKOSH " };
+        var beacon = new Beacon { ID = 4, Name = "Oshkosh" };
+        mapperMock.Setup(m => m.Map<Beacon>(dto)).Returns(beacon);
+        mapperMock.Setup(m => m.Map<BeaconDTO>(beacon)).Returns(new BeaconDTO { ID = 4, Name = "Oshkosh", BeaconRailroads = [] });
+        beaconServiceMock.Setup(s => s.CreateBeaconAsync(beacon)).ReturnsAsync(beacon);
+
+        var result = await controller.PostBeacon(dto);
+
+        AssertStatus(StatusCodes.Status201Created, result);
+        Assert.AreEqual("https://vdo.ninja/?view=WIOSHKOSH", dto.RemoteViewUrl);
+    }
+
+    [TestMethod]
+    [DataRow(null, null, false)]
+    [DataRow(1, "Admin", true)]
+    [DataRow(7, "Custodian", true)]
+    [DataRow(8, "Custodian", false)]
+    public async Task GetBeacons_ShowsRemoteViewUrlOnlyToAdminsAndTheBeaconsCustodians(int? userId, string? roleName, bool expectUrl)
+    {
+        var (controller, beaconServiceMock, _, mapperMock) = CreateController(userId, roleName);
+        var beacon = new Beacon
+        {
+            ID = 4,
+            Name = "Oshkosh",
+            RemoteViewUrl = "https://vdo.ninja/?view=WIOSHKOSH",
+            BeaconRailroads = [new BeaconRailroad { Subdivision = new Subdivision { CustodianId = 7 } }],
+        };
+        beaconServiceMock.Setup(s => s.GetBeaconsAsync()).ReturnsAsync([beacon]);
+        mapperMock.Setup(m => m.Map<BeaconDTO>(beacon)).Returns(new BeaconDTO
+        {
+            ID = 4,
+            Name = "Oshkosh",
+            RemoteViewUrl = beacon.RemoteViewUrl,
+            BeaconRailroads = [],
+        });
+
+        var result = await controller.GetBeacons() as OkObjectResult;
+
+        Assert.IsNotNull(result);
+        var dto = ((MessageEnvelope<IEnumerable<BeaconDTO>>)result.Value!).Data!.Single();
+        Assert.AreEqual(expectUrl ? beacon.RemoteViewUrl : null, dto.RemoteViewUrl);
+    }
+
     private readonly Mock<IServerCommandService> _commandService = new();
 
     private static void AssertStatus(int expected, object result)
@@ -179,6 +255,7 @@ public class BeaconsControllerTests
             beaconServiceMock.Object,
             serverHealthServiceMock.Object,
             _commandService.Object,
+            userServiceMock.Object,
             new Mock<ILogger<BeaconsController>>().Object,
             mapperMock.Object);
 

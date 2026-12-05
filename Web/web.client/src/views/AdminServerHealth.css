@@ -91,10 +91,15 @@
 }
 
 .admin-server-health .server-actions button,
+.admin-server-health .server-actions a,
 .admin-server-health .form-actions button {
   padding: 0.4rem 0.85rem;
   font-size: 0.85rem;
   white-space: nowrap;
+}
+
+.server-drawer-remote-view {
+  margin-top: 0.75rem;
 }
 
 .server-health-empty {

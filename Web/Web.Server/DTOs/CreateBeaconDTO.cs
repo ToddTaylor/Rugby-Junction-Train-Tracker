@@ -9,6 +9,11 @@ namespace Web.Server.DTOs
 
         public string? Name { get; set; }
 
+        /// <summary>
+        /// Web page with a read-only view of the beacon PC's desktop. Empty or null removes it.
+        /// </summary>
+        public string? RemoteViewUrl { get; set; }
+
         public override bool Equals(object? obj)
         {
             return Equals(obj as CreateBeaconDTO);
@@ -18,12 +23,13 @@ namespace Web.Server.DTOs
         {
             return other is not null &&
                    OwnerID == other.OwnerID &&
-                   Name == other.Name;
+                   Name == other.Name &&
+                   RemoteViewUrl == other.RemoteViewUrl;
         }
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(OwnerID, Name);
+            return HashCode.Combine(OwnerID, Name, RemoteViewUrl);
         }
 
         public static bool operator ==(CreateBeaconDTO? left, CreateBeaconDTO? right)

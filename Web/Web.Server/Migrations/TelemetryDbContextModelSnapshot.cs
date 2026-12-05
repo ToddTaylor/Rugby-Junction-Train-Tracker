@@ -157,6 +157,10 @@ namespace Web.Server.Migrations
                     b.Property<int>("OwnerID")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("RemoteViewUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("ID");
 
                     b.HasIndex("OwnerID");
