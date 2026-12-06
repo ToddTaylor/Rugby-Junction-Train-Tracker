@@ -199,3 +199,34 @@ export function describeCommandUpdate(update: ServerCommandUpdate): { title: str
       return { title: `${label} of ${name} was not picked up`, body: 'The PC did not check in before the command expired.', tone: 'degraded' };
   }
 }
+
+/** Servers with a remote view URL, in the table's order (Offline first, then by name). */
+export function serversWithDesktopView(servers: ServerHealth[]): ServerHealth[] {
+  return sortServers(servers.filter(s => !!s.remoteViewUrl));
+}
+
+type OpenWindow = (url: string, target: string) => Pick<Window, 'opener'> | null;
+
+/**
+ * Opens each server's remote view URL in its own new tab. Returns the servers whose tab the browser blocked: most
+ * browsers allow one new tab per click until the user allows pop-ups for the site.
+ *
+ * The 'noopener' window feature is not used because window.open then returns null even when the tab opens, so a
+ * blocked tab could not be told apart. Clearing opener instead keeps the opened page from reaching this one.
+ */
+export function openDesktopViews(
+  servers: ServerHealth[],
+  open: OpenWindow = (url, target) => window.open(url, target),
+): ServerHealth[] {
+  const blocked: ServerHealth[] = [];
+  for (const server of servers) {
+    if (!server.remoteViewUrl) continue;
+    const tab = open(server.remoteViewUrl, '_blank');
+    if (tab) {
+      tab.opener = null;
+    } else {
+      blocked.push(server);
+    }
+  }
+  return blocked;
+}
