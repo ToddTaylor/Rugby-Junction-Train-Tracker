@@ -17,7 +17,9 @@ import {
   isProgramInSummary,
   isProgramShort,
   muteUntilFor,
+  openDesktopViews,
   parseExpectedCount,
+  serversWithDesktopView,
   sortServers,
 } from './serverHealth';
 
@@ -318,5 +320,45 @@ describe('describeCommandUpdate', () => {
   it('marks a failure as an error and a success as online', () => {
     expect(describeCommandUpdate({ beaconID: 1, beaconName: 'Sussex', command: command('Failed', 'RestartApps') }).tone).toBe('offline');
     expect(describeCommandUpdate({ beaconID: 1, beaconName: 'Sussex', command: command('Succeeded') }).title).toBe('Sussex restarted');
+  });
+});
+
+describe('desktop views', () => {
+  const withUrl = (name: string, status: ServerHealth['status'], url: string | null) =>
+    ({ ...server(name, status), remoteViewUrl: url });
+
+  it('lists only servers with a remote view URL, offline first', () => {
+    const list = serversWithDesktopView([
+      withUrl('Sussex', 'Online', 'https://vdo.ninja/?view=SUSSEX'),
+      withUrl('Duplainville', 'Online', null),
+      withUrl('Oshkosh', 'Offline', 'https://vdo.ninja/?view=OSHKOSH'),
+      withUrl('Rugby', 'Degraded', ''),
+    ]);
+
+    expect(list.map(s => s.beaconName)).toEqual(['Oshkosh', 'Sussex']);
+  });
+
+  it('opens each URL in a new tab, cuts the tab off from this page and reports blocked tabs', () => {
+    const opened: string[] = [];
+    const tabs: { opener: unknown }[] = [];
+    const blocked = openDesktopViews(
+      [
+        withUrl('Oshkosh', 'Online', 'https://vdo.ninja/?view=OSHKOSH'),
+        withUrl('Sussex', 'Online', 'https://vdo.ninja/?view=SUSSEX'),
+        withUrl('Rugby', 'Online', null),
+      ],
+      (url, target) => {
+        expect(target).toBe('_blank');
+        opened.push(url);
+        if (opened.length > 1) return null;
+        const tab = { opener: {} as unknown };
+        tabs.push(tab);
+        return tab as Pick<Window, 'opener'>;
+      },
+    );
+
+    expect(opened).toEqual(['https://vdo.ninja/?view=OSHKOSH', 'https://vdo.ninja/?view=SUSSEX']);
+    expect(tabs[0].opener).toBeNull();
+    expect(blocked.map(s => s.beaconName)).toEqual(['Sussex']);
   });
 });

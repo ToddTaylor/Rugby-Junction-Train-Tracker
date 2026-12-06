@@ -36,7 +36,9 @@ import {
   isProgramInSummary,
   isProgramShort,
   muteUntilFor,
+  openDesktopViews,
   parseExpectedCount,
+  serversWithDesktopView,
   sortServers,
 } from '../utils/serverHealth';
 import './AdminSkin.css';
@@ -96,6 +98,9 @@ const AdminServerHealth = () => {
   const [keyError, setKeyError] = useState<string>();
   const [keyCopied, setKeyCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [desktopPicker, setDesktopPicker] = useState(false);
+  const [desktopSelection, setDesktopSelection] = useState<Set<number>>(new Set());
+  const [desktopError, setDesktopError] = useState<string>();
 
   const loadServers = useCallback(async () => {
     const response = await getServerHealth();
@@ -369,6 +374,35 @@ const AdminServerHealth = () => {
   };
 
   const counts = useMemo(() => countByStatus(servers), [servers]);
+  const desktopServers = useMemo(() => serversWithDesktopView(servers), [servers]);
+
+  const openDesktopPicker = () => {
+    setDesktopSelection(new Set(desktopServers.map(s => s.beaconID)));
+    setDesktopError(undefined);
+    setDesktopPicker(true);
+  };
+
+  const toggleDesktop = (beaconId: number) => {
+    const next = new Set(desktopSelection);
+    if (next.has(beaconId)) next.delete(beaconId); else next.add(beaconId);
+    setDesktopSelection(next);
+  };
+
+  const handleOpenDesktops = (e: React.FormEvent) => {
+    e.preventDefault();
+    const blocked = openDesktopViews(desktopServers.filter(s => desktopSelection.has(s.beaconID)));
+    if (blocked.length === 0) {
+      setDesktopPicker(false);
+      return;
+    }
+
+    // Leave only the blocked ones ticked, so allowing pop-ups and clicking Open again opens just those.
+    setDesktopSelection(new Set(blocked.map(s => s.beaconID)));
+    setDesktopError(`The browser blocked ${blocked.length === 1 ? '1 tab' : `${blocked.length} tabs`} `
+      + `(${blocked.map(s => s.beaconName).join(', ')}). Allow pop-ups for this site in the browser's address bar, then click Open again.`);
+  };
+
+  const selectedDesktopCount = desktopServers.filter(s => desktopSelection.has(s.beaconID)).length;
   const visibleServers = useMemo(() => sortServers(filterServers(servers, filter)), [servers, filter]);
   const selected = servers.find(s => s.beaconID === selectedId) ?? null;
 
@@ -427,6 +461,16 @@ const AdminServerHealth = () => {
             {notificationPermission === 'denied' && (
               <span className="server-subtext">Desktop alerts are blocked in this browser's site settings.</span>
             )}
+            <button
+              className="btn-secondary"
+              onClick={openDesktopPicker}
+              disabled={desktopServers.length === 0}
+              title={desktopServers.length === 0
+                ? 'None of your servers has a remote view URL. Admins set it on the Beacons page.'
+                : 'Choose servers and open their desktop views in new tabs'}
+            >
+              <span aria-hidden="true">🖥️</span> View desktops
+            </button>
             <button className="btn-secondary" onClick={loadServers}>Refresh</button>
           </>
         )}
@@ -778,6 +822,51 @@ const AdminServerHealth = () => {
               <div className="form-actions">
                 <button type="button" className="btn-secondary" onClick={() => setMuting(null)}>Cancel</button>
                 <button type="submit" className="btn-primary">Mute alerts</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {desktopPicker && (
+        <div className="modal-overlay" onClick={() => setDesktopPicker(false)}>
+          <div className="modal-content" onClick={e => e.stopPropagation()}>
+            <h2>View desktops</h2>
+            <p className="server-subtext">
+              Each desktop you choose opens in its own new tab.
+              {desktopServers.length < servers.length && ` Servers without a remote view URL are not listed (${servers.length - desktopServers.length}).`}
+            </p>
+            <form onSubmit={handleOpenDesktops}>
+              {desktopError && <div className="error-message">{desktopError}</div>}
+              <fieldset className="server-desktop-picker">
+                <legend className="server-desktop-picker-header">
+                  <span>Servers</span>
+                  <span className="server-desktop-picker-bulk">
+                    <button type="button" className="server-link-button" onClick={() => setDesktopSelection(new Set(desktopServers.map(s => s.beaconID)))}>
+                      Select all
+                    </button>
+                    <button type="button" className="server-link-button" onClick={() => setDesktopSelection(new Set())}>
+                      Select none
+                    </button>
+                  </span>
+                </legend>
+                {desktopServers.map(server => (
+                  <label key={server.beaconID}>
+                    <input
+                      type="checkbox"
+                      checked={desktopSelection.has(server.beaconID)}
+                      onChange={() => toggleDesktop(server.beaconID)}
+                    />
+                    <span className="server-desktop-picker-name">{server.beaconName}</span>
+                    <StatusChip status={server.status} />
+                  </label>
+                ))}
+              </fieldset>
+              <div className="form-actions">
+                <button type="button" className="btn-secondary" onClick={() => setDesktopPicker(false)}>Cancel</button>
+                <button type="submit" className="btn-primary" disabled={selectedDesktopCount === 0}>
+                  Open {selectedDesktopCount === 1 ? '1 desktop' : `${selectedDesktopCount} desktops`}
+                </button>
               </div>
             </form>
           </div>
