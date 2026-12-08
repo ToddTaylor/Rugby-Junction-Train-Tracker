@@ -890,7 +890,7 @@ const AdminServerHealth = () => {
               </>
             ) : (
               <p className="server-subtext">
-                The PC runs its restart apps command at its next check-in. It closes and reopens Train SDR, SoftEOT and SoftDPU without restarting Windows.
+                The PC runs its restart apps command at its next check-in. It closes and reopens SoftEOT and SoftDPU without restarting Windows. Train SDR keeps running.
               </p>
             )}
             <form onSubmit={handleCommand}>

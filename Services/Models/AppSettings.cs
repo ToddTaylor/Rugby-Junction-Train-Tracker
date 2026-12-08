@@ -62,8 +62,8 @@ namespace Services.Models
         public bool AllowRemoteCommands { get; set; }
 
         /// <summary>
-        /// Full path of a program (for example a compiled AutoIt script) that closes and reopens Train SDR, SoftEOT
-        /// and SoftDPU. Run for the "Restart apps" command; exit code 0 means it worked. Leave empty to offer reboot only.
+        /// Full path of a program (for example a compiled AutoIt script) that closes and reopens SoftEOT and SoftDPU.
+        /// Train SDR is not restarted; its own scheduled task keeps it running. Run for the "Restart apps" command; exit code 0 means it worked. Leave empty to offer reboot only.
         /// </summary>
         public string? RestartAppsCommand { get; set; }
     }
