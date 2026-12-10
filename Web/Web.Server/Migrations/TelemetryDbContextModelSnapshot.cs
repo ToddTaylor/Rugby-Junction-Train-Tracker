@@ -346,6 +346,9 @@ namespace Web.Server.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("LastUpdate")
                         .IsRequired()
                         .HasColumnType("TEXT");

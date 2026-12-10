@@ -26,3 +26,13 @@ export function updateBeacon(beacons: Beacon[], updatedBeacon: Beacon): Beacon[]
 
     return [...remaining, updatedBeacon];
 }
+
+/**
+ * Removes one beacon railroad row, keyed by beacon AND subdivision, as updateBeacon is. Disabling one
+ * subdivision of a junction beacon leaves the beacon's other subdivisions on the map.
+ */
+export function removeBeacon(beacons: Beacon[], beaconID: string | number, subdivisionID: string | number): Beacon[] {
+    return beacons.filter(
+        (beacon) => !(String(beacon.beaconID) === String(beaconID) && String(beacon.subdivisionID) === String(subdivisionID))
+    );
+}

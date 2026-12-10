@@ -8,6 +8,7 @@ import { getAuthToken } from "../services/auth";
 import { LiveConnectionStatus, reconnectPolicy, startWithRetry } from "../services/liveConnection";
 
 const beaconUpdateMethodName = "BeaconUpdate";
+const beaconRemovedMethodName = "BeaconRemoved";
 const mapPinUpdateMethodName = "MapPinUpdate";
 const mapPinRemovedMethodName = "MapPinRemoved";
 const trackedPinAddedMethodName = "TrackedPinAdded";
@@ -31,6 +32,8 @@ export function useSignalR(handlers: {
     MapPinUpdate?: (mapPin: MapPin) => void;
     MapPinRemoved?: (mapPinId: number) => void;
     BeaconUpdate?: (beacons: Beacon[]) => void;
+    /** An admin disabled a beacon railroad, so it leaves the map. */
+    BeaconRemoved?: (beacon: { beaconID: number; subdivisionID: number }) => void;
     TrackedPinAdded?: (payload: any) => void;
     TrackedPinUpdated?: (payload: any) => void;
     TrackedPinRemoved?: (mapPinId: number) => void;
@@ -123,6 +126,11 @@ export function useSignalR(handlers: {
                     handlersRef.current.BeaconUpdate?.(arr);
                 });
             }
+            if (handlersRef.current.BeaconRemoved) {
+                connection.on(beaconRemovedMethodName, (payload: { beaconID: number; subdivisionID: number }) => {
+                    handlersRef.current.BeaconRemoved?.(payload);
+                });
+            }
             if (handlersRef.current.TrackedPinAdded) {
                 connection.on(trackedPinAddedMethodName, (payload: any) => {
                     handlersRef.current.TrackedPinAdded?.(payload);
@@ -211,6 +219,7 @@ export function useSignalR(handlers: {
                 connection.off(mapPinUpdateMethodName);
                 connection.off(mapPinRemovedMethodName);
                 connection.off(beaconUpdateMethodName);
+                connection.off(beaconRemovedMethodName);
                 connection.off(trackedPinAddedMethodName);
                 connection.off(trackedPinUpdatedMethodName);
                 connection.off(trackedPinRemovedMethodName);

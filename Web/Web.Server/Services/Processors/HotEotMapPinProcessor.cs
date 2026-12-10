@@ -139,7 +139,7 @@ namespace Web.Server.Services.Processors
         /// </summary>
         private static bool IsReachable(BeaconRailroad? from, DateTime fromUtc, Telemetry telemetry)
         {
-            var toBeaconRailroads = telemetry.Beacon?.BeaconRailroads;
+            var toBeaconRailroads = telemetry.Beacon?.EnabledBeaconRailroads;
             if (from == null || toBeaconRailroads == null)
             {
                 return true;
@@ -165,13 +165,13 @@ namespace Web.Server.Services.Processors
         /// </summary>
         private static BeaconRailroad? ResolvePendingBeaconRailroad(Telemetry pending, Telemetry telemetry)
         {
-            var pendingBeaconRailroads = pending.Beacon?.BeaconRailroads;
+            var pendingBeaconRailroads = pending.Beacon?.EnabledBeaconRailroads;
             if (pendingBeaconRailroads == null)
             {
                 return null;
             }
 
-            var currentSubdivisionIds = telemetry.Beacon?.BeaconRailroads?.Select(br => br.SubdivisionID).ToHashSet() ?? [];
+            var currentSubdivisionIds = telemetry.Beacon?.EnabledBeaconRailroads?.Select(br => br.SubdivisionID).ToHashSet() ?? [];
 
             return pendingBeaconRailroads.FirstOrDefault(br => currentSubdivisionIds.Contains(br.SubdivisionID))
                 ?? pendingBeaconRailroads.FirstOrDefault();

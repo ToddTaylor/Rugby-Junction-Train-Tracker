@@ -3,6 +3,7 @@
     public static class NotificationMethods
     {
         public const string BeaconUpdate = "BeaconUpdate";
+        public const string BeaconRemoved = "BeaconRemoved";
         public const string MapPinUpdate = "MapPinUpdate";
         public const string MapPinRemoved = "MapPinRemoved";
         public const string TrackedPinUpdated = "TrackedPinUpdated";

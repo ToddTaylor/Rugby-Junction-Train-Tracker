@@ -202,6 +202,81 @@ namespace Web.ServerTests.Repositories
             await context.SaveChangesAsync();
         }
 
+        [TestMethod]
+        public async Task SetEnabledAsync_Disables_AndKeepsEverySetting()
+        {
+            var seeded = new DateTime(2026, 7, 17, 11, 0, 0, DateTimeKind.Utc);
+            var (context, timeProviderMock) = BuildContext(seeded.AddHours(1));
+            await SeedBeaconRailroadAsync(context, seeded, telemetryStaleHoursOverride: 3);
+
+            var repository = new BeaconRailroadRepository(context, timeProviderMock.Object);
+            var result = await repository.SetEnabledAsync(1, 1, enabled: false);
+
+            Assert.IsNotNull(result);
+            Assert.IsFalse(result.Enabled);
+            var persisted = await context.BeaconRailroads.FirstAsync(br => br.BeaconID == 1 && br.SubdivisionID == 1);
+            Assert.IsFalse(persisted.Enabled);
+            Assert.AreEqual(43.1, persisted.Latitude);
+            Assert.AreEqual(-88.1, persisted.Longitude);
+            Assert.AreEqual(100.0, persisted.Milepost);
+            Assert.AreEqual(3, persisted.TelemetryStaleHoursOverride);
+            Assert.AreEqual(seeded, persisted.LastUpdate, "Disabling is not a health check-in.");
+
+            await repository.SetEnabledAsync(1, 1, enabled: true);
+            Assert.IsTrue((await context.BeaconRailroads.FirstAsync()).Enabled);
+        }
+
+        [TestMethod]
+        public async Task SetEnabledAsync_ReturnsNull_WhenRowDoesNotExist()
+        {
+            var (context, timeProviderMock) = BuildContext(DateTime.UtcNow);
+            var repository = new BeaconRailroadRepository(context, timeProviderMock.Object);
+
+            Assert.IsNull(await repository.SetEnabledAsync(5, 5, enabled: false));
+        }
+
+        [TestMethod]
+        public async Task GetAllAsync_LeavesOutDisabledRows_UnlessAsked()
+        {
+            var now = new DateTime(2026, 7, 17, 12, 0, 0, DateTimeKind.Utc);
+            var (context, timeProviderMock) = BuildContext(now);
+            await SeedBeaconRailroadAsync(context, now, telemetryStaleHoursOverride: null);
+            (await context.BeaconRailroads.FirstAsync()).Enabled = false;
+            await context.SaveChangesAsync();
+
+            var repository = new BeaconRailroadRepository(context, timeProviderMock.Object);
+
+            Assert.AreEqual(0, (await repository.GetAllAsync()).Count());
+            Assert.AreEqual(1, (await repository.GetAllAsync(includeDisabled: true)).Count());
+        }
+
+        [TestMethod]
+        public async Task UpdateAsync_DoesNotChangeEnabled()
+        {
+            // The edit form saves settings only; enabling and disabling go through SetEnabledAsync.
+            var now = new DateTime(2026, 7, 17, 12, 0, 0, DateTimeKind.Utc);
+            var (context, timeProviderMock) = BuildContext(now);
+            await SeedBeaconRailroadAsync(context, now, telemetryStaleHoursOverride: null);
+            (await context.BeaconRailroads.FirstAsync()).Enabled = false;
+            await context.SaveChangesAsync();
+
+            var repository = new BeaconRailroadRepository(context, timeProviderMock.Object);
+            await repository.UpdateAsync(new BeaconRailroad
+            {
+                BeaconID = 1,
+                SubdivisionID = 1,
+                Direction = Direction.All,
+                Latitude = 43.2,
+                Longitude = -88.2,
+                Milepost = 100.5,
+                Enabled = true
+            });
+
+            var persisted = await context.BeaconRailroads.FirstAsync();
+            Assert.IsFalse(persisted.Enabled);
+            Assert.AreEqual(100.5, persisted.Milepost);
+        }
+
         private static (TelemetryDbContext Context, Mock<ITimeProvider> TimeProviderMock) BuildContext(DateTime now)
         {
             var options = new DbContextOptionsBuilder<TelemetryDbContext>()

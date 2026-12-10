@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, Fragment } from 'react';
 import { AdminBeaconRailroad, CreateBeaconRailroad, UpdateBeaconRailroad, Direction } from '../types/AdminBeaconRailroad';
 import { AdminBeacon } from '../types/AdminBeacon';
 import { Subdivision } from '../types/Subdivision';
-import { getBeaconRailroads, createBeaconRailroad, updateBeaconRailroad, deleteBeaconRailroad } from '../api/beaconRailroads';
+import { getBeaconRailroads, createBeaconRailroad, updateBeaconRailroad, deleteBeaconRailroad, setBeaconRailroadEnabled } from '../api/beaconRailroads';
 import { getBeacons } from '../api/beacons';
 import { getSubdivisions } from '../api/subdivisions';
 import './AdminBeaconRailroads.css';
@@ -11,6 +11,9 @@ import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import ClearIcon from '@mui/icons-material/Clear';
+import BlockIcon from '@mui/icons-material/Block';
+import CheckIcon from '@mui/icons-material/Check';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import AdminPageHeader from '../components/admin/AdminPageHeader';
 import { adminClearButtonSx } from '../components/admin/adminSx';
 import { useAuth } from '../hooks/useAuth';
@@ -151,6 +154,31 @@ export function validateMilepost(value: number | null | undefined): string | nul
   return null;
 }
 
+/** Number of disabled rows, shown on a beacon's group header. */
+export function countDisabled(rows: AdminBeaconRailroad[]): number {
+  return rows.filter(row => !row.enabled).length;
+}
+
+/** Returns the rows with one row's enabled flag replaced, keyed by beacon and subdivision. */
+export function applyEnabled(
+  rows: AdminBeaconRailroad[],
+  beaconID: number,
+  subdivisionID: number,
+  enabled: boolean
+): AdminBeaconRailroad[] {
+  return rows.map(row =>
+    row.beaconID === beaconID && row.subdivisionID === subdivisionID ? { ...row, enabled } : row
+  );
+}
+
+/** A small badge marking a disabled beacon railroad. */
+const DisabledBadge = () => (
+  <span className="disabled-badge">
+    <BlockIcon aria-hidden="true" />
+    Disabled
+  </span>
+);
+
 const AdminBeaconRailroads = () => {
   const [beaconRailroads, setBeaconRailroads] = useState<AdminBeaconRailroad[]>([]);
   const [beacons, setBeacons] = useState<AdminBeacon[]>([]);
@@ -180,6 +208,9 @@ const AdminBeaconRailroads = () => {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [sortField, setSortField] = useState<SortField>('beaconName');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+  // The row waiting for the admin to confirm that it should be disabled.
+  const [confirmDisable, setConfirmDisable] = useState<AdminBeaconRailroad | null>(null);
+  const [savingEnabled, setSavingEnabled] = useState(false);
 
   const { session } = useAuth();
   const { isAdmin } = parseSessionRoles(session?.roles);
@@ -422,6 +453,39 @@ const AdminBeaconRailroads = () => {
     }
   };
 
+  /**
+   * Enables or disables a row. The server removes a disabled row from every open map at once and
+   * keeps all of its settings, so enabling it again restores it as it was.
+   */
+  const handleSetEnabled = async (beaconRailroad: AdminBeaconRailroad, enabled: boolean) => {
+    setSavingEnabled(true);
+    const response = await setBeaconRailroadEnabled(beaconRailroad.beaconID, beaconRailroad.subdivisionID, enabled);
+    setSavingEnabled(false);
+    setConfirmDisable(null);
+
+    if (response.errors.length > 0) {
+      setError(response.errors.join(', '));
+      return;
+    }
+
+    setError(undefined);
+    setBeaconRailroads(rows => applyEnabled(rows, beaconRailroad.beaconID, beaconRailroad.subdivisionID, enabled));
+    setEditingBeaconRailroad(current =>
+      current && current.beaconID === beaconRailroad.beaconID && current.subdivisionID === beaconRailroad.subdivisionID
+        ? { ...current, enabled }
+        : current
+    );
+  };
+
+  /** Disabling asks first; enabling does not, since it only puts the row back as it was. */
+  const handleToggleEnabled = (beaconRailroad: AdminBeaconRailroad) => {
+    if (beaconRailroad.enabled) {
+      setConfirmDisable(beaconRailroad);
+    } else {
+      handleSetEnabled(beaconRailroad, true);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(undefined);
@@ -557,6 +621,7 @@ const AdminBeaconRailroads = () => {
             {paginatedBeaconGroups.map(group => {
               const assignable = availableSubdivisions(subdivisions, group.rows);
               const multipleSubdivisions = group.rows.length > 1;
+              const disabledCount = countDisabled(group.rows);
 
               return (
               <Fragment key={group.beaconID}>
@@ -567,6 +632,9 @@ const AdminBeaconRailroads = () => {
                       <span className={`count${multipleSubdivisions ? ' multi' : ''}`}>
                         {group.rows.length} subdivision{group.rows.length === 1 ? '' : 's'}
                       </span>
+                      {disabledCount > 0 && (
+                        <span className="count disabled">{disabledCount} disabled</span>
+                      )}
                       {isAdmin && (
                         <button
                           type="button"
@@ -584,10 +652,15 @@ const AdminBeaconRailroads = () => {
                   </td>
                 </tr>
                 {group.rows.map(br => (
-              <tr key={`${br.beaconID}-${br.subdivisionID}`}>
+              <tr key={`${br.beaconID}-${br.subdivisionID}`} className={br.enabled ? undefined : 'row-disabled'}>
                 <td className={`sub-cell${multipleSubdivisions ? ' rail' : ''}`}></td>
                 <td>{br.railroadName}</td>
-                <td>{br.subdivisionName}</td>
+                <td>
+                  <span className="subdivision-cell">
+                    {br.subdivisionName}
+                    {!br.enabled && <DisabledBadge />}
+                  </span>
+                </td>
                 <td>{br.milepost.toFixed(1)}</td>
                 <td>{formatDirection(br.direction)}</td>
                 <td>{br.multipleTracks ? 'Yes' : 'No'}</td>
@@ -595,6 +668,13 @@ const AdminBeaconRailroads = () => {
                   {isAdmin && (
                     <>
                       <button className="btn-edit" onClick={() => handleEdit(br)}>Edit</button>
+                      <button
+                        className={br.enabled ? 'btn-disable' : 'btn-enable'}
+                        onClick={() => handleToggleEnabled(br)}
+                        disabled={savingEnabled}
+                      >
+                        {br.enabled ? 'Disable' : 'Enable'}
+                      </button>
                       <button className="btn-delete" onClick={() => handleDelete(br.beaconID, br.subdivisionID)}>Delete</button>
                     </>
                   )}
@@ -647,16 +727,30 @@ const AdminBeaconRailroads = () => {
 
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <h2>
+          <div
+            className={`modal-content${editingBeaconRailroad && !editingBeaconRailroad.enabled ? ' modal-content--disabled' : ''}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="modal-title">
               {editingBeaconRailroad
                 ? 'Edit Beacon Railroad'
                 : lockedBeaconID !== null
                   ? `Add Milepost — ${lockedBeaconName}`
                   : 'Add Beacon Railroad'}
+              {editingBeaconRailroad && !editingBeaconRailroad.enabled && <DisabledBadge />}
             </h2>
             <form onSubmit={handleSubmit}>
               {error && <div className="error-message">{error}</div>}
+
+              {editingBeaconRailroad && !editingBeaconRailroad.enabled && (
+                <div className="disabled-banner" role="status">
+                  <WarningAmberIcon aria-hidden="true" />
+                  <span>
+                    This beacon railroad is disabled. It is hidden from the map and its telemetry is
+                    ignored. Its settings are kept and can still be edited.
+                  </span>
+                </div>
+              )}
 
               {lockedBeaconID !== null && lockedBeaconExistingRows.length > 0 && (
                 <div className="modal-callout">
@@ -841,6 +935,20 @@ const AdminBeaconRailroads = () => {
               </div>
 
               <div className="form-actions">
+                {editingBeaconRailroad && isAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      className={editingBeaconRailroad.enabled ? 'btn-disable' : 'btn-enable'}
+                      onClick={() => handleToggleEnabled(editingBeaconRailroad)}
+                      disabled={savingEnabled}
+                    >
+                      {editingBeaconRailroad.enabled ? <BlockIcon aria-hidden="true" /> : <CheckIcon aria-hidden="true" />}
+                      {editingBeaconRailroad.enabled ? 'Disable' : 'Enable'}
+                    </button>
+                    <span className="form-actions-spacer" />
+                  </>
+                )}
                 <button type="button" className="btn-secondary" onClick={() => setShowModal(false)}>
                   Cancel
                 </button>
@@ -849,6 +957,40 @@ const AdminBeaconRailroads = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {confirmDisable && (
+        <div className="modal-overlay modal-overlay--confirm" onClick={() => setConfirmDisable(null)}>
+          <div
+            className="modal-content modal-confirm"
+            role="alertdialog"
+            aria-labelledby="confirm-disable-title"
+            aria-describedby="confirm-disable-text"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="confirm-disable-title">
+              Disable {confirmDisable.beaconName} on {confirmDisable.railroadName} {confirmDisable.subdivisionName}?
+            </h2>
+            <p id="confirm-disable-text">
+              It is removed from the map right away and its telemetry is ignored. All settings are
+              kept, so you can enable it again later.
+            </p>
+            <div className="form-actions">
+              <button type="button" className="btn-secondary" onClick={() => setConfirmDisable(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-disable"
+                onClick={() => handleSetEnabled(confirmDisable, false)}
+                disabled={savingEnabled}
+                autoFocus
+              >
+                Disable
+              </button>
+            </div>
           </div>
         </div>
       )}

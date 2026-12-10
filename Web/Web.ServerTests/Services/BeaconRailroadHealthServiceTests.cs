@@ -252,6 +252,29 @@ namespace Web.ServerTests.Services
         }
 
         [TestMethod]
+        public void Broadcast_LeavesOutDisabledBeaconRailroads()
+        {
+            // A disabled beacon railroad is not on the map, so the periodic broadcast must not add it back.
+            var dbName = nameof(Broadcast_LeavesOutDisabledBeaconRailroads);
+            using var dbContext = CreateInMemoryDbContext(dbName);
+
+            SeedHealthyBeacon(dbContext, beaconId: 1, subdivisionId: 1, telemetryStaleHoursOverride: null,
+                lastHealthUpdate: DateTime.UtcNow, lastTelemetryUpdate: DateTime.UtcNow);
+            SeedHealthyBeacon(dbContext, beaconId: 2, subdivisionId: 2, telemetryStaleHoursOverride: null,
+                lastHealthUpdate: DateTime.UtcNow, lastTelemetryUpdate: DateTime.UtcNow);
+            dbContext.BeaconRailroads.Single(br => br.BeaconID == 2).Enabled = false;
+            dbContext.SaveChanges();
+
+            _serviceProviderMock.Setup(sp => sp.GetService(typeof(TelemetryDbContext))).Returns(dbContext);
+
+            var sentDTOs = CaptureBeaconUpdate();
+
+            RunOneIteration(BuildConfig(), dbContext);
+
+            CollectionAssert.AreEqual(new[] { 1 }, sentDTOs.Select(d => d.BeaconID).ToArray());
+        }
+
+        [TestMethod]
         public void StateClassification_HealthyBeacon_NoStaleFlags()
         {
             // Beacon: health fresh and telemetry fresh → fully healthy

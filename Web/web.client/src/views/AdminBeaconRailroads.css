@@ -482,3 +482,161 @@
     border-left-color: #c2701a;
   }
 }
+
+/* --- Disabled beacon railroads ------------------------------------------
+   A disabled row is off the map and its telemetry is ignored, but its settings are kept.
+   Amber marks it everywhere it appears: the row, the beacon's header, and the edit dialog. */
+
+.btn-disable,
+.btn-enable {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.btn-disable svg,
+.btn-enable svg {
+  font-size: 1.05em;
+}
+
+.btn-disable {
+  background: var(--admin-warning);
+  color: var(--admin-warning-fg);
+}
+
+.btn-disable:hover:not(:disabled) {
+  background: var(--admin-warning-strong);
+}
+
+.btn-enable {
+  background: var(--admin-enable);
+  color: #fff;
+}
+
+.btn-enable:hover:not(:disabled) {
+  background: var(--admin-enable-strong);
+}
+
+.btn-disable:disabled,
+.btn-enable:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.admin-table .group-title .count.disabled {
+  color: var(--admin-warning-text);
+  border-color: var(--admin-warning);
+}
+
+.admin-table tbody tr.row-disabled {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0,
+    transparent 10px,
+    rgba(245, 158, 11, 0.06) 10px,
+    rgba(245, 158, 11, 0.06) 20px
+  );
+}
+
+.admin-table tr.row-disabled td {
+  color: var(--admin-text-secondary);
+}
+
+.admin-table tr.row-disabled td.sub-cell {
+  border-left: 3px solid var(--admin-warning);
+}
+
+.subdivision-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.disabled-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--admin-warning-surface);
+  border: 1px solid var(--admin-warning);
+  color: var(--admin-warning-text);
+  border-radius: 4px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.disabled-badge svg {
+  font-size: 12px;
+}
+
+.modal-content.modal-content--disabled {
+  outline: 2px solid var(--admin-warning);
+}
+
+.modal-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.disabled-banner {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--admin-warning-surface);
+  border: 1px solid var(--admin-warning);
+  border-radius: 6px;
+  color: var(--admin-warning-banner-text);
+  padding: 10px 12px;
+  margin-bottom: 18px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.disabled-banner svg {
+  color: var(--admin-warning-text);
+  flex-shrink: 0;
+}
+
+/* Disable/Enable sits on the left of the dialog's buttons, apart from Cancel and Update. */
+.form-actions .form-actions-spacer {
+  flex-grow: 1;
+}
+
+.modal-overlay.modal-overlay--confirm {
+  z-index: 1100;
+}
+
+.modal-confirm h2 {
+  font-size: 1.15rem;
+}
+
+.modal-confirm p {
+  color: var(--admin-text-secondary);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.modal-confirm .form-actions {
+  margin-top: 20px;
+}
+
+.admin-table td.actions-cell {
+  white-space: nowrap;
+}
+
+.admin-table td.actions-cell button + button {
+  margin-left: 6px;
+}

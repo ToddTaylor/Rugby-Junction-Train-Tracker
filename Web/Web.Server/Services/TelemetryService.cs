@@ -7,6 +7,7 @@ namespace Web.Server.Services
     public class TelemetryService : ITelemetryService
     {
         private const int STALE_TELEMETRY_THRESHOLD_MINUTES = 5;
+        public const string DISABLED_BEACON_RAILROAD_DISCARD_REASON = "Beacon railroad disabled.";
 
         private readonly ITelemetryRepository _telemetryRepository;
         private readonly IBeaconService _beaconService;
@@ -57,6 +58,13 @@ namespace Web.Server.Services
             {
                 telemetry.Discarded = true;
                 telemetry.DiscardReason = $"Stale Telemetry. (More than {STALE_TELEMETRY_THRESHOLD_MINUTES} minutes old.)";
+            }
+            else if (beacon.BeaconRailroads.Count > 0 && beacon.EnabledBeaconRailroads.Count == 0)
+            {
+                // Every subdivision through this beacon is disabled, so the reading is kept for the log
+                // but never becomes a map pin update.
+                telemetry.Discarded = true;
+                telemetry.DiscardReason = DISABLED_BEACON_RAILROAD_DISCARD_REASON;
             }
 
             // Insert new telemetry for historical logging purposes

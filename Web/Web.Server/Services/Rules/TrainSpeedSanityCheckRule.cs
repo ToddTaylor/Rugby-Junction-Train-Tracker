@@ -146,7 +146,7 @@ namespace Web.Server.Services.Rules
             //    which is more accurate than straight-line distance.
             if (toBeaconRailroad != null)
             {
-                var sameSubdivision = priorTelemetry.Beacon?.BeaconRailroads?
+                var sameSubdivision = priorTelemetry.Beacon?.EnabledBeaconRailroads?
                     .FirstOrDefault(br => br.SubdivisionID == toBeaconRailroad.SubdivisionID);
 
                 if (sameSubdivision != null)
@@ -164,7 +164,7 @@ namespace Web.Server.Services.Rules
 
         private static BeaconRailroad? FirstOnRailroad(Telemetry telemetry, int railroadId)
         {
-            return telemetry.Beacon?.BeaconRailroads?
+            return telemetry.Beacon?.EnabledBeaconRailroads?
                 .FirstOrDefault(br => br.Subdivision?.RailroadID == railroadId);
         }
     }

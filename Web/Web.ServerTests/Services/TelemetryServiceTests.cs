@@ -112,6 +112,60 @@ namespace Web.ServerTests.Services
         }
 
         [TestMethod]
+        public async Task CreateMapPinAsync_DiscardsTelemetry_WhenEveryBeaconRailroadIsDisabled()
+        {
+            var now = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
+            var beacon = new Beacon
+            {
+                ID = 1,
+                Name = "Amherst",
+                LastUpdate = now,
+                BeaconRailroads = [new BeaconRailroad { BeaconID = 1, SubdivisionID = 1, Enabled = false }]
+            };
+            var telemetry = new Telemetry { BeaconID = 1, AddressID = 1, Source = "HOT", CreatedAt = now, LastUpdate = now };
+
+            _timeProviderMock.Setup(t => t.UtcNow).Returns(now);
+            _beaconServiceMock.Setup(s => s.GetBeaconByIdAsync(1)).ReturnsAsync(beacon);
+            _telemetryRepositoryMock.Setup(r => r.AddAsync(It.IsAny<Telemetry>())).ReturnsAsync((Telemetry t) => t);
+
+            var result = await _service.CreateMapPinAsync(telemetry);
+
+            Assert.IsTrue(result.Discarded);
+            Assert.AreEqual(TelemetryService.DISABLED_BEACON_RAILROAD_DISCARD_REASON, result.DiscardReason);
+            _telemetryRepositoryMock.Verify(r => r.AddAsync(telemetry), Times.Once, "The reading is still logged.");
+            _mapPinServiceMock.Verify(m => m.UpsertMapPin(It.IsAny<Telemetry>()), Times.Never);
+        }
+
+        [TestMethod]
+        public async Task CreateMapPinAsync_ProcessesTelemetry_WhenAnotherSubdivisionIsStillEnabled()
+        {
+            var now = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
+            var beacon = new Beacon
+            {
+                ID = 1,
+                Name = "Junction",
+                LastUpdate = now,
+                BeaconRailroads =
+                [
+                    new BeaconRailroad { BeaconID = 1, SubdivisionID = 1, Enabled = false },
+                    new BeaconRailroad { BeaconID = 1, SubdivisionID = 2, Enabled = true }
+                ]
+            };
+            var telemetry = new Telemetry { BeaconID = 1, AddressID = 1, Source = "HOT", CreatedAt = now, LastUpdate = now };
+
+            _timeProviderMock.Setup(t => t.UtcNow).Returns(now);
+            _beaconServiceMock.Setup(s => s.GetBeaconByIdAsync(1)).ReturnsAsync(beacon);
+            _telemetryRepositoryMock.Setup(r => r.AddAsync(It.IsAny<Telemetry>())).ReturnsAsync((Telemetry t) => t);
+            _mapPinServiceMock.Setup(m => m.UpsertMapPin(It.IsAny<Telemetry>())).Returns(Task.CompletedTask);
+
+            var result = await _service.CreateMapPinAsync(telemetry);
+
+            Assert.IsFalse(result.Discarded);
+            _mapPinServiceMock.Verify(m => m.UpsertMapPin(telemetry), Times.Once);
+            CollectionAssert.AreEqual(new[] { 2 }, beacon.EnabledBeaconRailroads.Select(br => br.SubdivisionID).ToArray());
+        }
+
+        [TestMethod]
         public async Task CreateTelemetryAsync_Successful()
         {
             // Arrange

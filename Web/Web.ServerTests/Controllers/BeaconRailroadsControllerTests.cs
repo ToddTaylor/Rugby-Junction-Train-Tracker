@@ -26,7 +26,7 @@ public class BeaconRailroadsControllerTests
 
         var (controller, serviceMock, _, mapperMock, serverHealthMock) = CreateController(userId: 70, roleName: "Admin");
 
-        serviceMock.Setup(s => s.GetAllAsync()).ReturnsAsync([degradedEntity, onlineEntity]);
+        serviceMock.Setup(s => s.GetAllAsync(false)).ReturnsAsync([degradedEntity, onlineEntity]);
         mapperMock
             .Setup(m => m.Map<IEnumerable<BeaconRailroadDTO>>(It.IsAny<IEnumerable<BeaconRailroad>>()))
             .Returns((IEnumerable<BeaconRailroad> entities) => entities.Select(e => new BeaconRailroadDTO
@@ -59,6 +59,55 @@ public class BeaconRailroadsControllerTests
         var online = dtos.First(d => d.BeaconID == 2);
         Assert.IsTrue(online.Online);
         Assert.AreEqual(ServerStatus.Online, online.ServerStatus);
+    }
+
+    [TestMethod]
+    public async Task GetAll_PassesIncludeDisabled_ToService()
+    {
+        var (controller, serviceMock, _, mapperMock, _) = CreateController(userId: 70, roleName: "Admin");
+        serviceMock.Setup(s => s.GetAllAsync(It.IsAny<bool>())).ReturnsAsync([]);
+        mapperMock
+            .Setup(m => m.Map<IEnumerable<BeaconRailroadDTO>>(It.IsAny<IEnumerable<BeaconRailroad>>()))
+            .Returns([]);
+
+        await controller.GetAll();
+        await controller.GetAll(includeDisabled: true);
+
+        serviceMock.Verify(s => s.GetAllAsync(false), Times.Once, "The map's request leaves disabled rows out.");
+        serviceMock.Verify(s => s.GetAllAsync(true), Times.Once, "The admin page's request includes them.");
+    }
+
+    [TestMethod]
+    public async Task SetEnabled_ReturnsUpdatedRow()
+    {
+        var entity = SeedBeaconRailroad(custodianId: null, lastUpdate: Now);
+        entity.Enabled = false;
+
+        var (controller, serviceMock, _, mapperMock, _) = CreateController(userId: 70, roleName: "Admin");
+        serviceMock.Setup(s => s.SetEnabledAsync(1, 1, false)).ReturnsAsync(entity);
+        mapperMock
+            .Setup(m => m.Map<BeaconRailroadDTO>(entity))
+            .Returns(new BeaconRailroadDTO { BeaconID = 1, SubdivisionID = 1, Enabled = false });
+
+        var result = await controller.SetEnabled(1, 1, new SetBeaconRailroadEnabledDTO { Enabled = false });
+
+        var okResult = result.Result as OkObjectResult;
+        Assert.IsNotNull(okResult);
+        var envelope = okResult.Value as MessageEnvelope<BeaconRailroadDTO>;
+        Assert.IsNotNull(envelope);
+        Assert.IsFalse(envelope.Data!.Enabled);
+        serviceMock.Verify(s => s.SetEnabledAsync(1, 1, false), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task SetEnabled_ReturnsNotFound_WhenRowDoesNotExist()
+    {
+        var (controller, serviceMock, _, _, _) = CreateController(userId: 70, roleName: "Admin");
+        serviceMock.Setup(s => s.SetEnabledAsync(9, 9, It.IsAny<bool>())).ReturnsAsync((BeaconRailroad?)null);
+
+        var result = await controller.SetEnabled(9, 9, new SetBeaconRailroadEnabledDTO { Enabled = true });
+
+        Assert.IsInstanceOfType<NotFoundObjectResult>(result.Result);
     }
 
     [TestMethod]

@@ -4,7 +4,9 @@ import {
   groupByBeacon,
   availableSubdivisions,
   validateMilepost,
-  describeCoordinateRelation
+  describeCoordinateRelation,
+  countDisabled,
+  applyEnabled
 } from './AdminBeaconRailroads';
 import type { AdminBeaconRailroad } from '../types/AdminBeaconRailroad';
 import type { Subdivision } from '../types/Subdivision';
@@ -28,6 +30,7 @@ function row(
     longitude: -89.761417,
     milepost,
     multipleTracks: false,
+    enabled: true,
     online: true,
     direction: 'All'
   };
@@ -266,5 +269,34 @@ describe('describeCoordinateRelation', () => {
     );
 
     expect(notice?.message).toContain('WSOR Milwaukee');
+  });
+});
+
+describe('countDisabled', () => {
+  it('counts only disabled rows', () => {
+    const rows = [row(1, 'Junction City', 1, 'Superior', 10), row(1, 'Junction City', 2, 'Valley', 20)];
+    expect(countDisabled(rows)).toBe(0);
+    expect(countDisabled([{ ...rows[0], enabled: false }, rows[1]])).toBe(1);
+  });
+});
+
+describe('applyEnabled', () => {
+  it('changes only the row with the matching beacon and subdivision', () => {
+    const superior = row(1, 'Junction City', 1, 'Superior', 10);
+    const valley = row(1, 'Junction City', 2, 'Valley', 20);
+    const amherst = row(2, 'Amherst', 1, 'Superior', 30);
+
+    const updated = applyEnabled([superior, valley, amherst], 1, 2, false);
+
+    expect(updated.map(r => r.enabled)).toEqual([true, false, true]);
+    expect(updated[1]).toEqual({ ...valley, enabled: false });
+  });
+
+  it('keeps every other setting when a row is enabled again', () => {
+    const disabled = { ...row(1, 'Amherst', 3, 'Neenah', 233.4), enabled: false };
+
+    const [enabled] = applyEnabled([disabled], 1, 3, true);
+
+    expect(enabled).toEqual({ ...disabled, enabled: true });
   });
 });

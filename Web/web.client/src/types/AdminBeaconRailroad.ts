@@ -10,6 +10,8 @@ export interface AdminBeaconRailroad {
   milepost: number;
   multipleTracks: boolean;
   online: boolean;
+  /** False when an admin has disabled this row: it is off the map and its telemetry is ignored, but its settings are kept. */
+  enabled: boolean;
   direction: Direction;
   telemetryStaleHoursOverride?: number | null;
 }
