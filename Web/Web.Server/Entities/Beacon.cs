@@ -20,6 +20,13 @@ namespace Web.Server.Entities
 
         public ICollection<BeaconRailroad> BeaconRailroads { get; set; } = [];
 
+        /// <summary>
+        /// The beacon railroads that take part in telemetry processing. Disabled rows are left out, so
+        /// telemetry heard at this beacon is never placed on a disabled subdivision.
+        /// </summary>
+        [NotMapped]
+        public IReadOnlyList<BeaconRailroad> EnabledBeaconRailroads => BeaconRailroads.Where(br => br.Enabled).ToList();
+
         public ICollection<Telemetry> Telemetries { get; set; } = [];
 
         /// <summary>

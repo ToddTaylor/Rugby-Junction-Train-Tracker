@@ -244,6 +244,37 @@ namespace Web.ServerTests.Services
         }
 
         [TestMethod]
+        public async Task UpsertMapPin_CreateMapPin_SkipsDisabledBeaconRailroad()
+        {
+            // WSOR is listed first and would be chosen, but it is disabled, so the pin goes on CN.
+            var cn = TestData.CN_RugbyJunction_WI(_timeProviderMock.Object.UtcNow);
+            var wsor = TestData.WSOR_RugbyJunction_WI(_timeProviderMock.Object.UtcNow);
+            wsor.Enabled = false;
+
+            var telemetry = new Telemetry
+            {
+                BeaconID = cn.BeaconID,
+                Beacon = new Beacon { ID = cn.BeaconID, Name = cn.Beacon.Name, BeaconRailroads = [wsor, cn] },
+                AddressID = 23424,
+                Source = SourceEnum.HOT,
+                CreatedAt = _timeProviderMock.Object.UtcNow,
+                LastUpdate = _timeProviderMock.Object.UtcNow,
+                Moving = true
+            };
+
+            MapPin? upserted = null;
+            _mapPinRepositoryMock.Setup(r => r.GetByAddressIdAsync(telemetry.AddressID)).ReturnsAsync((MapPin?)null);
+            _mapPinRepositoryMock.Setup(r => r.UpsertAsync(It.IsAny<MapPin>(), It.IsAny<DateTime>()))
+                .ReturnsAsync((MapPin mapPin, DateTime _) => { upserted = mapPin; mapPin.ID = 99; return mapPin; });
+
+            await _service.UpsertMapPin(telemetry);
+
+            Assert.IsNotNull(upserted);
+            Assert.AreEqual(cn.Subdivision.ID, upserted.SubdivisionId);
+            Assert.AreEqual(cn.Subdivision.RailroadID, upserted.CreatedRailroadID);
+        }
+
+        [TestMethod]
         public async Task UpsertMapPin_CreateMapPin_MultiRailroad()
         {
             // Arrange

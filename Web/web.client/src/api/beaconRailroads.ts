@@ -75,8 +75,9 @@ async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<Api
   }
 }
 
+/** Every beacon railroad, disabled ones included. The map's own request leaves disabled ones out. */
 export async function getBeaconRailroads(): Promise<ApiResponse<AdminBeaconRailroad[]>> {
-  return fetchApi<AdminBeaconRailroad[]>('/api/v1/BeaconRailroads');
+  return fetchApi<AdminBeaconRailroad[]>('/api/v1/BeaconRailroads?includeDisabled=true');
 }
 
 export async function getBeaconRailroadById(beaconId: number, subdivisionId: number): Promise<ApiResponse<AdminBeaconRailroad>> {
@@ -94,6 +95,14 @@ export async function updateBeaconRailroad(beaconId: number, subdivisionId: numb
   return fetchApi<null>(`/api/v1/BeaconRailroads/${beaconId}/${subdivisionId}`, {
     method: 'PUT',
     body: JSON.stringify(beaconRailroad),
+  });
+}
+
+/** Enables or disables a beacon railroad. Its settings are kept either way. */
+export async function setBeaconRailroadEnabled(beaconId: number, subdivisionId: number, enabled: boolean): Promise<ApiResponse<AdminBeaconRailroad>> {
+  return fetchApi<AdminBeaconRailroad>(`/api/v1/BeaconRailroads/${beaconId}/${subdivisionId}/enabled`, {
+    method: 'PUT',
+    body: JSON.stringify({ enabled }),
   });
 }
 

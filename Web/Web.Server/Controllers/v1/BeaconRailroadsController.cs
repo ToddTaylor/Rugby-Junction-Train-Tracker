@@ -29,13 +29,17 @@ namespace Web.Server.Controllers.v1
             _mapper = mapper;
         }
 
+        /// <summary>
+        /// Returns the beacon railroads. Disabled rows are left out unless includeDisabled is true, so the
+        /// map never draws them; the admin page asks for them.
+        /// </summary>
         [HttpGet]
-        public async Task<ActionResult> GetAll()
+        public async Task<ActionResult> GetAll([FromQuery] bool includeDisabled = false)
         {
             var response = new MessageEnvelope<IEnumerable<BeaconRailroadDTO>>(null, []);
             try
             {
-                var beaconRailroads = await _service.GetAllAsync();
+                var beaconRailroads = await _service.GetAllAsync(includeDisabled);
                 var beaconRailroadDTOs = _mapper.Map<IEnumerable<BeaconRailroadDTO>>(beaconRailroads).ToList();
                 await ApplyServerStatusAsync(beaconRailroadDTOs);
                 response.Data = beaconRailroadDTOs;
@@ -145,6 +149,36 @@ namespace Web.Server.Controllers.v1
             catch (Exception ex)
             {
                 _logger.LogError(ex, "An error occurred while updating the beacon railroad.");
+                response.Errors.Add(ex.Message);
+                return StatusCode(StatusCodes.Status500InternalServerError, response);
+            }
+        }
+
+        /// <summary>
+        /// Enables or disables a beacon railroad. Every setting is kept either way.
+        /// </summary>
+        [RequireRole(RoleNames.Admin)]
+        [HttpPut("{beaconId:int}/{subdivisionId:int}/enabled")]
+        public async Task<ActionResult<BeaconRailroadDTO>> SetEnabled(int beaconId, int subdivisionId, SetBeaconRailroadEnabledDTO dto)
+        {
+            var response = new MessageEnvelope<BeaconRailroadDTO>(null, []);
+            try
+            {
+                var beaconRailroad = await _service.SetEnabledAsync(beaconId, subdivisionId, dto.Enabled);
+                if (beaconRailroad == null)
+                {
+                    response.Errors.Add("BeaconRailroad not found.");
+                    return NotFound(response);
+                }
+
+                var beaconRailroadDTO = _mapper.Map<BeaconRailroadDTO>(beaconRailroad);
+                await ApplyServerStatusAsync([beaconRailroadDTO]);
+                response.Data = beaconRailroadDTO;
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An error occurred while setting Enabled on beacon railroad {BeaconId}/{SubdivisionId}.", beaconId, subdivisionId);
                 response.Errors.Add(ex.Message);
                 return StatusCode(StatusCodes.Status500InternalServerError, response);
             }

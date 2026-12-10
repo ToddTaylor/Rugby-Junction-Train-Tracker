@@ -25,9 +25,10 @@ namespace Web.Server.Repositories
             return await GetByIdAsync(beaconRailroad.BeaconID, beaconRailroad.SubdivisionID);
         }
 
-        public async Task<IEnumerable<BeaconRailroad>> GetAllAsync()
+        public async Task<IEnumerable<BeaconRailroad>> GetAllAsync(bool includeDisabled = false)
         {
             return await _context.BeaconRailroads
+                .Where(br => includeDisabled || br.Enabled)
                 .Include(br => br.Beacon)
                 .Include(br => br.Subdivision)
                 .ThenInclude(s => s.Railroad)
@@ -93,6 +94,29 @@ namespace Web.Server.Repositories
             }
 
             await _context.SaveChangesAsync();
+        }
+
+        /// <summary>
+        /// Sets Enabled and leaves every other setting as it is. LastUpdate is not touched, for the
+        /// same reason as in UpdateAsync.
+        /// </summary>
+        public async Task<BeaconRailroad?> SetEnabledAsync(int beaconId, int subdivisionId, bool enabled)
+        {
+            var existing = await _context.BeaconRailroads
+                .FirstOrDefaultAsync(br => br.BeaconID == beaconId && br.SubdivisionID == subdivisionId);
+
+            if (existing == null)
+            {
+                return null;
+            }
+
+            if (existing.Enabled != enabled)
+            {
+                existing.Enabled = enabled;
+                await _context.SaveChangesAsync();
+            }
+
+            return await GetByIdAsync(beaconId, subdivisionId);
         }
 
         public async Task<bool> DeleteAsync(int beaconId, int railroadId)

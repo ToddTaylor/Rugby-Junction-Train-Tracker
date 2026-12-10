@@ -24,7 +24,7 @@ import UserLocationPin from '../components/UserLocationPin';
 import FindMeControl from '../components/FindMeControl';
 import { getTrackedMapPins, updateTrackedPinLocation, refreshTrackedPinsFromApi, applyTrackedPinAddedOrUpdatedFromServer, applyTrackedPinRemovedFromServer, addTrackedMapPinByShareCode } from '../services/trackedPins';
 import { metersToLongitudeDegrees, pixelsToMeters } from '../utils/geo';
-import { updateMapPins, updateBeacon, removeMapPin } from '../utils/updateHelpers';
+import { updateMapPins, updateBeacon, removeBeacon, removeMapPin } from '../utils/updateHelpers';
 import { useRailways } from '../hooks/useRailways';
 import { useBeacons } from '../hooks/useBeacons';
 import { useMileposts } from '../hooks/useMileposts';
@@ -347,6 +347,9 @@ const RailMap: React.FC = () => {
                 });
                 return updated;
             });
+        },
+        BeaconRemoved: ({ beaconID, subdivisionID }) => {
+            setBeacons((prevBeacons: Beacon[]) => removeBeacon(prevBeacons, beaconID, subdivisionID));
         },
         TrackedPinAdded: (payload: any) => {
             const updated = applyTrackedPinAddedOrUpdatedFromServer(payload);

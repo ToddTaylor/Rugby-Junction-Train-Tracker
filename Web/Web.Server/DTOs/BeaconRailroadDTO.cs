@@ -62,6 +62,12 @@ namespace Web.Server.DTOs
         public bool MultipleTracks { get; set; }
 
         /// <summary>
+        /// False when an admin has disabled this beacon railroad. A disabled row is not on the map and its
+        /// telemetry does not update map pins. The map's list and the BeaconUpdate broadcast only carry enabled rows.
+        /// </summary>
+        public bool Enabled { get; set; } = true;
+
+        /// <summary>
         /// True when the beacon PC's confirmed Server Health status is Online.
         /// Degraded and Offline beacons are not online.
         /// </summary>
@@ -132,6 +138,7 @@ namespace Web.Server.DTOs
                    Longitude == other.Longitude &&
                    Milepost == other.Milepost &&
                    Online == other.Online &&
+                   Enabled == other.Enabled &&
                    TelemetryStale == other.TelemetryStale &&
                    TelemetryStaleHoursOverride == other.TelemetryStaleHoursOverride &&
                    ServerStatus == other.ServerStatus &&
@@ -151,6 +158,7 @@ namespace Web.Server.DTOs
             hash.Add(Longitude);
             hash.Add(Milepost);
             hash.Add(Online);
+            hash.Add(Enabled);
             hash.Add(TelemetryStale);
             hash.Add(TelemetryStaleHoursOverride);
             hash.Add(ServerStatus);

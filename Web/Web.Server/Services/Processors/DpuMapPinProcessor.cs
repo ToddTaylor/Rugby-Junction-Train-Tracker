@@ -164,12 +164,12 @@ namespace Web.Server.Services.Processors
                 }
             }
 
-            var notTheSameBeacon = !telemetry.Beacon.BeaconRailroads
+            var notTheSameBeacon = !telemetry.Beacon.EnabledBeaconRailroads
                 .Any(br => br.BeaconID == existingMapPinByDpuTrainID.BeaconID && br.Subdivision.DpuCapable);
 
             if (notTheSameBeacon)
             {
-                var notTheSameRailroad = !telemetry.Beacon.BeaconRailroads
+                var notTheSameRailroad = !telemetry.Beacon.EnabledBeaconRailroads
                     .Any(br => br.Subdivision.RailroadID == existingMapPinByDpuTrainID.BeaconRailroad.Subdivision.RailroadID && br.Subdivision.DpuCapable);
 
                 if (notTheSameRailroad)
@@ -185,9 +185,9 @@ namespace Web.Server.Services.Processors
                 // back to same-railroad. A beacon at a junction has several rows on one railroad, and
                 // matching on railroad alone would take a milepost from the wrong subdivision
                 // (see issue #80).
-                var toBeaconRailroad = telemetry.Beacon.BeaconRailroads
+                var toBeaconRailroad = telemetry.Beacon.EnabledBeaconRailroads
                     .FirstOrDefault(br => br.SubdivisionID == existingMapPinByDpuTrainID.BeaconRailroad.SubdivisionID && br.Subdivision.DpuCapable)
-                    ?? telemetry.Beacon.BeaconRailroads
+                    ?? telemetry.Beacon.EnabledBeaconRailroads
                         .FirstOrDefault(br => br.Subdivision.RailroadID == existingMapPinByDpuTrainID.BeaconRailroad.Subdivision.RailroadID && br.Subdivision.DpuCapable);
 
                 if (toBeaconRailroad == null)

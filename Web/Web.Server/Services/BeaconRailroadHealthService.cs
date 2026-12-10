@@ -69,13 +69,16 @@ namespace Web.Server.Services
         {
             var utcNow = DateTime.UtcNow;
 
+            // Disabled rows are not on the map, so they are left out of the broadcast.
             var beaconRailroads = await dbContext.BeaconRailroads
+                .Where(br => br.Enabled)
                 .Include(br => br.Beacon)
                 .Include(br => br.Subdivision)
                     .ThenInclude(s => s.Railroad)
                 .ToListAsync(cancellationToken);
 
-            // Every beacon railroad is loaded above, so each Beacon.BeaconRailroads is complete for GetLastCheckIn.
+            // Every enabled beacon railroad is loaded above. A disabled row's LastUpdate is stamped with its
+            // beacon's other rows (TouchBeaconHealthAsync), so leaving it out does not change GetLastCheckIn.
             var diagnosticsByBeacon = await dbContext.BeaconDiagnostics.ToDictionaryAsync(d => d.BeaconID, cancellationToken);
             var statesByBeacon = await dbContext.BeaconServerStates.ToDictionaryAsync(s => s.BeaconID, cancellationToken);
             var statusByBeacon = beaconRailroads

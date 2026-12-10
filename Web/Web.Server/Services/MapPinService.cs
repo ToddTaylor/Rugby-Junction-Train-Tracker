@@ -595,7 +595,7 @@ namespace Web.Server.Services
                 }
             }
 
-            var notTheSameBeacon = !telemetry.Beacon.BeaconRailroads
+            var notTheSameBeacon = !telemetry.Beacon.EnabledBeaconRailroads
                 .Any(br =>
                       br.BeaconID == existingMapPinByDpuTrainID.BeaconID &&
                       br.Subdivision.DpuCapable);
@@ -604,7 +604,7 @@ namespace Web.Server.Services
             {
                 // Existing map pin is from different beacon, potentially a different railroad.
 
-                var notTheSameRailroad = !telemetry.Beacon.BeaconRailroads
+                var notTheSameRailroad = !telemetry.Beacon.EnabledBeaconRailroads
                     .Any(br =>
                         br.Subdivision.RailroadID == existingMapPinByDpuTrainID.BeaconRailroad.Subdivision.RailroadID &&
                         br.Subdivision.DpuCapable);
@@ -629,9 +629,9 @@ namespace Web.Server.Services
                 // back to same-railroad. A beacon at a junction has several rows on one railroad, and
                 // matching on railroad alone would take a milepost from the wrong subdivision
                 // (see issue #80).
-                var toBeaconRailroad = telemetry.Beacon.BeaconRailroads
+                var toBeaconRailroad = telemetry.Beacon.EnabledBeaconRailroads
                     .FirstOrDefault(br => br.SubdivisionID == existingMapPinByDpuTrainID.BeaconRailroad.SubdivisionID && br.Subdivision.DpuCapable)
-                    ?? telemetry.Beacon.BeaconRailroads
+                    ?? telemetry.Beacon.EnabledBeaconRailroads
                         .FirstOrDefault(br => br.Subdivision.RailroadID == existingMapPinByDpuTrainID.BeaconRailroad.Subdivision.RailroadID && br.Subdivision.DpuCapable);
 
                 if (toBeaconRailroad == null)
@@ -716,9 +716,9 @@ namespace Web.Server.Services
                 }
             ];
 
-            var singleRailroadBeacon = telemetry.Beacon.BeaconRailroads.Count == 1;
+            var singleRailroadBeacon = telemetry.Beacon.EnabledBeaconRailroads.Count == 1;
 
-            var beaconRailroad = telemetry.Beacon.BeaconRailroads.First();
+            var beaconRailroad = telemetry.Beacon.EnabledBeaconRailroads.First();
 
             if (singleRailroadBeacon)
             {
@@ -780,9 +780,9 @@ namespace Web.Server.Services
         /// </summary>
         private async Task<BeaconRailroad?> ResolveToBeaconRailroad(Telemetry telemetry, MapPin existingMapPinToUpdate)
         {
-            if (telemetry.Beacon.BeaconRailroads.Count() == 1)
+            if (telemetry.Beacon.EnabledBeaconRailroads.Count() == 1)
             {
-                return telemetry.Beacon.BeaconRailroads.First();
+                return telemetry.Beacon.EnabledBeaconRailroads.First();
             }
 
             // The existing map pin has a known beacon railroad ("from" beacon). Use its subdivision
@@ -790,12 +790,12 @@ namespace Web.Server.Services
             var fromSubdivisionId = existingMapPinToUpdate.SubdivisionId;
             var fromRailroadId = existingMapPinToUpdate.BeaconRailroad?.Subdivision?.RailroadID;
 
-            var toBeaconRailroad = telemetry.Beacon.BeaconRailroads
+            var toBeaconRailroad = telemetry.Beacon.EnabledBeaconRailroads
                 .FirstOrDefault(br => br.SubdivisionID == fromSubdivisionId);
 
             if (toBeaconRailroad == null && fromRailroadId != null)
             {
-                toBeaconRailroad = telemetry.Beacon.BeaconRailroads
+                toBeaconRailroad = telemetry.Beacon.EnabledBeaconRailroads
                     .FirstOrDefault(br => br.Subdivision.RailroadID == fromRailroadId);
             }
 
@@ -807,11 +807,11 @@ namespace Web.Server.Services
 
                 if (trackageRights != null)
                 {
-                    var hasRights = trackageRights.Where(tr => telemetry.Beacon.BeaconRailroads.Any(br => br.SubdivisionID == tr.ToSubdivisionID)).FirstOrDefault();
+                    var hasRights = trackageRights.Where(tr => telemetry.Beacon.EnabledBeaconRailroads.Any(br => br.SubdivisionID == tr.ToSubdivisionID)).FirstOrDefault();
 
                     if (hasRights != null)
                     {
-                        toBeaconRailroad = telemetry.Beacon.BeaconRailroads
+                        toBeaconRailroad = telemetry.Beacon.EnabledBeaconRailroads
                             .Where(br => br.Subdivision.ID == hasRights.ToSubdivisionID)
                             .FirstOrDefault();
                     }

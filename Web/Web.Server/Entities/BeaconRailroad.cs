@@ -41,6 +41,13 @@ namespace Web.Server.Entities
         /// </summary>
         public int? TelemetryStaleHoursOverride { get; set; }
 
+        /// <summary>
+        /// False when an admin has disabled this beacon railroad. A disabled row is hidden from the map and
+        /// its telemetry does not produce map pin updates, but every setting is kept so it can be enabled again.
+        /// </summary>
+        [Required]
+        public bool Enabled { get; set; } = true;
+
         public override bool Equals(object? obj)
         {
             return Equals(obj as BeaconRailroad);
@@ -61,7 +68,8 @@ namespace Web.Server.Entities
                    EqualityComparer<ICollection<MapPin>>.Default.Equals(MapPins, other.MapPins) &&
                    Milepost == other.Milepost &&
                    MultipleTracks == other.MultipleTracks &&
-                   TelemetryStaleHoursOverride == other.TelemetryStaleHoursOverride;
+                   TelemetryStaleHoursOverride == other.TelemetryStaleHoursOverride &&
+                   Enabled == other.Enabled;
         }
 
         public override int GetHashCode()
@@ -80,6 +88,7 @@ namespace Web.Server.Entities
             hash.Add(Milepost);
             hash.Add(MultipleTracks);
             hash.Add(TelemetryStaleHoursOverride);
+            hash.Add(Enabled);
             return hash.ToHashCode();
         }
 

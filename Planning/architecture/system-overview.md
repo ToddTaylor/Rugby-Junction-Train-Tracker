@@ -74,6 +74,10 @@ Repositories under `Web/Web.Server/Repositories` own EF Core persistence logic. 
 ## Domain Concepts
 - `Beacon`: a fixed trackside detection point.
 - `BeaconRailroad`: the relationship between a beacon and a subdivision or railroad context, including directional information.
+- Disabled beacon railroads: an Admin can disable one `BeaconRailroad` row (one beacon on one subdivision) with `PUT api/v1/BeaconRailroads/{beaconId}/{subdivisionId}/enabled`, body `{ enabled }`, from the Beacon Railroads admin page or its Edit dialog. `BeaconRailroad.Enabled` is the only thing that changes; every other setting is kept, and the Edit dialog's Update never changes it. A disabled row:
+  - is left out of `GET api/v1/BeaconRailroads` (the map's list) unless `includeDisabled=true` (the admin page), and out of the `BeaconUpdate` broadcast. `BeaconRailroadService.SetEnabledAsync` sends `BeaconRemoved { beaconID, subdivisionID }` on disable so open maps drop it at once, and a one-row `BeaconUpdate` on enable to add it back.
+  - takes no part in telemetry processing: `MapPinService`, the processors and the rules read `Beacon.EnabledBeaconRailroads`, never `Beacon.BeaconRailroads`. When every row of a beacon is disabled, `TelemetryService` stores the reading as discarded ("Beacon railroad disabled.") and makes no map pin update.
+  - still counts for the beacon PC's health: check-ins stamp its `LastUpdate` with the beacon's other rows. Train map pins already placed at it are left as they are and move on with the train's next reading.
 - `MapPin`: the active or recent train location shown on the map.
 - `MapPinHistory`: historical snapshots of pin state.
 - `UserTrackedPin`: a user-owned tracked map pin with symbol, color, and expiration.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MapPin } from '../types/MapPin';
 import type { Beacon } from '../types/Beacon';
-import { removeMapPin, updateMapPins, updateBeacon } from './updateHelpers';
+import { removeMapPin, updateMapPins, updateBeacon, removeBeacon } from './updateHelpers';
 
 function createMapPin(overrides: Partial<MapPin> = {}): MapPin {
     return {
@@ -113,5 +113,20 @@ describe('updateBeacon', () => {
 
         expect(updated).toHaveLength(2);
         expect(updated.find(b => b.beaconID === '11')).toEqual(mosinee);
+    });
+});
+
+describe('removeBeacon', () => {
+    const superior = createBeacon({ subdivisionID: '4', subdivision: 'Superior', milepost: 260.0 });
+    const valley = createBeacon({ subdivisionID: '5', subdivision: 'Valley', milepost: 63.2 });
+
+    it('removes only the disabled subdivision row of a junction beacon', () => {
+        const updated = removeBeacon([superior, valley], Number(superior.beaconID), 4);
+
+        expect(updated).toEqual([valley]);
+    });
+
+    it('leaves the list unchanged when the row is not on the map', () => {
+        expect(removeBeacon([superior, valley], '999', '4')).toEqual([superior, valley]);
     });
 });
