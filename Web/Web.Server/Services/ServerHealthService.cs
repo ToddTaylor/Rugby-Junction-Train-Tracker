@@ -65,7 +65,9 @@ namespace Web.Server.Services
                 return [];
             }
 
+            // A beacon whose beacon railroads are all disabled is out of service and would always show as offline.
             var beacons = (await _beaconRepository.GetAllAsync())
+                .Where(b => !b.IsDisabled)
                 .Where(b => isAdmin || IsCustodianOf(user, b));
             var diagnosticsByBeacon = (await _diagnosticsRepository.GetAllAsync()).ToDictionary(d => d.BeaconID);
             var statesByBeacon = (await _stateRepository.GetAllAsync()).ToDictionary(s => s.BeaconID);
@@ -216,7 +218,8 @@ namespace Web.Server.Services
         public async Task<IReadOnlyList<ServerStatusChange>> DetectStatusChangesAsync()
         {
             var utcNow = _timeProvider.UtcNow;
-            var beacons = (await _beaconRepository.GetAllAsync()).ToList();
+            // A disabled beacon is not watched, so it raises no pop-ups while it is out of service.
+            var beacons = (await _beaconRepository.GetAllAsync()).Where(b => !b.IsDisabled).ToList();
             var diagnosticsByBeacon = (await _diagnosticsRepository.GetAllAsync()).ToDictionary(d => d.BeaconID);
             var statesByBeacon = (await _stateRepository.GetAllAsync()).ToDictionary(s => s.BeaconID);
             var announced = new List<(Beacon Beacon, ServerStatusChangedDTO Notification)>();

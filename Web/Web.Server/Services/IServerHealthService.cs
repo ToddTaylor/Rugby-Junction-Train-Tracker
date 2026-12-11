@@ -12,7 +12,8 @@ namespace Web.Server.Services
 
         /// <summary>
         /// Server Health rows the user may see: every beacon for Admins, and beacons on their own
-        /// subdivisions for Custodians. Other users get an empty list.
+        /// subdivisions for Custodians. Other users get an empty list. A beacon whose beacon railroads are all
+        /// disabled is left out.
         /// </summary>
         Task<IReadOnlyList<ServerHealthDTO>> GetServerHealthAsync(User user);
 
@@ -55,7 +56,8 @@ namespace Web.Server.Services
 
         /// <summary>
         /// Evaluates every beacon, saves its alert state, and returns the status changes support users should be told
-        /// about, each with the users who may see that beacon. Called once a minute by ServerHealthMonitorService.
+        /// about, each with the users who may see that beacon. A beacon whose beacon railroads are all disabled is
+        /// skipped. Called once a minute by ServerHealthMonitorService.
         /// </summary>
         Task<IReadOnlyList<ServerStatusChange>> DetectStatusChangesAsync();
     }

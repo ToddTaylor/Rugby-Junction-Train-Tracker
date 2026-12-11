@@ -27,6 +27,13 @@ namespace Web.Server.Entities
         [NotMapped]
         public IReadOnlyList<BeaconRailroad> EnabledBeaconRailroads => BeaconRailroads.Where(br => br.Enabled).ToList();
 
+        /// <summary>
+        /// True when the beacon has beacon railroads and an admin has disabled every one of them. Such a beacon is
+        /// out of service: it is left off Server Health and its status changes are not announced.
+        /// </summary>
+        [NotMapped]
+        public bool IsDisabled => BeaconRailroads.Count > 0 && BeaconRailroads.All(br => !br.Enabled);
+
         public ICollection<Telemetry> Telemetries { get; set; } = [];
 
         /// <summary>
