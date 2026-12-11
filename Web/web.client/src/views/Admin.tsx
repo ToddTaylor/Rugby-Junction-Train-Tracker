@@ -3,6 +3,7 @@ import { Outlet, Link, useLocation } from 'react-router-dom';
 import './Admin.css';
 import { useAuth } from '../hooks/useAuth';
 import { parseSessionRoles } from '../utils/roles';
+import { ADMIN_PAGES, getAdminPageTitle } from '../utils/adminPages';
 
 const SIDEBAR_EXPANDED_KEY = 'admin.sidebar.expanded';
 
@@ -23,20 +24,19 @@ const Admin: React.FC = () => {
     setIsExpanded((prev) => !prev);
   };
 
-  // Only show menu items allowed for the current role
-  const menuItems = [
-    ...(isAdmin ? [
-      { path: '/admin/amtrak', label: 'Amtrak', icon: '🚄' },
-      { path: '/admin/beacons', label: 'Beacons', icon: '📡' },
-      { path: '/admin/beacon-railroads', label: 'Beacon Railroads', icon: '🗺️' },
-      { path: '/admin/railroads', label: 'Railroads', icon: '🚂' },
-    ] : []),
-    // Both Admin and Custodian can see these:
-    { path: '/admin/servers', label: 'Server Health', icon: '🩺' },
-    { path: '/admin/users', label: 'Users', icon: '👥' },
-    { path: '/admin/subdivisions', label: 'Subdivisions', icon: '🛤️' },
-    { path: '/admin/telemetry', label: 'Telemetry Log', icon: '📋' },
-  ];
+  // Only show menu items allowed for the current role. Custodians see the pages that are not admin-only.
+  const menuItems = ADMIN_PAGES.filter((page) => isAdmin || !page.adminOnly);
+
+  const pageTitle = getAdminPageTitle(location.pathname);
+
+  // The browser tab names the admin page, such as "Server Health - Train Tracker", and goes back when admin is left.
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = pageTitle;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [pageTitle]);
 
   return (
     <div className="admin-layout">

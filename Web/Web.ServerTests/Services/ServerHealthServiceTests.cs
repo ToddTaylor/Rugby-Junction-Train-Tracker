@@ -32,6 +32,31 @@ public class ServerHealthServiceTests
     }
 
     [TestMethod]
+    public async Task Beacon_WithEveryBeaconRailroadDisabled_IsLeftOff()
+    {
+        var disabled = CreateBeacon(1, "Amherst", custodianId: null, lastHealthCheck: Now.AddDays(-41));
+        disabled.BeaconRailroads.Single().Enabled = false;
+        var partlyDisabled = CreateBeacon(2, "Duplainville", custodianId: null);
+        partlyDisabled.BeaconRailroads.Add(new BeaconRailroad { BeaconID = 2, SubdivisionID = 99, LastUpdate = Now.AddMinutes(-2), Enabled = false });
+        var (service, _, _) = CreateService([disabled, partlyDisabled, CreateBeacon(3, "Sussex", custodianId: null)], []);
+
+        var rows = await service.GetServerHealthAsync(CreateUser(1, "Admin"));
+
+        CollectionAssert.AreEqual(new[] { "Duplainville", "Sussex" }, rows.Select(r => r.BeaconName).ToArray());
+    }
+
+    [TestMethod]
+    public async Task Beacon_WithoutBeaconRailroads_IsStillListed()
+    {
+        var unlinked = new Beacon { ID = 1, Name = "Amherst" };
+        var (service, _, _) = CreateService([unlinked], []);
+
+        var rows = await service.GetServerHealthAsync(CreateUser(1, "Admin"));
+
+        CollectionAssert.AreEqual(new[] { "Amherst" }, rows.Select(r => r.BeaconName).ToArray());
+    }
+
+    [TestMethod]
     public async Task Custodian_SeesOnlyBeaconsOnTheirSubdivisions()
     {
         var (service, _, _) = CreateService(
@@ -204,6 +229,26 @@ public class ServerHealthServiceTests
 
         Assert.AreEqual(0, changes.Count);
         Assert.AreEqual(ServerStatus.Offline, states.Get(1)!.Status);
+    }
+
+    [TestMethod]
+    public async Task DetectStatusChanges_DisabledBeacon_IsNotWatched()
+    {
+        var clock = new Clock(Now);
+        var (beacon, diagnostics) = CreateReportingBeacon(softEotRunning: 2);
+        var states = new InMemoryServerStateRepository();
+        var (service, _, _) = CreateService([beacon], [diagnostics], states, [CreateUser(1, "Admin")], clock);
+        await service.DetectStatusChangesAsync();
+
+        foreach (var beaconRailroad in beacon.BeaconRailroads)
+        {
+            beaconRailroad.Enabled = false;
+        }
+
+        clock.UtcNow = Now.AddMinutes(30);
+
+        Assert.AreEqual(0, (await service.DetectStatusChangesAsync()).Count);
+        Assert.AreEqual(ServerStatus.Online, states.Get(1)!.Status);
     }
 
     [TestMethod]
