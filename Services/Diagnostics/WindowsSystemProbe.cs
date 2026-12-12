@@ -1,4 +1,4 @@
-using Services.Models;
+﻿using Services.Models;
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -11,10 +11,8 @@ namespace Services.Diagnostics
 
         public string? OsVersion => RuntimeInformation.OSDescription;
 
-        public string? ClientVersion =>
-            // ClickOnce installs set this variable to the published version; fall back to the assembly version otherwise.
-            Environment.GetEnvironmentVariable("ClickOnce_CurrentVersion")
-            ?? Assembly.GetEntryAssembly()?.GetName().Version?.ToString();
+        /// <summary>The release version, such as 1.2.0, from the ConsoleApp's VERSION file.</summary>
+        public string? ClientVersion => Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3);
 
         public DateTime? GetLastBootUtc(DateTime utcNow)
         {
