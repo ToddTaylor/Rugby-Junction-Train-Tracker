@@ -1,11 +1,51 @@
 ﻿using Services;
+using Services.ConsoleClient;
 using Services.Models;
+using System.Reflection;
 using System.Text.Json;
+
+ConsoleOptions options;
+try
+{
+    options = ConsoleOptions.Parse(args);
+}
+catch (ArgumentException ex)
+{
+    WriteError(ex.Message);
+    return 2;
+}
+
+var appVersion = Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0);
+switch (options.Mode)
+{
+    case ConsoleMode.Help:
+        Console.WriteLine(ConsoleOptions.HelpText);
+        return 0;
+    case ConsoleMode.Version:
+        Console.WriteLine(appVersion.ToString(3));
+        return 0;
+}
+
+// The published program is one exe, which updates itself from the assets site at startup. A build run from
+// Visual Studio has its dll beside the exe and never updates.
+if (options.Mode == ConsoleMode.Run && !options.NoUpdate && Environment.ProcessPath is { } exePath &&
+    !File.Exists(Path.Combine(AppContext.BaseDirectory, "RugbyJunctionTrainTracker.dll")))
+{
+    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+    http.DefaultRequestHeaders.UserAgent.ParseAdd($"RugbyJunctionTrainTracker/{appVersion.ToString(3)}");
+    var exitCode = await new SelfUpdater(http, SelfUpdater.DefaultBaseUrl, Console.Out)
+        .UpdateAndRelaunchAsync(exePath, appVersion, args);
+    if (exitCode.HasValue)
+    {
+        return exitCode.Value;
+    }
+}
 
 var environment = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? "Production";
 
-// Store config and flag in AppData (persists across ClickOnce updates)
-var appDataPath = Path.Combine(
+// Settings are kept per account, so updates of the program keep them. --settings-dir lets an administrator
+// set up the account that runs the program.
+var appDataPath = options.SettingsDirectory ?? Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
     "RugbyJunctionTrainTracker");
 
@@ -29,14 +69,36 @@ if (!File.Exists(firstRunFlagPath))
     catch { /* Ignore errors */ }
 }
 
-// For ClickOnce compatibility, resolve bundled config from the application directory
-// instead of using a relative path that might not work in different deployment scenarios
-string bundledConfigPath = Path.Combine(
-    AppContext.BaseDirectory,  // Gets the application's base directory (works correctly with ClickOnce)
-    $"appsettings.{environment}.json"
-);
+// The default settings. A build run from Visual Studio has them beside the exe; the published exe has the
+// production settings built in.
+string ReadBundledSettings()
+{
+    var bundledConfigPath = Path.Combine(AppContext.BaseDirectory, $"appsettings.{environment}.json");
+    if (File.Exists(bundledConfigPath))
+    {
+        return File.ReadAllText(bundledConfigPath);
+    }
+    using var stream = Assembly.GetEntryAssembly()?.GetManifestResourceStream($"appsettings.{environment}.json")
+        ?? throw new FileNotFoundException($"There are no default settings for the {environment} environment.");
+    using var reader = new StreamReader(stream);
+    return reader.ReadToEnd();
+}
 
-void ShowSettingsSummary(AppSettings? appSettings)
+void WriteError(string message)
+{
+    Console.ForegroundColor = ConsoleColor.Red;
+    Console.Error.WriteLine(message);
+    Console.ResetColor();
+}
+
+void SaveSettings(AppSettings appSettings)
+{
+    var updatedJson = JsonSerializer.Serialize(appSettings, new JsonSerializerOptions { WriteIndented = true });
+    File.WriteAllText(configPath, updatedJson);
+    File.WriteAllText(firstRunFlagPath, "initialized");
+}
+
+void ShowSettingsSummary(AppSettings? appSettings, bool running = true)
 {
     Console.ForegroundColor = ConsoleColor.Green;
     Console.WriteLine("\nCurrent configuration settings:");
@@ -58,8 +120,11 @@ void ShowSettingsSummary(AppSettings? appSettings)
         }
     }
     Console.ResetColor();
-    Console.WriteLine("\nPress Ctrl+U to update these settings at any time while the application is running.");
-    Console.WriteLine("\nPress Ctrl+C to quit.\n");
+    if (running)
+    {
+        Console.WriteLine("\nPress Ctrl+U to update these settings at any time while the application is running.");
+        Console.WriteLine("\nPress Ctrl+C to quit.\n");
+    }
 }
 
 void PromptAndUpdateSettings(AppSettings? appSettings)
@@ -145,9 +210,7 @@ void PromptAndUpdateSettings(AppSettings? appSettings)
         }
     }
 
-    var updatedJson = JsonSerializer.Serialize(appSettings, new JsonSerializerOptions { WriteIndented = true });
-    File.WriteAllText(configPath, updatedJson);
-    File.WriteAllText(firstRunFlagPath, "initialized");
+    SaveSettings(appSettings!);
 
     // Show summary after update
     ShowSettingsSummary(appSettings);
@@ -159,15 +222,15 @@ if (File.Exists(configPath))
 {
     // User has previously configured the app
     var json = File.ReadAllText(configPath);
-    var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-    appSettings = JsonSerializer.Deserialize<AppSettings>(json, options);
+    var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+    appSettings = JsonSerializer.Deserialize<AppSettings>(json, jsonOptions);
 }
 else
 {
     // First time or bundled config
-    var json = File.ReadAllText(bundledConfigPath);
-    var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-    appSettings = JsonSerializer.Deserialize<AppSettings>(json, options);
+    var json = ReadBundledSettings();
+    var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+    appSettings = JsonSerializer.Deserialize<AppSettings>(json, jsonOptions);
 }
 
 // Load additional Subscriber configs from C:\\TrainTracker\\Subscribers
@@ -229,14 +292,30 @@ catch { /* Ignore errors, continue if path doesn't exist or files are invalid */
 
 if (appSettings == null)
 {
-    Console.ForegroundColor = ConsoleColor.Red;
-    Console.WriteLine("Failed to load application settings.");
-    Console.ResetColor();
-    return;
+    WriteError("Failed to load application settings.");
+    return 1;
 }
 
 // Settings saved by an older version list only the programs monitored then.
 appSettings.UpdateMonitoredProcesses();
+
+if (options.Mode == ConsoleMode.Configure)
+{
+    var problems = SettingsConfigurator.Apply(appSettings, options, Console.In, Directory.Exists, File.Exists);
+    if (problems.Count > 0)
+    {
+        foreach (var problem in problems)
+        {
+            WriteError(problem);
+        }
+        WriteError("The settings were not changed.");
+        return 2;
+    }
+    SaveSettings(appSettings);
+    Console.WriteLine($"Saved the settings in {configPath}.");
+    ShowSettingsSummary(appSettings, running: false);
+    return 0;
+}
 
 // Only prompt and update config on first run
 if (!File.Exists(firstRunFlagPath))

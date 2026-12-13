@@ -25,6 +25,8 @@ Command status is worked out from the timestamps (`BeaconCommand.GetStatus`): Pe
 2. On the PC, press Ctrl+U in the RugbyJunctionTrainTracker console. Press Enter to keep the existing values, paste the key at the device key prompt for the subscriber that sends to this site, and answer `y` to allow reboot and restart apps.
 3. Optional: give the full path of a restart apps program at the next prompt. The program should close SoftEOT and SoftDPU and start them again the way the startup tasks do, leaving Train SDR running under its own scheduled task, and exit with code 0 on success. The ConsoleApp waits up to 15 minutes for it. Without it, only Reboot is offered.
 
+Steps 2 and 3 can also be done without prompts, which is how the beacon PC build does them: `RugbyJunctionTrainTracker.exe --configure --device-key <subscriber> --allow-remote-commands true --restart-apps-command <path>`, with the key on standard input. Run the exe with `--help` for the options.
+
 The settings are saved in `%LOCALAPPDATA%\RugbyJunctionTrainTracker\appsettings.{environment}.json` (`AllowRemoteCommands`, `RestartAppsCommand`, and `Subscribers[].Beacon.DeviceKey`). The production and beta sites each have their own key for their own subscriber.
 
 A reboot relies on the existing startup tasks to open Train SDR, SoftEOT, SoftDPU and the ConsoleApp after Windows starts.
