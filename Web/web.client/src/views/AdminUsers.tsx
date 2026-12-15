@@ -507,7 +507,7 @@ const AdminUsers: React.FC = () => {
             <>
             {error && <div className="error-message">{error}</div>}
 
-            <form onSubmit={handleSubmit}>
+            <form className="user-details-form" onSubmit={handleSubmit}>
               <div className="form-group">
                 <label htmlFor="firstName">First Name</label>
                 <input

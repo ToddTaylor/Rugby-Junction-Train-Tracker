@@ -15,6 +15,16 @@
   max-width: 860px;
 }
 
+/* The Details tab keeps the width the dialog had before it widened for the Contributions table. */
+.user-details-form {
+  max-width: 440px;
+}
+
+.user-details-form .form-group input[type="text"],
+.user-details-form .form-group input[type="email"] {
+  box-sizing: border-box;
+}
+
 .user-dialog-tabs {
   display: flex;
   gap: 4px;
