@@ -19,15 +19,17 @@ import './Contributions.css';
 
 interface UserContributionsTabProps {
   user: User;
+  /** Hides Add, Edit and Delete, for Custodians, who may look at contributions but not change them. */
+  readOnly?: boolean;
   /** Called after a contribution is added, changed or deleted, so the user's access summary can be reloaded. */
   onChanged: () => void;
 }
 
 /**
- * The Contributions tab of the Edit User dialog: the user's access, their totals, and every contribution with
- * Add, Edit and Delete. Contributions save on their own; the dialog's Update saves only the user's fields.
+ * The Contributions tab of the user dialog: the user's access, their totals, and every contribution, with Add,
+ * Edit and Delete unless read-only. Contributions save on their own; the dialog's Update saves only the user's fields.
  */
-const UserContributionsTab: React.FC<UserContributionsTabProps> = ({ user, onChanged }) => {
+const UserContributionsTab: React.FC<UserContributionsTabProps> = ({ user, readOnly = false, onChanged }) => {
   const [contributions, setContributions] = useState<Contribution[]>([]);
   const [beacons, setBeacons] = useState<AdminBeacon[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,8 +54,10 @@ const UserContributionsTab: React.FC<UserContributionsTabProps> = ({ user, onCha
   }, [load]);
 
   useEffect(() => {
-    getBeacons().then(response => setBeacons(response.data ?? []));
-  }, []);
+    if (!readOnly) {
+      getBeacons().then(response => setBeacons(response.data ?? []));
+    }
+  }, [readOnly]);
 
   const name = `${user.firstName} ${user.lastName}`.trim();
   const access = describeAccess(user.contributionSummary);
@@ -89,9 +93,11 @@ const UserContributionsTab: React.FC<UserContributionsTabProps> = ({ user, onCha
           </div>
           <div className="contributions-summary-totals">{describeTotals(user.contributionSummary)}</div>
         </div>
-        <button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }}>
-          + Add Contribution
-        </button>
+        {!readOnly && (
+          <button type="button" className="btn-primary" onClick={() => { setEditing(null); setFormOpen(true); }}>
+            + Add Contribution
+          </button>
+        )}
       </div>
 
       {error && <div className="error-message">{error}</div>}
@@ -109,7 +115,7 @@ const UserContributionsTab: React.FC<UserContributionsTabProps> = ({ user, onCha
               <th className="nowrap">Amount</th>
               <th>Details</th>
               <th className="nowrap">Access</th>
-              <th aria-label="Actions" />
+              {!readOnly && <th aria-label="Actions" />}
             </tr>
           </thead>
           <tbody>
@@ -123,19 +129,21 @@ const UserContributionsTab: React.FC<UserContributionsTabProps> = ({ user, onCha
                   {c.notes && <div className="contribution-beacon" title={c.notes}>Note: {c.notes}</div>}
                 </td>
                 <td className="nowrap">{describeGrant(c)}</td>
-                <td>
-                  <div className="contribution-actions">
-                    <button type="button" className="btn-edit" onClick={() => { setEditing(c); setFormOpen(true); }}>Edit</button>
-                    <button type="button" className="btn-delete" onClick={() => handleDelete(c)}>Delete</button>
-                  </div>
-                </td>
+                {!readOnly && (
+                  <td>
+                    <div className="contribution-actions">
+                      <button type="button" className="btn-edit" onClick={() => { setEditing(c); setFormOpen(true); }}>Edit</button>
+                      <button type="button" className="btn-delete" onClick={() => handleDelete(c)}>Delete</button>
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
       )}
 
-      {formOpen && (
+      {formOpen && !readOnly && (
         <ContributionFormDialog
           contributorName={name}
           userID={user.id}

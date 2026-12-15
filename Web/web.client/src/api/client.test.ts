@@ -102,11 +102,11 @@ describe('api client', () => {
   it('deleteUser reports the refusal from the server', async () => {
     signIn();
     mockedFetchWithAuth.mockResolvedValue(
-      jsonResponse({ data: null, errors: ['Only an Admin can change or delete an Admin user.'] }, 403));
+      jsonResponse({ data: null, errors: ['You do not have permission to do this.'] }, 403));
 
     const result = await deleteUser(1);
 
-    expect(result).toEqual({ success: false, errors: ['Only an Admin can change or delete an Admin user.'] });
+    expect(result).toEqual({ success: false, errors: ['You do not have permission to do this.'] });
   });
 
   it('replaceTrackageRights sends the sign-in token', async () => {

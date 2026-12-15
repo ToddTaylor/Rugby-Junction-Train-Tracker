@@ -7,14 +7,12 @@ using Moq;
 using Web.Server.Controllers.v1;
 using Web.Server.DTOs;
 using Web.Server.Entities;
-using Web.Server.Filters;
 using Web.Server.Services;
 
 namespace Web.ServerTests.Controllers;
 
 /// <summary>
-/// RequireRole has already let an Admin or Custodian in by the time these actions run; the tests cover what a
-/// Custodian is still refused.
+/// RequireRole lets only Admins reach the actions that change users; EndpointAuthorizationTests checks that.
 /// </summary>
 [TestClass]
 public class UsersControllerTests
@@ -25,77 +23,22 @@ public class UsersControllerTests
     private readonly Mock<IContributionService> _contributionService = new();
 
     [TestMethod]
-    public async Task Create_CustodianAssigningAdmin_IsForbidden()
+    public async Task Create_CreatesUser()
     {
-        var controller = CreateController(actorRole: "Custodian");
+        var controller = CreateController();
 
         var result = await controller.PostUser(NewUser("Admin"));
-
-        AssertStatus(StatusCodes.Status403Forbidden, result);
-        _userService.Verify(s => s.CreateUserAsync(It.IsAny<User>()), Times.Never);
-    }
-
-    [TestMethod]
-    public async Task Create_CustodianAssigningCustodian_CreatesUser()
-    {
-        var controller = CreateController(actorRole: "Custodian");
-
-        var result = await controller.PostUser(NewUser("Custodian"));
 
         AssertStatus(StatusCodes.Status201Created, result);
         _userService.Verify(s => s.CreateUserAsync(It.IsAny<User>()), Times.Once);
     }
 
     [TestMethod]
-    public async Task Create_AdminAssigningAdmin_CreatesUser()
+    public async Task Update_UpdatesUser()
     {
-        var controller = CreateController(actorRole: "Admin");
-
-        var result = await controller.PostUser(NewUser("Admin"));
-
-        AssertStatus(StatusCodes.Status201Created, result);
-    }
-
-    [TestMethod]
-    public async Task Create_WithoutSignedInUser_IsForbidden()
-    {
-        // Cannot happen behind RequireRole; the action still refuses rather than trust that.
-        var controller = CreateController(actorRole: null);
-
-        var result = await controller.PostUser(NewUser());
-
-        AssertStatus(StatusCodes.Status403Forbidden, result);
-        _userService.Verify(s => s.CreateUserAsync(It.IsAny<User>()), Times.Never);
-    }
-
-    [TestMethod]
-    public async Task Update_CustodianChangingAnAdmin_IsForbidden()
-    {
-        var controller = CreateController(actorRole: "Custodian", targetRole: "Admin");
+        var controller = CreateController(targetRole: "Custodian");
 
         var result = await controller.PutUser(TargetId, ExistingUser("Admin"));
-
-        AssertStatus(StatusCodes.Status403Forbidden, result);
-        _userService.Verify(s => s.UpdateUserAsync(It.IsAny<int>(), It.IsAny<User>()), Times.Never);
-    }
-
-    [TestMethod]
-    public async Task Update_CustodianPromotingAUserToAdmin_IsForbidden()
-    {
-        var controller = CreateController(actorRole: "Custodian", targetRole: "Custodian");
-
-        var result = await controller.PutUser(TargetId, ExistingUser("Custodian", "Admin"));
-
-        AssertStatus(StatusCodes.Status403Forbidden, result);
-        _userService.Verify(s => s.UpdateUserAsync(It.IsAny<int>(), It.IsAny<User>()), Times.Never);
-    }
-
-    [TestMethod]
-    public async Task Update_CustodianChangingACustodian_UpdatesUser()
-    {
-        var controller = CreateController(actorRole: "Custodian", targetRole: "Custodian");
-
-        var result = await controller.PutUser(TargetId, ExistingUser("Custodian"));
 
         AssertStatus(StatusCodes.Status200OK, result);
         _userService.Verify(s => s.UpdateUserAsync(TargetId, It.IsAny<User>()), Times.Once);
@@ -104,7 +47,7 @@ public class UsersControllerTests
     [TestMethod]
     public async Task Update_UnknownUser_IsNotFound()
     {
-        var controller = CreateController(actorRole: "Admin", targetRole: null);
+        var controller = CreateController(targetRole: null);
 
         var result = await controller.PutUser(TargetId, ExistingUser());
 
@@ -112,25 +55,24 @@ public class UsersControllerTests
     }
 
     [TestMethod]
-    public async Task Delete_CustodianDeletingAnAdmin_IsForbidden()
+    public async Task Delete_DeletesUser()
     {
-        var controller = CreateController(actorRole: "Custodian", targetRole: "Admin");
-
-        var result = await controller.DeleteUser(TargetId);
-
-        AssertStatus(StatusCodes.Status403Forbidden, result);
-        _userService.Verify(s => s.DeleteUserAsync(It.IsAny<int>()), Times.Never);
-    }
-
-    [TestMethod]
-    public async Task Delete_AdminDeletingAnAdmin_DeletesUser()
-    {
-        var controller = CreateController(actorRole: "Admin", targetRole: "Admin");
+        var controller = CreateController(targetRole: "Admin");
 
         var result = await controller.DeleteUser(TargetId);
 
         AssertStatus(StatusCodes.Status204NoContent, result);
         _userService.Verify(s => s.DeleteUserAsync(TargetId), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task Delete_UnknownUser_IsNotFound()
+    {
+        var controller = CreateController(targetRole: null);
+
+        var result = await controller.DeleteUser(TargetId + 1);
+
+        AssertStatus(StatusCodes.Status404NotFound, result);
     }
 
     private static void AssertStatus(int expected, object result)
@@ -169,9 +111,8 @@ public class UsersControllerTests
             : [new UserRole { Role = new Role { RoleName = roleName }, User = null!, AssignedAt = DateTime.UtcNow }],
     };
 
-    /// <param name="actorRole">Role of the signed-in user, or null for nobody signed in.</param>
     /// <param name="targetRole">Role of the stored user with <see cref="TargetId"/>, or null when there is none.</param>
-    private UsersController CreateController(string? actorRole, string? targetRole = null)
+    private UsersController CreateController(string? targetRole = null)
     {
         var mapper = new Mock<IMapper>();
         mapper.Setup(m => m.Map<User>(It.IsAny<object>())).Returns(() => new User { Email = "new@example.com" });
@@ -198,11 +139,6 @@ public class UsersControllerTests
         _userService.Setup(s => s.DeleteUserAsync(TargetId)).ReturnsAsync(true);
 
         var httpContext = new DefaultHttpContext();
-        if (actorRole != null)
-        {
-            httpContext.Items[RequireRoleAttribute.CurrentUserItemKey] = UserWith(1, actorRole);
-        }
-
         _contributionService.Setup(s => s.GetSummaryAsync(It.IsAny<User>())).ReturnsAsync(new ContributionSummaryDTO());
 
         return new UsersController(new Mock<ILogger<UsersController>>().Object, mapper.Object, _userService.Object, _contributionService.Object)

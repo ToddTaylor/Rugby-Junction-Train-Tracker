@@ -36,7 +36,14 @@ const defaultRoles = (roles: string[]): string[] => {
   return viewer ? [viewer] : roles.length > 0 ? [roles[0]] : [];
 };
 
-const holdsAdmin = (user: User) => user.roles.some(r => r.toLowerCase() === 'admin');
+/** Custodians see email addresses with most of the name hidden. */
+const maskEmail = (email: string) => {
+  if (!email) return '';
+  const [name, domain] = email.split('@');
+  if (!name || !domain) return email;
+  if (name.length <= 2) return '*'.repeat(name.length) + '@' + domain;
+  return name.slice(0, 2) + '***@' + domain;
+};
 
 const formatDate = (dateString: string): string => {
   const date = new Date(dateString);
@@ -82,14 +89,14 @@ const AdminUsers: React.FC = () => {
     loadRoles();
   }, []);
 
-  // The Contributions page links here with ?edit=<user id> to open that user's Contributions tab.
+  // The Contributions page links here with ?edit=<user id> to open that user's Contributions tab (read-only for Custodians).
   useEffect(() => {
     const editId = Number(searchParams.get('edit'));
     if (!editId || loading) {
       return;
     }
     const user = users.find(u => u.id === editId);
-    if (user && canEdit(user)) {
+    if (user) {
       handleEdit(user, 'contributions');
     }
     const next = new URLSearchParams(searchParams);
@@ -117,8 +124,8 @@ const AdminUsers: React.FC = () => {
     setSearchParams(next, { replace: true });
   };
 
-  /** Admins edit anyone. Custodians edit users who are not Admins, as UserManagementPolicy allows on the server. */
-  const canEdit = (user: User) => isAdmin || (isCustodian && !holdsAdmin(user));
+  /** Only Admins create, change and delete users and contributions; Custodians may only look. */
+  const readOnly = !isAdmin;
 
   const loadRoles = async () => {
     try {
@@ -187,6 +194,7 @@ const AdminUsers: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (readOnly) return;
 
     // Validate required fields
     if (!formData.firstName.trim()) {
@@ -301,15 +309,14 @@ const AdminUsers: React.FC = () => {
     return <div className="admin-users-loading">Loading users...</div>;
   }
 
-  // A Custodian may not hand out the Admin role, so it is not offered.
-  const assignableRoles = isAdmin ? availableRoles : availableRoles.filter(r => r.toLowerCase() !== 'admin');
-
   return (
     <div className="admin-users admin-page">
 
       <AdminPageHeader
         title="Users"
-        description="Manage user identity, active status, role assignment, and contributions."
+        description={readOnly
+          ? 'View user identity, active status, role assignment, and contributions.'
+          : 'Manage user identity, active status, role assignment, and contributions.'}
       />
 
       {error && <div className="error-message">{error}</div>}
@@ -378,18 +385,9 @@ const AdminUsers: React.FC = () => {
                 headerName: 'Email',
                 flex: 1,
                 minWidth: 200,
-                renderCell: (params: GridRenderCellParams<User, string>) => {
-                  const maskEmail = (email: string) => {
-                    if (!email) return '';
-                    const [name, domain] = email.split('@');
-                    if (!name || !domain) return email;
-                    if (name.length <= 2) return '*'.repeat(name.length) + '@' + domain;
-                    return name.slice(0, 2) + '***@' + domain;
-                  };
-                  return isCustodian
-                    ? <span>{maskEmail(params.value ?? '')}</span>
-                    : <span>{params.value}</span>;
-                },
+                renderCell: (params: GridRenderCellParams<User, string>) => isCustodian
+                  ? <span>{maskEmail(params.value ?? '')}</span>
+                  : <span>{params.value}</span>,
               },
               {
                 field: 'lastActive',
@@ -445,9 +443,9 @@ const AdminUsers: React.FC = () => {
                 sortable: false,
                 renderCell: (params: GridRenderCellParams<User>) => (
                   <div className="actions-cell" style={{ display: 'flex', alignItems: 'center', height: '100%', gap: 8 }}>
-                    {canEdit(params.row) && (
-                      <button className="btn-edit" style={{ minWidth: 70, padding: '8px 16px', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', height: '36px' }} onClick={() => handleEdit(params.row)}>Edit</button>
-                    )}
+                    <button className="btn-edit" style={{ minWidth: 70, padding: '8px 16px', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', height: '36px' }} onClick={() => handleEdit(params.row)}>
+                      {readOnly ? 'View' : 'Edit'}
+                    </button>
                     {isAdmin && (
                       <button className="btn-delete" style={{ minWidth: 70, padding: '8px 16px', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', height: '36px' }} onClick={() => handleDelete(params.row.id)}>Delete</button>
                     )}
@@ -472,7 +470,9 @@ const AdminUsers: React.FC = () => {
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal-content modal-content--wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>{editingUser ? `Edit User: ${editingUser.firstName} ${editingUser.lastName}` : 'Create User'}</h2>
+              <h2>
+                {!editingUser ? 'Create User' : `${readOnly ? 'User' : 'Edit User'}: ${editingUser.firstName} ${editingUser.lastName}`}
+              </h2>
               <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
             </div>
 
@@ -501,7 +501,11 @@ const AdminUsers: React.FC = () => {
 
             {activeTab === 'contributions' && editingUser ? (
               <>
-                <UserContributionsTab user={editingUser} onChanged={() => refreshUser(editingUser.id)} />
+                <UserContributionsTab
+                  user={editingUser}
+                  readOnly={readOnly}
+                  onChanged={() => refreshUser(editingUser.id)}
+                />
                 <div className="modal-actions">
                   <button type="button" className="btn-secondary" onClick={() => setShowModal(false)}>
                     Close
@@ -513,6 +517,7 @@ const AdminUsers: React.FC = () => {
             {error && <div className="error-message">{error}</div>}
 
             <form className="user-details-form" onSubmit={handleSubmit}>
+              <fieldset className="user-details-fieldset" disabled={readOnly}>
               <div className="form-group">
                 <label htmlFor="firstName">First Name</label>
                 <input
@@ -540,7 +545,7 @@ const AdminUsers: React.FC = () => {
                 <input
                   type="text"
                   id="email"
-                  value={formData.email}
+                  value={readOnly && isCustodian ? maskEmail(formData.email) : formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   placeholder="user@example.com"
                 />
@@ -548,7 +553,7 @@ const AdminUsers: React.FC = () => {
 
               <div className="form-group">
                 <label htmlFor="role">Role</label>
-                {assignableRoles.length === 0 ? (
+                {availableRoles.length === 0 ? (
                   <span>Loading roles...</span>
                 ) : (
                   <select
@@ -558,7 +563,7 @@ const AdminUsers: React.FC = () => {
                     onChange={(e) => handleRoleChange(e.target.value)}
                   >
                     {formData.roles.length === 0 && <option value="" disabled>Choose a role</option>}
-                    {assignableRoles.map(role => (
+                    {availableRoles.map(role => (
                       <option key={role} value={role}>{role}</option>
                     ))}
                   </select>
@@ -575,14 +580,17 @@ const AdminUsers: React.FC = () => {
                   Active
                 </label>
               </div>
+              </fieldset>
 
               <div className="modal-actions">
                 <button type="button" className="btn-secondary" onClick={() => setShowModal(false)}>
-                  Cancel
+                  {readOnly ? 'Close' : 'Cancel'}
                 </button>
-                <button type="submit" className="btn-primary">
-                  {editingUser ? 'Update' : 'Create'}
-                </button>
+                {!readOnly && (
+                  <button type="submit" className="btn-primary">
+                    {editingUser ? 'Update' : 'Create'}
+                  </button>
+                )}
               </div>
             </form>
             </>

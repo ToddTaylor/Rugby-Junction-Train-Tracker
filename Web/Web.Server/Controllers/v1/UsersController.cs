@@ -9,11 +9,11 @@ using Web.Server.Services;
 namespace Web.Server.Controllers.v1
 {
     /// <summary>
-    /// User management for Admins and Custodians. What a Custodian may not do is in UserManagementPolicy.
+    /// User management. Admins and Custodians may read users, because Custodians look after the users of the
+    /// tracker; only Admins may create, change or delete them.
     /// </summary>
     [Route("api/v1/[controller]")]
     [ApiController]
-    [RequireRole(RoleNames.Admin, RoleNames.Custodian)]
     public class UsersController : ControllerBase
     {
         private readonly IUserService _userService;
@@ -34,6 +34,7 @@ namespace Web.Server.Controllers.v1
         }
 
         [HttpGet]
+        [RequireRole(RoleNames.Admin, RoleNames.Custodian)]
         public async Task<ActionResult> GetUsers()
         {
             var response = new MessageEnvelope<IEnumerable<UserDTO>>(default!, new List<string>());
@@ -60,6 +61,7 @@ namespace Web.Server.Controllers.v1
 
         // GET: api/Users/5
         [HttpGet("{id}")]
+        [RequireRole(RoleNames.Admin, RoleNames.Custodian)]
         public async Task<ActionResult> GetUser(int id)
         {
             var response = new MessageEnvelope<UserDTO>(default!, new List<string>());
@@ -89,6 +91,7 @@ namespace Web.Server.Controllers.v1
 
         // GET: api/users?email={emailAddress}
         [HttpGet("by-email")]
+        [RequireRole(RoleNames.Admin, RoleNames.Custodian)]
         public async Task<ActionResult> GetUserByEmail([FromQuery] string email)
         {
             var response = new MessageEnvelope<UserDTO>(default!, new List<string>());
@@ -117,16 +120,12 @@ namespace Web.Server.Controllers.v1
 
         // POST: api/Users
         [HttpPost]
+        [RequireRole(RoleNames.Admin)]
         public async Task<ActionResult> PostUser(CreateUserDTO createUser)
         {
             var response = new MessageEnvelope<UserDTO>(default!, new List<string>());
             try
             {
-                if (Refuse(target: null, createUser.Roles) is { } refusal)
-                {
-                    return refusal;
-                }
-
                 var existingUser = await _userService.GetUserByEmailAsync(createUser.Email);
                 if (existingUser != null)
                 {
@@ -170,6 +169,7 @@ namespace Web.Server.Controllers.v1
 
         // PUT: api/Users/5
         [HttpPut("{id}")]
+        [RequireRole(RoleNames.Admin)]
         public async Task<IActionResult> PutUser(int id, UpdateUserDTO updateUser)
         {
             var response = new MessageEnvelope<UserDTO>(default!, new List<string>());
@@ -184,11 +184,6 @@ namespace Web.Server.Controllers.v1
                 if (target == null)
                 {
                     return NotFound();
-                }
-
-                if (Refuse(target, updateUser.Roles) is { } refusal)
-                {
-                    return refusal;
                 }
 
                 var existingUser = await _userService.GetUserByEmailAsync(updateUser.Email);
@@ -243,21 +238,11 @@ namespace Web.Server.Controllers.v1
 
         // DELETE: api/Users/5
         [HttpDelete("{id}")]
+        [RequireRole(RoleNames.Admin)]
         public async Task<IActionResult> DeleteUser(int id)
         {
             try
             {
-                var target = await _userService.GetUserByIdAsync(id);
-                if (target == null)
-                {
-                    return NotFound();
-                }
-
-                if (Refuse(target, []) is { } refusal)
-                {
-                    return refusal;
-                }
-
                 var success = await _userService.DeleteUserAsync(id);
                 if (!success)
                 {
@@ -271,21 +256,6 @@ namespace Web.Server.Controllers.v1
                 _logger.LogError(ex, "An error occurred while deleting user {UserId}.", id);
                 return StatusCode(StatusCodes.Status500InternalServerError, new { error = ex.Message });
             }
-        }
-
-        /// <summary>
-        /// Returns a 403 result when UserManagementPolicy refuses the signed-in user's change, or null when it is allowed.
-        /// </summary>
-        private ObjectResult? Refuse(User? target, IEnumerable<string>? requestedRoles)
-        {
-            var actor = RequireRoleAttribute.GetCurrentUser(HttpContext);
-            var refusal = actor == null
-                ? "You do not have permission to do this."
-                : UserManagementPolicy.GetRefusal(actor, target, requestedRoles ?? []);
-
-            return refusal == null
-                ? null
-                : StatusCode(StatusCodes.Status403Forbidden, new MessageEnvelope<UserDTO?>(null, [refusal]));
         }
     }
 }

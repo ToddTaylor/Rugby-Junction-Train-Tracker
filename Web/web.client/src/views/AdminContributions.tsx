@@ -34,7 +34,8 @@ import '../components/admin/Contributions.css';
 const yearOf = (day: string) => Number(day.slice(0, 4));
 
 /**
- * Every contribution, including those of deleted users, with totals for the chosen year. Admins and Custodians.
+ * Every contribution, including those of deleted users, with totals for the chosen year. Admins and Custodians;
+ * only Admins may change contributions.
  */
 const AdminContributions: React.FC = () => {
   const { session } = useAuth();
@@ -66,7 +67,9 @@ const AdminContributions: React.FC = () => {
       return;
     }
     load();
-    getBeacons().then(response => setBeacons(response.data ?? []));
+    if (isAdmin) {
+      getBeacons().then(response => setBeacons(response.data ?? []));
+    }
   }, []);
 
   const years = useMemo(() => {
@@ -102,12 +105,17 @@ const AdminContributions: React.FC = () => {
 
   const yearLabel = year === 'all' ? 'All years' : year;
 
+  const userOf = (contribution: Contribution) =>
+    contribution.userID === null ? undefined : users.find(u => u.id === contribution.userID);
+
+  /** A row opens its user's dialog. A deleted user's row opens the contribution form, which only Admins may use. */
+  const canOpen = (contribution: Contribution) => isAdmin || userOf(contribution) !== undefined;
+
   const openRow = (contribution: Contribution) => {
-    const user = contribution.userID === null ? undefined : users.find(u => u.id === contribution.userID);
-    const holdsAdmin = user?.roles.some(r => r.toLowerCase() === 'admin');
-    if (user && (isAdmin || !holdsAdmin)) {
+    const user = userOf(contribution);
+    if (user) {
       navigate(`/admin/users?edit=${user.id}`);
-    } else {
+    } else if (isAdmin) {
       setEditing(contribution);
     }
   };
@@ -124,7 +132,9 @@ const AdminContributions: React.FC = () => {
     <div className="admin-users admin-page">
       <AdminPageHeader
         title="Contributions"
-        description="Every contribution received, newest first. Add contributions from Edit User on the Users page."
+        description={isAdmin
+          ? 'Every contribution received, newest first. Add contributions from Edit User on the Users page.'
+          : 'Every contribution received, newest first. Click a row to see that user.'}
       />
 
       {error && <div className="error-message">{error}</div>}
@@ -212,6 +222,7 @@ const AdminContributions: React.FC = () => {
           autoHeight
           rows={rows}
           onRowClick={(params) => openRow(params.row as Contribution)}
+          getRowClassName={(params) => (canOpen(params.row as Contribution) ? 'contribution-row--clickable' : '')}
           columns={[
             {
               field: 'receivedOn',
@@ -272,11 +283,11 @@ const AdminContributions: React.FC = () => {
           sortingOrder={['desc', 'asc', null]}
           disableColumnMenu
           slots={adminDataGridSlots}
-          sx={{ ...adminDataGridSx, '& .MuiDataGrid-row': { cursor: 'pointer' } }}
+          sx={{ ...adminDataGridSx, '& .contribution-row--clickable': { cursor: 'pointer' } }}
         />
       </div>
 
-      {editing && (
+      {editing && isAdmin && (
         <ContributionFormDialog
           contributorName={editing.contributorName}
           userID={editing.userID ?? 0}
