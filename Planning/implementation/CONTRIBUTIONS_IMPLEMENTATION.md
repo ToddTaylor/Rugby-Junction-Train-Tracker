@@ -6,7 +6,7 @@ Users get access to the train tracker in return for supporting it. A `Contributi
 | Kind | Recorded | Default access in the form |
 |---|---|---|
 | Money | Amount, payment method, optional reference | Until one year after the date received |
-| Hardware | What was donated, optional estimated value, optional beacon it went to | Until one year after the date received |
+| Hardware | What was donated, optional estimated value | Until one year after the date received |
 | HostFinder | The host found, optional beacon | No expiration |
 | BeaconHost | The beacon (required), the location, when hosting started and, once it stops, when it stopped | While hosting |
 | Other | Description, optional estimated value | No change |
@@ -42,7 +42,7 @@ To cut off a user for any other reason, an Admin clears Active on Details, as be
 
 ## Data rules
 - Dates are calendar days stored as UTC midnight. The client sends `yyyy-mm-dd` and reads the day from the text (`formatDay`) so no time zone moves it.
-- `ContributionService` clears fields that do not apply to the kind, such as a payment method on hardware.
+- `ContributionService` clears fields that do not apply to the kind, such as a payment method on hardware. Only host finders and beacon hosts keep a beacon.
 - Deleting a user sets `UserID` to null and keeps the row under `ContributorName`, which is copied from the user on every save. Deleting a beacon or the recorder clears `BeaconID` or `RecordedByUserID` the same way.
 - `Amount` is summed in C#, because SQLite stores EF `decimal` as text.
 

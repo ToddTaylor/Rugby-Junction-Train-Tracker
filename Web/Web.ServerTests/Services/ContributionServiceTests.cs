@@ -365,6 +365,28 @@ public class ContributionServiceTests
     }
 
     [TestMethod]
+    public async Task Create_Hardware_KeepsNoBeacon()
+    {
+        Contribution? added = null;
+        _repository.Setup(r => r.AddAsync(It.IsAny<Contribution>()))
+            .Callback((Contribution c) => added = c)
+            .ReturnsAsync((Contribution c) => c);
+
+        var result = await CreateService().CreateAsync(new SaveContributionDTO
+        {
+            UserID = 7,
+            Kind = ContributionKind.Hardware,
+            ReceivedOn = Today,
+            Description = "Dell OptiPlex 7050",
+            BeaconID = 404,
+            AccessGrant = ContributionAccessGrant.None,
+        }, Recorder());
+
+        Assert.AreEqual(0, result.Errors.Count, string.Join(", ", result.Errors));
+        Assert.IsNull(added!.BeaconID);
+    }
+
+    [TestMethod]
     public async Task Update_Missing_IsNotFound()
     {
         var result = await CreateService().UpdateAsync(404, new SaveContributionDTO { Kind = ContributionKind.Money, ReceivedOn = Today, Amount = 5 }, Recorder());

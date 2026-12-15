@@ -156,7 +156,7 @@ export function toSaveContribution(form: ContributionForm, userID: number): Save
     amount,
     paymentMethod: form.kind === 'Money' ? text(form.paymentMethod) : null,
     description: text(form.description),
-    beaconID: form.beaconID ? Number(form.beaconID) : null,
+    beaconID: (form.kind === 'HostFinder' || form.kind === 'BeaconHost') && form.beaconID ? Number(form.beaconID) : null,
     accessGrant: form.accessGrant,
     accessUntil: form.accessGrant === 'UntilDate' ? text(form.accessUntil) : null,
     notes: text(form.notes),

@@ -257,6 +257,7 @@ namespace Web.Server.Services
 
             var amount = kind is ContributionKind.HostFinder or ContributionKind.BeaconHost ? null : input.Amount;
             var paymentMethod = kind == ContributionKind.Money ? Clean(input.PaymentMethod) : null;
+            var beaconId = kind is ContributionKind.HostFinder or ContributionKind.BeaconHost ? input.BeaconID : null;
             var description = Clean(input.Description);
             var notes = Clean(input.Notes);
 
@@ -281,7 +282,7 @@ namespace Web.Server.Services
                     }
                     break;
                 case ContributionKind.BeaconHost:
-                    if (input.BeaconID == null)
+                    if (beaconId == null)
                     {
                         errors.Add("Choose the beacon they host.");
                     }
@@ -328,7 +329,7 @@ namespace Web.Server.Services
             AddIfTooLong(errors, description, Contribution.MaxDescriptionLength, "Details");
             AddIfTooLong(errors, notes, Contribution.MaxNotesLength, "Notes");
 
-            if (input.BeaconID.HasValue && await _beaconRepository.GetByIdAsync(input.BeaconID.Value) == null)
+            if (beaconId.HasValue && await _beaconRepository.GetByIdAsync(beaconId.Value) == null)
             {
                 errors.Add("Beacon not found.");
             }
@@ -352,7 +353,7 @@ namespace Web.Server.Services
             target.Amount = amount;
             target.PaymentMethod = paymentMethod;
             target.Description = description;
-            target.BeaconID = input.BeaconID;
+            target.BeaconID = beaconId;
             target.AccessGrant = input.AccessGrant;
             target.AccessUntil = accessUntil;
             target.Notes = notes;

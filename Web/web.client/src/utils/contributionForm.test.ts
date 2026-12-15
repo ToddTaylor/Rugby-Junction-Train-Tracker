@@ -88,6 +88,11 @@ describe('toSaveContribution', () => {
     });
   });
 
+  it('sends no beacon for hardware', () => {
+    const body = toSaveContribution({ ...newContributionForm(TODAY, 'Hardware'), description: 'PC', beaconID: '4' }, 7);
+    expect(body.beaconID).toBeNull();
+  });
+
   it('sends a money amount as a number', () => {
     const body = toSaveContribution({ ...newContributionForm(TODAY, 'Money'), amount: '25.50' }, 7);
     expect(body).toMatchObject({ amount: 25.5, paymentMethod: 'PayPal', accessGrant: 'UntilDate', accessUntil: '2027-12-15' });

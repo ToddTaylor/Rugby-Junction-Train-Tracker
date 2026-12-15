@@ -63,7 +63,8 @@ namespace Web.Server.Entities
         public string? Description { get; set; }
 
         /// <summary>
-        /// The beacon hosted, or the beacon the hardware or found host went to. Null when the beacon is deleted.
+        /// Beacon hosts: the beacon they host. Host finders: the beacon built at the host found, if any. Null for
+        /// other kinds and when the beacon is deleted.
         /// </summary>
         public int? BeaconID { get; set; }
 

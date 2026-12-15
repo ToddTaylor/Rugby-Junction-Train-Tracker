@@ -30,6 +30,7 @@ interface ContributionFormDialogProps {
 /**
  * Adds or edits one contribution. The fields follow the type: money asks for an amount and payment method,
  * hardware for what was given and its value, a host finder for the host found, and a beacon host for the beacon.
+ * Only host finders and beacon hosts have a beacon.
  */
 const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
   contributorName,
@@ -171,9 +172,9 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
             </div>
           )}
 
-          {(kind === 'Hardware' || kind === 'HostFinder' || kind === 'BeaconHost') && (
+          {(kind === 'HostFinder' || kind === 'BeaconHost') && (
             <div className="form-row">
-              <label htmlFor="contribution-beacon">{kind === 'Hardware' ? 'Used at beacon' : 'Beacon'}</label>
+              <label htmlFor="contribution-beacon">Beacon</label>
               <div>
                 <select id="contribution-beacon" value={form.beaconID} onChange={e => set('beaconID', e.target.value)}>
                   <option value="">{kind === 'BeaconHost' ? 'Choose a beacon' : 'None'}</option>
