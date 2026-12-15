@@ -1,6 +1,7 @@
 ﻿using Mapster;
 using Web.Server.DTOs;
 using Web.Server.Entities;
+using Web.Server.Services;
 
 namespace Web.Server.Mappers
 {
@@ -82,7 +83,17 @@ namespace Web.Server.Mappers
                 .Map(dest => dest.Roles, src => src.UserRoles != null
                     ? src.UserRoles.Select(ur => ur.Role.RoleName).ToList()
                     : new List<string>())
-                .Map(dest => dest.LastActive, src => src.LastActive);
+                .Map(dest => dest.LastActive, src => src.LastActive)
+                .Ignore(dest => dest.ContributionSummary!);
+
+            config.NewConfig<Contribution, ContributionDTO>()
+                .Map(dest => dest.ContributorName, src => src.User != null
+                    ? (src.User.FirstName + " " + src.User.LastName).Trim()
+                    : src.ContributorName)
+                .Map(dest => dest.BeaconName, src => src.Beacon != null ? BeaconState.Label(src.Beacon) : null)
+                .Map(dest => dest.RecordedByName, src => src.RecordedBy != null
+                    ? (src.RecordedBy.FirstName + " " + src.RecordedBy.LastName).Trim()
+                    : null);
 
             config.NewConfig<CreateRailroadDTO, Railroad>()
                 .Ignore(dest => dest.ID);

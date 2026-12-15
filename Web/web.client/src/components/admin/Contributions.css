@@ -1,0 +1,279 @@
+/* Contributions: the Users page Access column, the Edit User tabs, the contribution form and the Contributions page. */
+
+.access-label {
+  white-space: nowrap;
+}
+
+.access-label--success { color: var(--admin-success); }
+.access-label--warning { color: var(--admin-warning-text); }
+.access-label--danger { color: var(--admin-danger); }
+.access-label--muted { color: var(--admin-text-secondary); }
+
+/* Edit User: wider dialog with tabs */
+.modal-content.modal-content--wide {
+  max-width: 860px;
+}
+
+/* The Details tab keeps the width the dialog had before it widened for the Contributions table. */
+.user-details-form {
+  max-width: 440px;
+}
+
+.user-details-form .form-group input[type="text"],
+.user-details-form .form-group input[type="email"] {
+  box-sizing: border-box;
+}
+
+.user-details-form .role-select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  border: 1px solid #555;
+  border-radius: 4px;
+  font-size: 1rem;
+  background-color: #333;
+  color: #e0e0e0;
+}
+
+.user-details-form .role-select:focus {
+  outline: none;
+  border-color: #007bff;
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.2);
+}
+
+.user-dialog-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--admin-border);
+  margin-bottom: 1.25rem;
+}
+
+.user-dialog-tab {
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: var(--admin-text-secondary);
+  padding: 0.6rem 1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.user-dialog-tab:hover:not(:disabled) {
+  color: var(--admin-text-primary);
+}
+
+.user-dialog-tab.active {
+  color: var(--admin-text-primary);
+  border-bottom-color: var(--admin-accent);
+}
+
+.user-dialog-tab:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Contributions tab */
+.contributions-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+  background: var(--admin-bg-surface-alt);
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+}
+
+.contributions-summary-access {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.contributions-summary-totals {
+  color: var(--admin-text-secondary);
+  font-size: 0.9rem;
+}
+
+.contributions-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.contributions-table th,
+.contributions-table td {
+  text-align: left;
+  padding: 0.55rem 0.5rem;
+  border-bottom: 1px solid var(--admin-border);
+  vertical-align: top;
+  color: var(--admin-text-primary);
+}
+
+.contributions-table th {
+  color: var(--admin-text-secondary);
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.contributions-table td.nowrap,
+.contributions-table th.nowrap {
+  white-space: nowrap;
+}
+
+.contributions-table .contribution-beacon {
+  color: var(--admin-text-secondary);
+  font-size: 0.85rem;
+  margin-top: 2px;
+}
+
+.contributions-table .contribution-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.contributions-table .contribution-actions button {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+
+.contributions-empty {
+  color: var(--admin-text-secondary);
+  padding: 1rem 0.5rem;
+}
+
+/* Add / Edit Contribution form, shown over the Edit User dialog */
+.modal-overlay.modal-overlay--stacked {
+  z-index: 1100;
+}
+
+.contribution-form .form-row {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.contribution-form .form-row > label {
+  color: var(--admin-text-primary);
+  font-weight: 500;
+}
+
+.contribution-form .form-row--top {
+  align-items: start;
+}
+
+.contribution-form input[type="text"],
+.contribution-form input[type="number"],
+.contribution-form input[type="date"],
+.contribution-form select,
+.contribution-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #555;
+  border-radius: 4px;
+  font-size: 0.95rem;
+  background-color: #333;
+  color: #e0e0e0;
+  font-family: inherit;
+}
+
+.contribution-form input[type="date"] {
+  max-width: 180px;
+  color-scheme: dark;
+}
+
+.contribution-form input[type="number"] {
+  max-width: 180px;
+}
+
+.contribution-form .choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+}
+
+.contribution-form .choice-group label,
+.contribution-form .access-choices label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  color: var(--admin-text-primary);
+}
+
+.contribution-form .access-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.contribution-form .access-choices .until-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.contribution-form .field-hint {
+  color: var(--admin-text-secondary);
+  font-size: 0.8rem;
+  margin-top: 4px;
+}
+
+/* Contributions page */
+.contribution-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 1.25rem;
+}
+
+.contribution-card {
+  background: var(--admin-bg-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+}
+
+.contribution-card-label {
+  color: var(--admin-text-secondary);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.contribution-card-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 4px;
+  color: var(--admin-text-primary);
+}
+
+.contribution-card-note {
+  color: var(--admin-text-secondary);
+  font-size: 0.85rem;
+}
+
+.contribution-card a {
+  color: var(--admin-accent);
+}
+
+.contributions-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.deleted-user-tag {
+  color: var(--admin-text-secondary);
+  font-style: italic;
+}

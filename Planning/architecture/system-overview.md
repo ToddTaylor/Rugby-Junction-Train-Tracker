@@ -49,10 +49,10 @@ Repositories under `Web/Web.Server/Repositories` own EF Core persistence logic. 
 - `X-Api-Key` is compiled into the web client, so it is public. It identifies the client and proves nothing about who is calling.
 - `AuthTokenMiddleware` turns a valid sign-in token of an active user into `HttpContext.Items["UserId"]`. A request with no token passes through with no user.
 - `[RequireRole(...)]` (`Web/Web.Server/Filters/RequireRoleAttribute.cs`) is the gate for admin endpoints: 401 with no signed-in user, 403 when the user holds none of the listed roles. It runs before model binding and keeps the loaded user for the action (`RequireRoleAttribute.GetCurrentUser`).
-- A Custodian is an admin whose access to beacon PCs is limited to the subdivisions they are custodian of. Admin or Custodian: all of `UsersController`, and the writes of `RailroadsController`, `SubdivisionTrackageRightsController` and `DELETE api/v1/MapPins/{id}`. Admin only: Beacon, BeaconRailroad and Amtrak changes, Subdivision create and delete, server logs, and `DELETE api/v1/MapPins/{id}/addresses`.
+- A Custodian is an admin whose access to beacon PCs is limited to the subdivisions they are custodian of. Admin or Custodian: all of `UsersController` and `ContributionsController`, and the writes of `RailroadsController`, `SubdivisionTrackageRightsController` and `DELETE api/v1/MapPins/{id}`. Admin only: Beacon, BeaconRailroad and Amtrak changes, Subdivision create and delete, server logs, and `DELETE api/v1/MapPins/{id}/addresses`.
 - `UserManagementPolicy` stops a Custodian from becoming an Admin: a Custodian may not assign the Admin role, and may not change or delete a user who holds it.
 - Actions that change data without `[RequireRole]` are listed, each with what protects it instead, in `EndpointAuthorizationTests.ProtectedAnotherWay`. That test fails when a new POST, PUT, PATCH or DELETE action has neither.
-- Sign-in is by emailed code (`AuthService`). `send-code` answers the same way for every address, registered or not, and is limited to `MaxSendsPerHour` per address; only an active user is mailed a code. `verify-code` gives one message for every failure and discards a code after `MaxVerifyAttempts` wrong tries. Both exist so the endpoints cannot be used to find out who has an account or to guess a code.
+- Sign-in is by emailed code (`AuthService`). `send-code` answers the same way for every address, registered or not, except that it reports `accessLapsed` for a user whose access has lapsed (a choice made so the page can say why), and is limited to `MaxSendsPerHour` per address; only an active user is mailed a code. `verify-code` gives one message for every failure and discards a code after `MaxVerifyAttempts` wrong tries. Both exist so the endpoints cannot be used to find out who has an account or to guess a code.
 - Swagger and SignalR detailed errors are on in the Development environment only.
 - Leaflet popups and divIcons are built from HTML strings. Every value from a user or the server goes through `escapeHtml` (`Web/web.client/src/utils/escapeHtml.ts`) first; train symbols are typed by users and shared between them. The server also limits a symbol to `TrackedPinLimits.MaxSymbolLength`.
 - `GET api/v1/auth/session` is what the web client calls to learn whether its stored token is still good; a 401 signs the user out.
@@ -72,7 +72,7 @@ Repositories under `Web/Web.Server/Repositories` own EF Core persistence logic. 
 - The command and device key endpoints of `ServerHealthController` carry `[RequireHeaderAuthToken]`: they refuse a sign-in token sent in the `access_token` query string, which `AuthTokenMiddleware` otherwise accepts for SignalR.
 
 ## Domain Concepts
-- `Beacon`: a fixed trackside detection point.
+- `Beacon`: a fixed trackside detection point, in the state given by `Beacon.State` (two letters, such as WI).
 - `BeaconRailroad`: the relationship between a beacon and a subdivision or railroad context, including directional information.
 - Disabled beacon railroads: an Admin can disable one `BeaconRailroad` row (one beacon on one subdivision) with `PUT api/v1/BeaconRailroads/{beaconId}/{subdivisionId}/enabled`, body `{ enabled }`, from the Beacon Railroads admin page or its Edit dialog. `BeaconRailroad.Enabled` is the only thing that changes; every other setting is kept, and the Edit dialog's Update never changes it. A disabled row:
   - is left out of `GET api/v1/BeaconRailroads` (the map's list) unless `includeDisabled=true` (the admin page), and out of the `BeaconUpdate` broadcast. `BeaconRailroadService.SetEnabledAsync` sends `BeaconRemoved { beaconID, subdivisionID }` on disable so open maps drop it at once, and a one-row `BeaconUpdate` on enable to add it back.
@@ -89,6 +89,7 @@ Repositories under `Web/Web.Server/Repositories` own EF Core persistence logic. 
 - `BeaconCommand`: a reboot or restart-apps request for a beacon PC and its audit record (who asked, delivery, start, result, cancellation).
 - `Subdivision` and `Railroad`: route hierarchy and ownership context.
 - `SubdivisionTrackageRight`: rules that affect which railroad context is valid.
+- `Contribution`: what a user gave to keep the tracker running (money, hardware, finding a beacon host, or hosting a beacon PC) and the access it grants. `ContributionService.Summarize` works out each user's status. A user whose status is Lapsed is refused sign-in and signed out (`send-code`, `verify-code`, `AuthTokenMiddleware`), and the sign-in page asks them to consider a new donation; `IsActive` is not changed. Admins and Custodians are exempt, and a user with no contribution is not blocked. See `Planning/implementation/CONTRIBUTIONS_IMPLEMENTATION.md`.
 
 ## Existing Invariants
 - Store and compare time in UTC.

@@ -169,3 +169,28 @@ body:has(.login-page) {
     font-size: 24px;
   }
 }
+
+/* Shown when the user's access lapsed because their donation expired */
+.login-access-lapsed {
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.4;
+  margin: 0 0 16px;
+}
+
+.login-access-lapsed-title {
+  font-weight: 700;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+
+.login-access-lapsed p {
+  margin: 0 0 8px;
+}
+
+.login-access-lapsed p:last-child {
+  margin-bottom: 0;
+}

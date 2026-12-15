@@ -8,6 +8,19 @@ using Web.Server.Repositories;
 
 namespace Web.Server.Services;
 
+/// <summary>
+/// The outcome of a send-code request. AccessLapsed is true when the address belongs to a user whose access has
+/// lapsed: no code is sent, and the sign-in page says why.
+/// </summary>
+public sealed record SendCodeResult(bool Success, List<string> Errors, bool AccessLapsed = false)
+{
+    public void Deconstruct(out bool success, out List<string> errors)
+    {
+        success = Success;
+        errors = Errors;
+    }
+}
+
 public class AuthService : IAuthService
 {
     private class CodeEntry
@@ -29,6 +42,7 @@ public class AuthService : IAuthService
     private readonly IUserRepository _userRepository;
     private readonly Data.TelemetryDbContext _db;
     private readonly IEmailService _emailService;
+    private readonly IContributionService _contributionService;
 
     // email -> CodeEntry
     private static readonly ConcurrentDictionary<string, CodeEntry> _codes = new(StringComparer.OrdinalIgnoreCase);
@@ -47,12 +61,14 @@ public class AuthService : IAuthService
     /// </summary>
     public const int MaxVerifyAttempts = 5;
     public const string InvalidCodeError = "That code is not valid or has expired. Check it, or request a new code.";
+    public const string AccessLapsedError = "Your access to the train tracker has ended because your donation has expired.";
 
     private static readonly TimeSpan SendHistoryWindow = TimeSpan.FromHours(1);
     private const int PruneThreshold = 1000;
 
-    public AuthService(ITimeProvider timeProvider, ILogger<AuthService> logger, IUserRepository userRepository, Data.TelemetryDbContext db, IEmailService emailService)
+    public AuthService(ITimeProvider timeProvider, ILogger<AuthService> logger, IUserRepository userRepository, Data.TelemetryDbContext db, IEmailService emailService, IContributionService contributionService)
     {
+        _contributionService = contributionService;
         _timeProvider = timeProvider;
         _logger = logger;
         _userRepository = userRepository;
@@ -60,13 +76,13 @@ public class AuthService : IAuthService
         _emailService = emailService;
     }
 
-    public async Task<(bool Success, List<string> Errors)> SendCodeAsync(string email)
+    public async Task<SendCodeResult> SendCodeAsync(string email)
     {
         var errors = new List<string>();
         if (string.IsNullOrWhiteSpace(email))
         {
             errors.Add("Email is required.");
-            return (false, errors);
+            return new SendCodeResult(false, errors);
         }
 
         email = email.Trim();
@@ -81,7 +97,7 @@ public class AuthService : IAuthService
             if (history.Count >= MaxSendsPerHour)
             {
                 errors.Add("Rate limit exceeded. Try again later.");
-                return (false, errors);
+                return new SendCodeResult(false, errors);
             }
             history.Add(now);
         }
@@ -91,7 +107,15 @@ public class AuthService : IAuthService
         var user = await _userRepository.GetByEmailAsync(email);
         if (user == null || !user.IsActive)
         {
-            return (true, errors);
+            return new SendCodeResult(true, errors);
+        }
+
+        // The owner chose to tell a lapsed user why on screen, which shows anyone who types the address that it has
+        // a lapsed account. No code is sent, since signing in would be refused.
+        if (await _contributionService.IsAccessLapsedAsync(user))
+        {
+            _logger.LogInformation("Sign-in code not sent to user {UserId}: access has lapsed.", user.ID);
+            return new SendCodeResult(true, errors, AccessLapsed: true);
         }
 
         var code = GenerateNumericCode(CodeLength);
@@ -117,10 +141,10 @@ public class AuthService : IAuthService
                     history.RemoveAt(history.Count - 1);
                 }
             }
-            return (false, errors);
+            return new SendCodeResult(false, errors);
         }
 
-        return (true, errors);
+        return new SendCodeResult(true, errors);
     }
 
     public async Task<(bool Success, AuthVerifySuccessDTO? Result, List<string> Errors)> VerifyCodeAsync(string email, string code, bool remember)
@@ -175,6 +199,13 @@ public class AuthService : IAuthService
         if (user == null || !user.IsActive)
         {
             errors.Add(InvalidCodeError);
+            return (false, null, errors);
+        }
+
+        // A code sent before the access lapsed no longer signs the user in.
+        if (await _contributionService.IsAccessLapsedAsync(user))
+        {
+            errors.Add(AccessLapsedError);
             return (false, null, errors);
         }
 

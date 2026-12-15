@@ -161,6 +161,11 @@ namespace Web.Server.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("ID");
 
                     b.HasIndex("OwnerID");
@@ -422,6 +427,78 @@ namespace Web.Server.Migrations
                     b.HasKey("BeaconID");
 
                     b.ToTable("BeaconServerStates");
+                });
+
+            modelBuilder.Entity("Web.Server.Entities.Contribution", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AccessGrant")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AccessUntil")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("Amount")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("BeaconID")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ContributorName")
+                        .IsRequired()
+                        .HasMaxLength(51)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EndedOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastUpdate")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReceivedOn")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("RecordedByUserID")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("UserID")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("BeaconID");
+
+                    b.HasIndex("RecordedByUserID");
+
+                    b.HasIndex("UserID");
+
+                    b.ToTable("Contributions");
                 });
 
             modelBuilder.Entity("Web.Server.Entities.MapPin", b =>
@@ -921,6 +998,30 @@ namespace Web.Server.Migrations
                         .IsRequired();
 
                     b.Navigation("Beacon");
+                });
+
+            modelBuilder.Entity("Web.Server.Entities.Contribution", b =>
+                {
+                    b.HasOne("Web.Server.Entities.Beacon", "Beacon")
+                        .WithMany()
+                        .HasForeignKey("BeaconID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Web.Server.Entities.User", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Web.Server.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Beacon");
+
+                    b.Navigation("RecordedBy");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Web.Server.Entities.MapPin", b =>

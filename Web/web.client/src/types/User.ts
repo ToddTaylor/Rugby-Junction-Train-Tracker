@@ -1,3 +1,5 @@
+import { ContributionSummary } from './Contribution';
+
 export interface User {
   id: number;
   firstName: string;
@@ -8,6 +10,8 @@ export interface User {
   lastActive?: string;
   lastLogin?: string;
   roles: string[];
+  /** Access and contribution totals. Admins and Custodians are Exempt. */
+  contributionSummary?: ContributionSummary | null;
 }
 
 export interface CreateUser {

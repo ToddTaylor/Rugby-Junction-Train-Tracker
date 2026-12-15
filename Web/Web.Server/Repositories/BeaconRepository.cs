@@ -56,6 +56,7 @@ namespace Web.Server.Repositories
             }
 
             existingBeacon.Name = beacon.Name;
+            existingBeacon.State = beacon.State;
             existingBeacon.OwnerID = beacon.OwnerID; // Ensure OwnerID is updated
             existingBeacon.RemoteViewUrl = beacon.RemoteViewUrl;
             existingBeacon.LastUpdate = _timeProvider.UtcNow;

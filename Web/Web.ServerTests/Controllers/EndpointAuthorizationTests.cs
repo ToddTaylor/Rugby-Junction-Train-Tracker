@@ -57,6 +57,12 @@ public class EndpointAuthorizationTests
     [DataRow(typeof(UsersController), nameof(UsersController.PostUser), AdminOrCustodian)]
     [DataRow(typeof(UsersController), nameof(UsersController.PutUser), AdminOrCustodian)]
     [DataRow(typeof(UsersController), nameof(UsersController.DeleteUser), AdminOrCustodian)]
+    // Contributions: the whole controller, reads included, because it lists what each user gave.
+    [DataRow(typeof(ContributionsController), nameof(ContributionsController.GetContributions), AdminOrCustodian)]
+    [DataRow(typeof(ContributionsController), nameof(ContributionsController.GetContribution), AdminOrCustodian)]
+    [DataRow(typeof(ContributionsController), nameof(ContributionsController.PostContribution), AdminOrCustodian)]
+    [DataRow(typeof(ContributionsController), nameof(ContributionsController.PutContribution), AdminOrCustodian)]
+    [DataRow(typeof(ContributionsController), nameof(ContributionsController.DeleteContribution), AdminOrCustodian)]
     [DataRow(typeof(RailroadsController), nameof(RailroadsController.PostRailroad), AdminOrCustodian)]
     [DataRow(typeof(RailroadsController), nameof(RailroadsController.PutRailroad), AdminOrCustodian)]
     [DataRow(typeof(RailroadsController), nameof(RailroadsController.DeleteRailroad), AdminOrCustodian)]

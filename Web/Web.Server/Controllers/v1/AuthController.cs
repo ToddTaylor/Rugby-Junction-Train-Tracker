@@ -52,19 +52,20 @@ public class AuthController : ControllerBase
 
     /// <summary>
     /// Sends a verification code to the provided email address. The answer is the same whether or not the
-    /// address has an account, so it cannot be used to find out who is registered.
+    /// address has an account, so it cannot be used to find out who is registered, with one exception: for a
+    /// user whose access has lapsed it says so (accessLapsed), so the sign-in page can explain why.
     /// </summary>
     [HttpPost("send-code")]
     public async Task<IActionResult> SendCode([FromBody] SendCodeRequestDTO request)
     {
         try
         {
-            var (success, errors) = await _authService.SendCodeAsync(request.Email);
-            if (success)
+            var result = await _authService.SendCodeAsync(request.Email);
+            if (result.Success)
             {
-                return Ok(new { success });
+                return Ok(new { success = true, accessLapsed = result.AccessLapsed });
             }
-            return BadRequest(new { success, errors });
+            return BadRequest(new { success = false, errors = result.Errors });
         }
         catch (Exception ex)
         {
@@ -86,7 +87,7 @@ public class AuthController : ControllerBase
             {
                 return Ok(new { success, token = result.Token, expiresUtc = result.ExpiresUtc, roles = result.Roles, userId = result.UserId });
             }
-            return BadRequest(new { success, errors });
+            return BadRequest(new { success, errors, accessLapsed = errors.Contains(AuthService.AccessLapsedError) });
         }
         catch (Exception ex)
         {

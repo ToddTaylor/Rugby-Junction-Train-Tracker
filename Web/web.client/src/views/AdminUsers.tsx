@@ -1,11 +1,13 @@
 import { adminDataGridSlots, adminDataGridSx } from '../components/DataGridStyles';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { parseSessionRoles } from '../utils/roles';
 import { DataGrid, GridRenderCellParams } from '@mui/x-data-grid';
 import { User, CreateUser, UpdateUser } from '../types/User';
-import { getUsers, createUser, updateUser, deleteUser } from '../api/users';
+import { getUsers, getUserById, createUser, updateUser, deleteUser } from '../api/users';
 import './AdminUsers.css';
+import '../components/admin/Contributions.css';
 import './AdminSkin.css';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
@@ -13,6 +15,28 @@ import IconButton from '@mui/material/IconButton';
 import ClearIcon from '@mui/icons-material/Clear';
 import AdminPageHeader from '../components/admin/AdminPageHeader';
 import { adminClearButtonSx } from '../components/admin/adminSx';
+import UserContributionsTab from '../components/admin/UserContributionsTab';
+import {
+  ACCESS_FILTER_LABELS,
+  AccessFilter,
+  describeAccess,
+  matchesAccessFilter,
+} from '../utils/contributionStatus';
+
+type UserDialogTab = 'details' | 'contributions';
+
+const ACCESS_FILTERS = Object.keys(ACCESS_FILTER_LABELS) as AccessFilter[];
+
+const isAccessFilter = (value: string | null): value is AccessFilter =>
+  value !== null && (ACCESS_FILTERS as string[]).includes(value);
+
+/** A new user starts as a Viewer, the role with the least access. */
+const defaultRoles = (roles: string[]): string[] => {
+  const viewer = roles.find(r => r.toLowerCase() === 'viewer');
+  return viewer ? [viewer] : roles.length > 0 ? [roles[0]] : [];
+};
+
+const holdsAdmin = (user: User) => user.roles.some(r => r.toLowerCase() === 'admin');
 
 const formatDate = (dateString: string): string => {
   const date = new Date(dateString);
@@ -23,12 +47,10 @@ const formatDate = (dateString: string): string => {
 };
 
 const AdminUsers: React.FC = () => {
-    // Role-based access control
-    const { session } = useAuth();
+  // Role-based access control
+  const { session } = useAuth();
   const { isAdmin, isCustodian } = parseSessionRoles(session?.roles);
-    if (!isAdmin && !isCustodian) {
-      return <div style={{ color: '#e0e0e0', background: '#1a1a1a', padding: '2em' }}>You do not have permission to view this page.</div>;
-    }
+  const [searchParams, setSearchParams] = useSearchParams();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +64,9 @@ const AdminUsers: React.FC = () => {
     roles: [],
   });
   const [availableRoles, setAvailableRoles] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<UserDialogTab>('details');
+  const accessParam = searchParams.get('access');
+  const accessFilter: AccessFilter = isAccessFilter(accessParam) ? accessParam : 'all';
 
   // Pagination, search, and sort state
   const [searchQuery, setSearchQuery] = useState('');
@@ -50,9 +75,50 @@ const AdminUsers: React.FC = () => {
 
 
   useEffect(() => {
+    if (!isAdmin && !isCustodian) {
+      return;
+    }
     loadUsers();
     loadRoles();
   }, []);
+
+  // The Contributions page links here with ?edit=<user id> to open that user's Contributions tab.
+  useEffect(() => {
+    const editId = Number(searchParams.get('edit'));
+    if (!editId || loading) {
+      return;
+    }
+    const user = users.find(u => u.id === editId);
+    if (user && canEdit(user)) {
+      handleEdit(user, 'contributions');
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('edit');
+    setSearchParams(next, { replace: true });
+  }, [loading, users, searchParams]);
+
+  /** Reloads one user after their contributions change, so the Access column and summary stay current. */
+  const refreshUser = useCallback(async (id: number) => {
+    const response = await getUserById(id);
+    if (response.data) {
+      const fresh = response.data;
+      setUsers(prev => prev.map(u => u.id === id ? fresh : u));
+      setEditingUser(prev => prev && prev.id === id ? fresh : prev);
+    }
+  }, []);
+
+  const setAccessFilter = (filter: AccessFilter) => {
+    const next = new URLSearchParams(searchParams);
+    if (filter === 'all') {
+      next.delete('access');
+    } else {
+      next.set('access', filter);
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  /** Admins edit anyone. Custodians edit users who are not Admins, as UserManagementPolicy allows on the server. */
+  const canEdit = (user: User) => isAdmin || (isCustodian && !holdsAdmin(user));
 
   const loadRoles = async () => {
     try {
@@ -86,13 +152,17 @@ const AdminUsers: React.FC = () => {
       lastName: '',
       email: '',
       isActive: true,
-      roles: availableRoles.length > 0 ? [availableRoles[0]] : [],
+      roles: defaultRoles(availableRoles),
     });
+    setError(null);
+    setActiveTab('details');
     setShowModal(true);
   };
 
-  const handleEdit = (user: User) => {
+  const handleEdit = (user: User, tab: UserDialogTab = 'details') => {
     setEditingUser(user);
+    setError(null);
+    setActiveTab(tab);
     setFormData({
       firstName: user.firstName,
       lastName: user.lastName,
@@ -168,8 +238,10 @@ const AdminUsers: React.FC = () => {
       if (response.errors.length > 0) {
         setError(response.errors.join(', '));
       } else if (response.data) {
+        // Stay open as Edit User so a first contribution can be added straight away.
         setUsers([...users, response.data]);
-        setShowModal(false);
+        setEditingUser(response.data);
+        setActiveTab('contributions');
       }
     }
   };
@@ -182,8 +254,9 @@ const AdminUsers: React.FC = () => {
   };
 
 
-  // Filter users based on search query
+  // Filter users based on search query and access
   const filteredUsers = users.filter(user => {
+    if (!matchesAccessFilter(user.contributionSummary, accessFilter)) return false;
     if (!searchQuery) return true;
     const query = searchQuery.toLowerCase();
     const fullName = `${user.firstName} ${user.lastName}`.toLowerCase();
@@ -220,16 +293,23 @@ const AdminUsers: React.FC = () => {
     setSearchQuery(query);
   };
 
+  if (!isAdmin && !isCustodian) {
+    return <div style={{ color: '#e0e0e0', background: '#1a1a1a', padding: '2em' }}>You do not have permission to view this page.</div>;
+  }
+
   if (loading) {
     return <div className="admin-users-loading">Loading users...</div>;
   }
+
+  // A Custodian may not hand out the Admin role, so it is not offered.
+  const assignableRoles = isAdmin ? availableRoles : availableRoles.filter(r => r.toLowerCase() !== 'admin');
 
   return (
     <div className="admin-users admin-page">
 
       <AdminPageHeader
         title="Users"
-        description="Manage user identity, active status, and role assignment."
+        description="Manage user identity, active status, role assignment, and contributions."
       />
 
       {error && <div className="error-message">{error}</div>}
@@ -247,12 +327,25 @@ const AdminUsers: React.FC = () => {
             slotProps={{ inputLabel: { shrink: true } }}
             style={{ width: '100%', minWidth: 200, maxWidth: 400 }}
           />
+          <TextField
+            select
+            label="Access"
+            size="small"
+            value={accessFilter}
+            onChange={(e) => setAccessFilter(e.target.value as AccessFilter)}
+            className="admin-input"
+            slotProps={{ inputLabel: { shrink: true }, select: { native: true } }}
+            style={{ minWidth: 180 }}
+          >
+            {ACCESS_FILTERS.map(f => <option key={f} value={f}>{ACCESS_FILTER_LABELS[f]}</option>)}
+          </TextField>
           <Tooltip title="Clear filters">
             <IconButton
               sx={adminClearButtonSx}
               aria-label="clear filters"
               onClick={() => {
                 setSearchQuery('');
+                setAccessFilter('all');
               }}
             >
               <ClearIcon />
@@ -273,17 +366,18 @@ const AdminUsers: React.FC = () => {
               {
                 field: 'lastName',
                 headerName: 'Last Name',
-                width: 160,
+                width: 130,
               },
               {
                 field: 'firstName',
                 headerName: 'First Name',
-                width: 160,
+                width: 120,
               },
               {
                 field: 'email',
                 headerName: 'Email',
-                width: 220,
+                flex: 1,
+                minWidth: 200,
                 renderCell: (params: GridRenderCellParams<User, string>) => {
                   const maskEmail = (email: string) => {
                     if (!email) return '';
@@ -300,13 +394,28 @@ const AdminUsers: React.FC = () => {
               {
                 field: 'lastActive',
                 headerName: 'Last Active',
-                width: 140,
+                width: 120,
                 renderCell: (params: GridRenderCellParams<User, string>) => params.value ? formatDate(params.value) : 'Never',
+              },
+              {
+                field: 'contributionSummary',
+                headerName: 'Access',
+                width: 160,
+                sortable: false,
+                renderCell: (params: GridRenderCellParams<User>) => {
+                  const access = describeAccess(params.row.contributionSummary);
+                  const flagged = access.tone === 'warning' || access.tone === 'danger';
+                  return (
+                    <span className={`access-label access-label--${access.tone}`}>
+                      {flagged ? '! ' : ''}{access.label}
+                    </span>
+                  );
+                },
               },
               {
                 field: 'roles',
                 headerName: 'Roles',
-                width: 180,
+                width: 110,
                 renderCell: (params: GridRenderCellParams<User, string[]>) => (
                   <div className="roles-badges">
                     {params.value && params.value.map((role: string) => (
@@ -318,33 +427,33 @@ const AdminUsers: React.FC = () => {
               {
                 field: 'isActive',
                 headerName: 'Status',
-                width: 120,
+                width: 90,
                 renderCell: (params: GridRenderCellParams<User, boolean>) => (
                   <span
                     style={{
                       color: params.value ? '#4caf50' : '#f44336',
-                      fontWeight: 600,
-                      fontSize: '1rem',
                     }}
                   >
                     {params.value ? 'Active' : 'Inactive'}
                   </span>
                 ),
               },
-              ...(isAdmin ? [
-                {
-                  field: 'actions',
-                  headerName: 'Actions',
-                  width: 180,
-                  sortable: false,
-                  renderCell: (params: GridRenderCellParams<User>) => (
-                    <div className="actions-cell" style={{ display: 'flex', alignItems: 'center', height: '100%', gap: 8 }}>
+              {
+                field: 'actions',
+                headerName: 'Actions',
+                width: 170,
+                sortable: false,
+                renderCell: (params: GridRenderCellParams<User>) => (
+                  <div className="actions-cell" style={{ display: 'flex', alignItems: 'center', height: '100%', gap: 8 }}>
+                    {canEdit(params.row) && (
                       <button className="btn-edit" style={{ minWidth: 70, padding: '8px 16px', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', height: '36px' }} onClick={() => handleEdit(params.row)}>Edit</button>
+                    )}
+                    {isAdmin && (
                       <button className="btn-delete" style={{ minWidth: 70, padding: '8px 16px', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', height: '36px' }} onClick={() => handleDelete(params.row.id)}>Delete</button>
-                    </div>
-                  ),
-                },
-              ] : []),
+                    )}
+                  </div>
+                ),
+              },
             ]}
             pageSizeOptions={[10, 25, 50]}
             initialState={{
@@ -361,15 +470,49 @@ const AdminUsers: React.FC = () => {
 
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content modal-content--wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>{editingUser ? 'Edit User' : 'Create User'}</h2>
+              <h2>{editingUser ? `Edit User: ${editingUser.firstName} ${editingUser.lastName}` : 'Create User'}</h2>
               <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
             </div>
 
+            <div className="user-dialog-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'details'}
+                className={`user-dialog-tab ${activeTab === 'details' ? 'active' : ''}`}
+                onClick={() => setActiveTab('details')}
+              >
+                Details
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'contributions'}
+                className={`user-dialog-tab ${activeTab === 'contributions' ? 'active' : ''}`}
+                onClick={() => setActiveTab('contributions')}
+                disabled={!editingUser}
+                title={editingUser ? undefined : 'Create the user first'}
+              >
+                Contributions{editingUser?.contributionSummary ? ` (${editingUser.contributionSummary.count})` : ''}
+              </button>
+            </div>
+
+            {activeTab === 'contributions' && editingUser ? (
+              <>
+                <UserContributionsTab user={editingUser} onChanged={() => refreshUser(editingUser.id)} />
+                <div className="modal-actions">
+                  <button type="button" className="btn-secondary" onClick={() => setShowModal(false)}>
+                    Close
+                  </button>
+                </div>
+              </>
+            ) : (
+            <>
             {error && <div className="error-message">{error}</div>}
 
-            <form onSubmit={handleSubmit}>
+            <form className="user-details-form" onSubmit={handleSubmit}>
               <div className="form-group">
                 <label htmlFor="firstName">First Name</label>
                 <input
@@ -404,25 +547,22 @@ const AdminUsers: React.FC = () => {
               </div>
 
               <div className="form-group">
-                <label>Role</label>
-                <div className="roles-radio-grid">
-                  {availableRoles.length === 0 ? (
-                    <span>Loading roles...</span>
-                  ) : (
-                    availableRoles.map(role => (
-                      <div key={role} className="role-radio-row">
-                        <input
-                          type="radio"
-                          name="role"
-                          checked={formData.roles.includes(role)}
-                          onChange={() => handleRoleChange(role)}
-                          className="role-radio-btn"
-                        />
-                        <span className="role-radio-label-text">{role}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
+                <label htmlFor="role">Role</label>
+                {assignableRoles.length === 0 ? (
+                  <span>Loading roles...</span>
+                ) : (
+                  <select
+                    id="role"
+                    className="role-select"
+                    value={formData.roles[0] ?? ''}
+                    onChange={(e) => handleRoleChange(e.target.value)}
+                  >
+                    {formData.roles.length === 0 && <option value="" disabled>Choose a role</option>}
+                    {assignableRoles.map(role => (
+                      <option key={role} value={role}>{role}</option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div className="form-group">
@@ -445,6 +585,8 @@ const AdminUsers: React.FC = () => {
                 </button>
               </div>
             </form>
+            </>
+            )}
           </div>
         </div>
       )}

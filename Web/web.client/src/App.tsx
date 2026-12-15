@@ -14,6 +14,7 @@ const MapPinsLog = lazy(() => import('./views/MapPinsLog'));
 const WebCams = lazy(() => import('./views/WebCams'));
 const Admin = lazy(() => import('./views/Admin'));
 const AdminUsers = lazy(() => import('./views/AdminUsers'));
+const AdminContributions = lazy(() => import('./views/AdminContributions'));
 const AdminRailroads = lazy(() => import('./views/AdminRailroads'));
 const AdminBeacons = lazy(() => import('./views/AdminBeacons'));
 const AdminBeaconRailroads = lazy(() => import('./views/AdminBeaconRailroads'));
@@ -51,6 +52,7 @@ function App() {
                             <Route path="subdivisions" element={<AdminSubdivisions />} />
                             <Route path="telemetry" element={<AdminTelemetryLog />} />
                             <Route path="users" element={<AdminUsers />} />
+                            <Route path="contributions" element={<AdminContributions />} />
                         </Route>
                         <Route path="*" element={<PrivateRoute><RailMap /></PrivateRoute>} />
                     </Routes>

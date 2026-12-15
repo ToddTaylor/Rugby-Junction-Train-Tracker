@@ -153,7 +153,7 @@ public class BeaconsControllerTests
     {
         var (controller, beaconServiceMock, _, _) = CreateController(userId: 1, roleName: "Admin");
 
-        var result = await controller.PutBeacon(4, new UpdateBeaconDTO { ID = 4, OwnerID = 1, Name = "Oshkosh", RemoteViewUrl = url });
+        var result = await controller.PutBeacon(4, new UpdateBeaconDTO { ID = 4, OwnerID = 1, Name = "Oshkosh", State = "WI", RemoteViewUrl = url });
 
         AssertStatus(StatusCodes.Status400BadRequest, result);
         beaconServiceMock.Verify(s => s.UpdateBeaconAsync(It.IsAny<int>(), It.IsAny<Beacon>()), Times.Never);
@@ -163,7 +163,7 @@ public class BeaconsControllerTests
     public async Task PutBeacon_BlankRemoteViewUrl_SavesNone()
     {
         var (controller, beaconServiceMock, _, mapperMock) = CreateController(userId: 1, roleName: "Admin");
-        var dto = new UpdateBeaconDTO { ID = 4, OwnerID = 1, Name = "Oshkosh", RemoteViewUrl = "   " };
+        var dto = new UpdateBeaconDTO { ID = 4, OwnerID = 1, Name = "Oshkosh", State = "WI", RemoteViewUrl = "   " };
         var beacon = new Beacon { ID = 4, Name = "Oshkosh" };
         mapperMock.Setup(m => m.Map<Beacon>(dto)).Returns(beacon);
         beaconServiceMock.Setup(s => s.UpdateBeaconAsync(4, beacon)).ReturnsAsync(beacon);
@@ -178,7 +178,7 @@ public class BeaconsControllerTests
     public async Task PostBeacon_TrimsRemoteViewUrl()
     {
         var (controller, beaconServiceMock, _, mapperMock) = CreateController(userId: 1, roleName: "Admin");
-        var dto = new CreateBeaconDTO { OwnerID = 1, Name = "Oshkosh", RemoteViewUrl = " https://vdo.ninja/?view=WIOSHKOSH " };
+        var dto = new CreateBeaconDTO { OwnerID = 1, Name = "Oshkosh", State = "wi", RemoteViewUrl = " https://vdo.ninja/?view=WIOSHKOSH " };
         var beacon = new Beacon { ID = 4, Name = "Oshkosh" };
         mapperMock.Setup(m => m.Map<Beacon>(dto)).Returns(beacon);
         mapperMock.Setup(m => m.Map<BeaconDTO>(beacon)).Returns(new BeaconDTO { ID = 4, Name = "Oshkosh", BeaconRailroads = [] });
@@ -188,6 +188,18 @@ public class BeaconsControllerTests
 
         AssertStatus(StatusCodes.Status201Created, result);
         Assert.AreEqual("https://vdo.ninja/?view=WIOSHKOSH", dto.RemoteViewUrl);
+        Assert.AreEqual("WI", dto.State);
+    }
+
+    [TestMethod]
+    public async Task PostBeacon_WithoutAState_IsRefused()
+    {
+        var (controller, beaconServiceMock, _, _) = CreateController(userId: 1, roleName: "Admin");
+
+        var result = await controller.PostBeacon(new CreateBeaconDTO { OwnerID = 1, Name = "Oshkosh" });
+
+        AssertStatus(StatusCodes.Status400BadRequest, result);
+        beaconServiceMock.Verify(s => s.CreateBeaconAsync(It.IsAny<Beacon>()), Times.Never);
     }
 
     [TestMethod]

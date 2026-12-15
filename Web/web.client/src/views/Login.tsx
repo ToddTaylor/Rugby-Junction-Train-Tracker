@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { ACCESS_LAPSED_MESSAGE, ACCESS_LAPSED_RENEWAL, ACCESS_LAPSED_TITLE } from '../utils/accessLapsed';
 import './Login.css';
 
 const Login: React.FC = () => {
-  const { step, emailInput, remember, loading, error, setEmailInput, setRemember, requestCode, verifyCode } = useAuth();
+  const { step, emailInput, remember, loading, error, accessLapsed, setEmailInput, setRemember, requestCode, verifyCode } = useAuth();
   const navigate = useNavigate();
   const [code, setCode] = useState('');
 
@@ -33,6 +34,13 @@ const Login: React.FC = () => {
       <div className="login-card" role="dialog" aria-labelledby="loginTitle">
         <h1 id="loginTitle" className="login-title">Sign In</h1>
         <p className="login-subtitle">Access the rail map and telemetry console.</p>
+        {accessLapsed && (
+          <div className="login-access-lapsed" role="alert">
+            <div className="login-access-lapsed-title">{ACCESS_LAPSED_TITLE}</div>
+            <p>{ACCESS_LAPSED_MESSAGE}</p>
+            <p>{ACCESS_LAPSED_RENEWAL}</p>
+          </div>
+        )}
         {error && <div className="login-error" role="alert">{error}</div>}
         {step === 'email' && (
           <form onSubmit={handleEmailSubmit} noValidate>
