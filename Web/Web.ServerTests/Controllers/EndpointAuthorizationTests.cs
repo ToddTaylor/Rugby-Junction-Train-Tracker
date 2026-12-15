@@ -50,19 +50,19 @@ public class EndpointAuthorizationTests
     };
 
     [TestMethod]
-    // Users: the whole controller, reads included, because it lists the email address of every user.
+    // Users and contributions: reads are guarded too, because they list every user's email address and what each
+    // user gave. Custodians may read them; only Admins may change them.
     [DataRow(typeof(UsersController), nameof(UsersController.GetUsers), AdminOrCustodian)]
     [DataRow(typeof(UsersController), nameof(UsersController.GetUser), AdminOrCustodian)]
     [DataRow(typeof(UsersController), nameof(UsersController.GetUserByEmail), AdminOrCustodian)]
-    [DataRow(typeof(UsersController), nameof(UsersController.PostUser), AdminOrCustodian)]
-    [DataRow(typeof(UsersController), nameof(UsersController.PutUser), AdminOrCustodian)]
-    [DataRow(typeof(UsersController), nameof(UsersController.DeleteUser), AdminOrCustodian)]
-    // Contributions: the whole controller, reads included, because it lists what each user gave.
+    [DataRow(typeof(UsersController), nameof(UsersController.PostUser), Admin)]
+    [DataRow(typeof(UsersController), nameof(UsersController.PutUser), Admin)]
+    [DataRow(typeof(UsersController), nameof(UsersController.DeleteUser), Admin)]
     [DataRow(typeof(ContributionsController), nameof(ContributionsController.GetContributions), AdminOrCustodian)]
     [DataRow(typeof(ContributionsController), nameof(ContributionsController.GetContribution), AdminOrCustodian)]
-    [DataRow(typeof(ContributionsController), nameof(ContributionsController.PostContribution), AdminOrCustodian)]
-    [DataRow(typeof(ContributionsController), nameof(ContributionsController.PutContribution), AdminOrCustodian)]
-    [DataRow(typeof(ContributionsController), nameof(ContributionsController.DeleteContribution), AdminOrCustodian)]
+    [DataRow(typeof(ContributionsController), nameof(ContributionsController.PostContribution), Admin)]
+    [DataRow(typeof(ContributionsController), nameof(ContributionsController.PutContribution), Admin)]
+    [DataRow(typeof(ContributionsController), nameof(ContributionsController.DeleteContribution), Admin)]
     [DataRow(typeof(RailroadsController), nameof(RailroadsController.PostRailroad), AdminOrCustodian)]
     [DataRow(typeof(RailroadsController), nameof(RailroadsController.PutRailroad), AdminOrCustodian)]
     [DataRow(typeof(RailroadsController), nameof(RailroadsController.DeleteRailroad), AdminOrCustodian)]

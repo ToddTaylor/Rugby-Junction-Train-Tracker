@@ -8,12 +8,11 @@ using Web.Server.Services;
 namespace Web.Server.Controllers.v1
 {
     /// <summary>
-    /// What users give to keep the train tracker running. Admins and Custodians may see and change every contribution.
-    /// The rules are in ContributionService.
+    /// What users give to keep the train tracker running. Admins and Custodians may see every contribution; only
+    /// Admins may record, change or delete one. The rules are in ContributionService.
     /// </summary>
     [Route("api/v1/[controller]")]
     [ApiController]
-    [RequireRole(RoleNames.Admin, RoleNames.Custodian)]
     public class ContributionsController : ControllerBase
     {
         private readonly IContributionService _contributionService;
@@ -29,6 +28,7 @@ namespace Web.Server.Controllers.v1
 
         // GET: api/v1/Contributions, or api/v1/Contributions?userId=5 for one user's
         [HttpGet]
+        [RequireRole(RoleNames.Admin, RoleNames.Custodian)]
         public async Task<ActionResult> GetContributions([FromQuery] int? userId)
         {
             var contributions = userId.HasValue
@@ -40,6 +40,7 @@ namespace Web.Server.Controllers.v1
 
         // GET: api/v1/Contributions/5
         [HttpGet("{id}")]
+        [RequireRole(RoleNames.Admin, RoleNames.Custodian)]
         public async Task<ActionResult> GetContribution(int id)
         {
             var contribution = await _contributionService.GetByIdAsync(id);
@@ -53,6 +54,7 @@ namespace Web.Server.Controllers.v1
 
         // POST: api/v1/Contributions
         [HttpPost]
+        [RequireRole(RoleNames.Admin)]
         public async Task<ActionResult> PostContribution(SaveContributionDTO input)
         {
             var actor = RequireRoleAttribute.GetCurrentUser(HttpContext);
@@ -74,6 +76,7 @@ namespace Web.Server.Controllers.v1
 
         // PUT: api/v1/Contributions/5
         [HttpPut("{id}")]
+        [RequireRole(RoleNames.Admin)]
         public async Task<ActionResult> PutContribution(int id, SaveContributionDTO input)
         {
             var actor = RequireRoleAttribute.GetCurrentUser(HttpContext);
@@ -99,6 +102,7 @@ namespace Web.Server.Controllers.v1
 
         // DELETE: api/v1/Contributions/5
         [HttpDelete("{id}")]
+        [RequireRole(RoleNames.Admin)]
         public async Task<IActionResult> DeleteContribution(int id)
         {
             if (!await _contributionService.DeleteAsync(id))

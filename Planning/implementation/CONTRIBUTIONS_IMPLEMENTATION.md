@@ -1,6 +1,6 @@
 # Contributions
 
-Users get access to the train tracker in return for supporting it. A `Contribution` records one thing a user gave and what it does to their access. Admins and Custodians record contributions by hand from the Contributions tab of Edit User on the Users page.
+Users get access to the train tracker in return for supporting it. A `Contribution` records one thing a user gave and what it does to their access. Admins record contributions by hand from the Contributions tab of Edit User on the Users page. Custodians can see every contribution but not change one.
 
 ## Kinds
 | Kind | Recorded | Default access in the form |
@@ -48,9 +48,9 @@ To cut off a user for any other reason, an Admin clears Active on Details, as be
 - `Amount` is summed in C#, because SQLite stores EF `decimal` as text.
 
 ## Pages
-- Users: Access column, Access filter (`?access=attention` and others), Edit for Custodians on users who are not Admins.
+- Users: Access column, Access filter (`?access=attention` and others). Custodians get View instead of Edit, with both tabs read-only.
 - Edit User: Details and Contributions tabs. Creating a user leaves the dialog open on Contributions.
-- Contributions (`/admin/contributions`): every contribution, including deleted users', with totals for a chosen year. A row opens the user's Contributions tab (`/admin/users?edit=<id>`), or the contribution form for a deleted user.
+- Contributions (`/admin/contributions`): every contribution, including deleted users', with totals for a chosen year. A row opens the user's Contributions tab (`/admin/users?edit=<id>`), or, for Admins, the contribution form of a deleted user's row. Custodians cannot open a deleted user's row.
 
 ## Later: online donations
 An online payment would add one `Money` row per payment with an `UntilDate` grant, recorded by the payment handler instead of a person. Nothing in the status rules needs to change.
