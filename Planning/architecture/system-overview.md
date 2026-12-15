@@ -72,7 +72,7 @@ Repositories under `Web/Web.Server/Repositories` own EF Core persistence logic. 
 - The command and device key endpoints of `ServerHealthController` carry `[RequireHeaderAuthToken]`: they refuse a sign-in token sent in the `access_token` query string, which `AuthTokenMiddleware` otherwise accepts for SignalR.
 
 ## Domain Concepts
-- `Beacon`: a fixed trackside detection point.
+- `Beacon`: a fixed trackside detection point, in the state given by `Beacon.State` (two letters, such as WI).
 - `BeaconRailroad`: the relationship between a beacon and a subdivision or railroad context, including directional information.
 - Disabled beacon railroads: an Admin can disable one `BeaconRailroad` row (one beacon on one subdivision) with `PUT api/v1/BeaconRailroads/{beaconId}/{subdivisionId}/enabled`, body `{ enabled }`, from the Beacon Railroads admin page or its Edit dialog. `BeaconRailroad.Enabled` is the only thing that changes; every other setting is kept, and the Edit dialog's Update never changes it. A disabled row:
   - is left out of `GET api/v1/BeaconRailroads` (the map's list) unless `includeDisabled=true` (the admin page), and out of the `BeaconUpdate` broadcast. `BeaconRailroadService.SetEnabledAsync` sends `BeaconRemoved { beaconID, subdivisionID }` on disable so open maps drop it at once, and a one-row `BeaconUpdate` on enable to add it back.

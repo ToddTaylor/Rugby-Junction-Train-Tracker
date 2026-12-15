@@ -57,14 +57,15 @@ namespace Web.Server.Entities
         public string? PaymentMethod { get; set; }
 
         /// <summary>
-        /// What was donated, or the host and its location.
+        /// What was donated, a money reference, or a description of another contribution. Null for host finders and
+        /// beacon hosts, whose beacon says where the host is.
         /// </summary>
         [MaxLength(MaxDescriptionLength)]
         public string? Description { get; set; }
 
         /// <summary>
-        /// Beacon hosts: the beacon they host. Host finders: the beacon built at the host found, if any. Null for
-        /// other kinds and when the beacon is deleted.
+        /// Beacon hosts: the beacon they host. Host finders: the beacon at the host they found. Null for other kinds
+        /// and when the beacon is deleted.
         /// </summary>
         public int? BeaconID { get; set; }
 

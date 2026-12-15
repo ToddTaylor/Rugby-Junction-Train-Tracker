@@ -120,7 +120,6 @@ const UserContributionsTab: React.FC<UserContributionsTabProps> = ({ user, onCha
                 <td className="nowrap">{describeAmount(c)}</td>
                 <td>
                   <div>{describeDetails(c) || '-'}</div>
-                  {c.beaconName && <div className="contribution-beacon">→ {c.beaconName} beacon</div>}
                   {c.notes && <div className="contribution-beacon" title={c.notes}>Note: {c.notes}</div>}
                 </td>
                 <td className="nowrap">{describeGrant(c)}</td>

@@ -18,6 +18,13 @@ namespace Web.Server.Entities
         [Required]
         public string Name { get; set; }
 
+        /// <summary>
+        /// Two-letter postal abbreviation of the state the beacon is in, such as WI.
+        /// </summary>
+        [Required]
+        [MaxLength(BeaconState.Length)]
+        public string State { get; set; } = BeaconState.Default;
+
         public ICollection<BeaconRailroad> BeaconRailroads { get; set; } = [];
 
         /// <summary>

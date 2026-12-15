@@ -131,25 +131,25 @@ const AdminContributions: React.FC = () => {
 
       <div className="contribution-cards">
         <div className="contribution-card">
-          <div className="contribution-card-label">{yearLabel} money</div>
+          <div className="contribution-card-label">{yearLabel} Money</div>
           <div className="contribution-card-value">{formatMoney(totals.money)}</div>
         </div>
         <div className="contribution-card">
-          <div className="contribution-card-label">{yearLabel} hardware</div>
+          <div className="contribution-card-label">{yearLabel} Hardware</div>
           <div className="contribution-card-value">{totals.hardwareCount} {totals.hardwareCount === 1 ? 'item' : 'items'}</div>
           {totals.hardwareValue > 0 && <div className="contribution-card-note">est. {formatMoney(totals.hardwareValue)}</div>}
         </div>
         <div className="contribution-card">
-          <div className="contribution-card-label">{yearLabel} hosts found</div>
+          <div className="contribution-card-label">{yearLabel} Beacon Hosts Found</div>
           <div className="contribution-card-value">{totals.hostsFound}</div>
         </div>
         <div className="contribution-card">
-          <div className="contribution-card-label">Beacon hosts</div>
+          <div className="contribution-card-label">Beacon Hosts</div>
           <div className="contribution-card-value">{totals.hosting}</div>
           <div className="contribution-card-note">hosting now</div>
         </div>
         <div className="contribution-card">
-          <div className="contribution-card-label">Needs attention</div>
+          <div className="contribution-card-label">Needs Attention</div>
           <div className="contribution-card-value">{totals.attention}</div>
           <div className="contribution-card-note"><Link to="/admin/users?access=attention">Show users</Link></div>
         </div>
@@ -157,7 +157,7 @@ const AdminContributions: React.FC = () => {
 
       <div className="contributions-controls">
         <TextField
-          label="Filter by contributor or details"
+          label="Filter by Contributor or Details"
           variant="outlined"
           size="small"
           value={searchQuery}
@@ -249,10 +249,7 @@ const AdminContributions: React.FC = () => {
               flex: 1,
               minWidth: 220,
               sortable: false,
-              renderCell: (params: GridRenderCellParams<Contribution>) => {
-                const details = describeDetails(params.row);
-                return params.row.beaconName ? `${details || '-'} → ${params.row.beaconName}` : details || '-';
-              },
+              renderCell: (params: GridRenderCellParams<Contribution>) => describeDetails(params.row) || '-',
             },
             {
               field: 'accessGrant',

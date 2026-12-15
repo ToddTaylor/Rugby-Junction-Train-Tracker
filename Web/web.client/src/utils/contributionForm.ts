@@ -38,10 +38,10 @@ export function grantChoicesFor(kind: ContributionKind): ContributionAccessGrant
 }
 
 export const GRANT_LABELS: Record<ContributionAccessGrant, string> = {
-  None: 'Record only - Does not affect access',
+  None: 'Record Only - Does Not Affect Access',
   UntilDate: 'Until',
   NoExpiration: 'Lifetime',
-  WhileHosting: 'While hosting',
+  WhileHosting: 'While Hosting',
 };
 
 export function newContributionForm(today: string, kind: ContributionKind = 'Money'): ContributionForm {
@@ -118,8 +118,8 @@ export function validateContributionForm(form: ContributionForm): string[] {
   if (form.kind === 'Hardware' && !description) {
     errors.push('Describe the hardware donated.');
   }
-  if (form.kind === 'HostFinder' && !description) {
-    errors.push('Enter the host that was found.');
+  if (form.kind === 'HostFinder' && !form.beaconID) {
+    errors.push('Choose the beacon at the host they found.');
   }
   if (form.kind === 'Other' && !description) {
     errors.push('Describe the contribution.');
@@ -155,7 +155,7 @@ export function toSaveContribution(form: ContributionForm, userID: number): Save
     endedOn: form.kind === 'BeaconHost' ? text(form.endedOn) : null,
     amount,
     paymentMethod: form.kind === 'Money' ? text(form.paymentMethod) : null,
-    description: text(form.description),
+    description: form.kind === 'HostFinder' || form.kind === 'BeaconHost' ? null : text(form.description),
     beaconID: (form.kind === 'HostFinder' || form.kind === 'BeaconHost') && form.beaconID ? Number(form.beaconID) : null,
     accessGrant: form.accessGrant,
     accessUntil: form.accessGrant === 'UntilDate' ? text(form.accessUntil) : null,

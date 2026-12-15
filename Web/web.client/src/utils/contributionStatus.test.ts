@@ -3,7 +3,9 @@ import { ContributionSummary } from '../types/Contribution';
 import {
   describeAccess,
   describeAccessDetail,
+  beaconLabel,
   describeAmount,
+  describeDetails,
   describeGrant,
   describeTotals,
   formatDay,
@@ -56,9 +58,9 @@ describe('describeAccess', () => {
     [summary({ status: 'DueSoon', accessUntil: '2026-12-31T00:00:00Z' }), 'Due 12/31/2026', 'warning'],
     [summary({ status: 'Lapsed', accessUntil: '2026-11-01T00:00:00Z' }), 'Lapsed 11/01/2026', 'danger'],
     [summary({ status: 'Hosting' }), 'Hosting', 'success'],
-    [summary({ status: 'HostBeaconDisabled' }), 'Beacon disabled', 'warning'],
+    [summary({ status: 'HostBeaconDisabled' }), 'Beacon Disabled', 'warning'],
     [summary({ status: 'NoExpiration' }), 'Lifetime', 'success'],
-    [summary({ status: 'Exempt' }), 'Not required', 'muted'],
+    [summary({ status: 'Exempt' }), 'Not Required', 'muted'],
     [summary({ status: 'None' }), '-', 'muted'],
     [null, '-', 'muted'],
   ])('labels %o', (value, label, tone) => {
@@ -108,7 +110,19 @@ describe('matchesAccessFilter', () => {
   });
 });
 
+describe('beaconLabel', () => {
+  it('puts the state before the name', () => {
+    expect(beaconLabel({ name: 'Owen', state: 'WI' })).toBe('WI - Owen');
+    expect(beaconLabel({ name: 'Owen', state: '' })).toBe('Owen');
+  });
+});
+
 describe('contribution columns', () => {
+  it('names the beacon for host finders and beacon hosts', () => {
+    expect(describeDetails({ kind: 'HostFinder', paymentMethod: null, description: null, beaconName: 'WI - Owen' })).toBe('WI - Owen beacon');
+    expect(describeDetails({ kind: 'BeaconHost', paymentMethod: null, description: null, beaconName: null })).toBe('Beacon removed');
+  });
+
   it('marks hardware values as estimates', () => {
     expect(describeAmount({ kind: 'Money', amount: 50 })).toBe('$50');
     expect(describeAmount({ kind: 'Hardware', amount: 150.5 })).toBe('$150.50 est.');
@@ -116,9 +130,9 @@ describe('contribution columns', () => {
   });
 
   it('shows access while hosting, or when hosting ended', () => {
-    expect(describeGrant({ accessGrant: 'WhileHosting', accessUntil: null, endedOn: null })).toBe('While hosting');
+    expect(describeGrant({ accessGrant: 'WhileHosting', accessUntil: null, endedOn: null })).toBe('While Hosting');
     expect(describeGrant({ accessGrant: 'WhileHosting', accessUntil: null, endedOn: '2027-03-01T00:00:00Z' })).toBe('Ended 03/01/2027');
     expect(describeGrant({ accessGrant: 'UntilDate', accessUntil: '2027-12-15T00:00:00Z', endedOn: null })).toBe('12/15/2027');
-    expect(describeGrant({ accessGrant: 'None', accessUntil: null, endedOn: null })).toBe('Record only');
+    expect(describeGrant({ accessGrant: 'None', accessUntil: null, endedOn: null })).toBe('Record Only');
   });
 });

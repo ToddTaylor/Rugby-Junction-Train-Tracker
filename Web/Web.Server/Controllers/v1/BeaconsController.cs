@@ -107,6 +107,13 @@ namespace Web.Server.Controllers.v1
                 }
                 updateBeaconDTO.RemoteViewUrl = remoteViewUrl;
 
+                if (!BeaconState.TryNormalize(updateBeaconDTO.State, out var state, out var stateError))
+                {
+                    response.Errors.Add(stateError!);
+                    return BadRequest(response);
+                }
+                updateBeaconDTO.State = state;
+
                 var beacon = _mapper.Map<Beacon>(updateBeaconDTO);
 
                 Beacon updatedBeacon;
@@ -144,6 +151,13 @@ namespace Web.Server.Controllers.v1
                     return BadRequest(response);
                 }
                 createBeaconDTO.RemoteViewUrl = remoteViewUrl;
+
+                if (!BeaconState.TryNormalize(createBeaconDTO.State, out var state, out var stateError))
+                {
+                    response.Errors.Add(stateError!);
+                    return BadRequest(response);
+                }
+                createBeaconDTO.State = state;
 
                 var beacon = _mapper.Map<Beacon>(createBeaconDTO);
                 var createdBeacon = await _beaconService.CreateBeaconAsync(beacon);

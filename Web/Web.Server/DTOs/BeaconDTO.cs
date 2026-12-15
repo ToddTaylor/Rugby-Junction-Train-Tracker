@@ -10,6 +10,11 @@ namespace Web.Server.DTOs
 
         public string Name { get; set; }
 
+        /// <summary>
+        /// Two-letter postal abbreviation of the state the beacon is in, such as WI.
+        /// </summary>
+        public string State { get; set; } = string.Empty;
+
         public DateTime CreatedAt { get; set; }
 
         public DateTime LastUpdate { get; set; }

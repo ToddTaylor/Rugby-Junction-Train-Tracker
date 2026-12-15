@@ -34,7 +34,7 @@ namespace Web.ServerTests.Mappers
             var deletedDto = deleted.Adapt<ContributionDTO>(config);
 
             Assert.AreEqual("Susan Baker", liveDto.ContributorName);
-            Assert.AreEqual("Slinger", liveDto.BeaconName);
+            Assert.AreEqual("WI - Slinger", liveDto.BeaconName);
             Assert.AreEqual("Todd Admin", liveDto.RecordedByName);
             Assert.AreEqual("Jo Fischer", deletedDto.ContributorName);
             Assert.IsNull(deletedDto.UserID);

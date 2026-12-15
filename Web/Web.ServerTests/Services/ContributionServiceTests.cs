@@ -91,7 +91,7 @@ public class ContributionServiceTests
         ], Today);
 
         Assert.AreEqual(ContributionAccessStatus.Hosting, summary.Status);
-        Assert.AreEqual("Slinger", summary.HostedBeaconName);
+        Assert.AreEqual("WI - Slinger", summary.HostedBeaconName);
         Assert.AreEqual(Today.AddDays(-40), summary.HostingSince);
     }
 
@@ -101,7 +101,7 @@ public class ContributionServiceTests
         var summary = ContributionService.Summarize([Hosting(BeaconWith("Ackerville", enabled: false), Today.AddDays(-40))], Today);
 
         Assert.AreEqual(ContributionAccessStatus.HostBeaconDisabled, summary.Status);
-        Assert.AreEqual("Ackerville", summary.HostedBeaconName);
+        Assert.AreEqual("WI - Ackerville", summary.HostedBeaconName);
     }
 
     [TestMethod]
@@ -280,7 +280,7 @@ public class ContributionServiceTests
     [TestMethod]
     [DataRow(ContributionKind.Money, null, null, null, ContributionAccessGrant.None, "Enter an amount greater than zero.")]
     [DataRow(ContributionKind.Hardware, null, null, null, ContributionAccessGrant.None, "Describe the hardware donated.")]
-    [DataRow(ContributionKind.HostFinder, null, null, null, ContributionAccessGrant.None, "Enter the host that was found.")]
+    [DataRow(ContributionKind.HostFinder, null, null, null, ContributionAccessGrant.None, "Choose the beacon at the host they found.")]
     [DataRow(ContributionKind.BeaconHost, null, null, null, ContributionAccessGrant.WhileHosting, "Choose the beacon they host.")]
     [DataRow(ContributionKind.Other, null, null, null, ContributionAccessGrant.None, "Describe the contribution.")]
     [DataRow(ContributionKind.Money, 25.0, null, null, ContributionAccessGrant.WhileHosting, "Only a beacon host can have access while hosting.")]
@@ -353,6 +353,7 @@ public class ContributionServiceTests
             PaymentMethod = "PayPal",
             EndedOn = Today.AddDays(5),
             Description = "Hartford feed mill",
+            BeaconID = 3,
             AccessGrant = ContributionAccessGrant.NoExpiration,
             AccessUntil = Today.AddDays(30),
         }, Recorder());
@@ -360,6 +361,8 @@ public class ContributionServiceTests
         Assert.AreEqual(0, result.Errors.Count, string.Join(", ", result.Errors));
         Assert.IsNull(added!.Amount);
         Assert.IsNull(added.PaymentMethod);
+        Assert.IsNull(added.Description);
+        Assert.AreEqual(3, added.BeaconID);
         Assert.IsNull(added.EndedOn);
         Assert.IsNull(added.AccessUntil);
     }

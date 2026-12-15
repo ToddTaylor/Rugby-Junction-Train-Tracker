@@ -24,7 +24,7 @@ const AdminBeacons = () => {
   const [error, setError] = useState<string>();
   const [showModal, setShowModal] = useState(false);
   const [editingBeacon, setEditingBeacon] = useState<AdminBeacon | null>(null);
-  const [formData, setFormData] = useState<CreateBeacon>({ name: '', ownerID: 0, remoteViewUrl: '' });
+  const [formData, setFormData] = useState<CreateBeacon>({ name: '', state: 'WI', ownerID: 0, remoteViewUrl: '' });
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -119,14 +119,14 @@ const AdminBeacons = () => {
 
   const handleAdd = () => {
     setEditingBeacon(null);
-    setFormData({ name: '', ownerID: users.length > 0 ? users[0].id : 0, remoteViewUrl: '' });
+    setFormData({ name: '', state: 'WI', ownerID: users.length > 0 ? users[0].id : 0, remoteViewUrl: '' });
     setError(undefined);
     setShowModal(true);
   };
 
   const handleEdit = (beacon: AdminBeacon) => {
     setEditingBeacon(beacon);
-    setFormData({ name: beacon.name, ownerID: beacon.ownerID, remoteViewUrl: beacon.remoteViewUrl ?? '' });
+    setFormData({ name: beacon.name, state: beacon.state || 'WI', ownerID: beacon.ownerID, remoteViewUrl: beacon.remoteViewUrl ?? '' });
     setError(undefined);
     setShowModal(true);
   };
@@ -156,6 +156,12 @@ const AdminBeacons = () => {
       return;
     }
 
+    const state = formData.state.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(state)) {
+      setError('Enter the state as its two-letter abbreviation, such as WI.');
+      return;
+    }
+
     if (formData.ownerID === 0) {
       setError('Owner is required');
       return;
@@ -172,6 +178,7 @@ const AdminBeacons = () => {
       const updateData: UpdateBeacon = {
         id: editingBeacon.id,
         name: formData.name,
+        state,
         ownerID: formData.ownerID,
         remoteViewUrl: remoteViewUrl || null,
       };
@@ -183,7 +190,7 @@ const AdminBeacons = () => {
         setShowModal(false);
       }
     } else {
-      const response = await createBeacon({ ...formData, remoteViewUrl: remoteViewUrl || null });
+      const response = await createBeacon({ ...formData, state, remoteViewUrl: remoteViewUrl || null });
       if (response.errors.length > 0) {
         setError(response.errors.join(', '));
       } else if (response.data) {
@@ -266,7 +273,7 @@ const AdminBeacons = () => {
             {paginatedBeacons.map(beacon => (
               <tr key={beacon.id}>
                 <td className="col-optional">{beacon.id}</td>
-                <td>{beacon.name}</td>
+                <td>{beacon.state ? `${beacon.state} - ${beacon.name}` : beacon.name}</td>
                 <td>{getOwnerName(beacon.ownerID)}</td>
                 <td>
                   {beacon.beaconRailroads.length > 0 ? (
@@ -346,6 +353,19 @@ const AdminBeacons = () => {
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   maxLength={100}
                   placeholder="Enter beacon name"
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="state">State *</label>
+                <input
+                  id="state"
+                  type="text"
+                  value={formData.state}
+                  onChange={(e) => setFormData({ ...formData, state: e.target.value.toUpperCase() })}
+                  maxLength={2}
+                  placeholder="WI"
+                  style={{ maxWidth: 80 }}
                 />
               </div>
 

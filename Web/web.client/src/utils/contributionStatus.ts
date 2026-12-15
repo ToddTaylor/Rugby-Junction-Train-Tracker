@@ -9,8 +9,8 @@ import {
 export const CONTRIBUTION_KIND_LABELS: Record<ContributionKind, string> = {
   Money: 'Money',
   Hardware: 'Hardware',
-  HostFinder: 'Host finder',
-  BeaconHost: 'Beacon host',
+  HostFinder: 'Beacon Host Finder',
+  BeaconHost: 'Beacon Host',
   Other: 'Other',
 };
 
@@ -26,8 +26,8 @@ export type AccessFilter = 'all' | 'attention' | 'none' | 'hosting' | 'noExpirat
 
 export const ACCESS_FILTER_LABELS: Record<AccessFilter, string> = {
   all: 'All',
-  attention: 'Needs attention',
-  none: 'No contribution',
+  attention: 'Needs Attention',
+  none: 'No Contribution',
   hosting: 'Hosting',
   noExpiration: 'Lifetime',
 };
@@ -95,7 +95,7 @@ export function describeAccess(summary: ContributionSummary | null | undefined):
 
   switch (status) {
     case 'Exempt':
-      return { label: 'Not required', tone: 'muted' };
+      return { label: 'Not Required', tone: 'muted' };
     case 'Hosting':
       return { label: 'Hosting', tone: 'success' };
     case 'NoExpiration':
@@ -105,7 +105,7 @@ export function describeAccess(summary: ContributionSummary | null | undefined):
     case 'DueSoon':
       return { label: `Due ${formatDay(summary?.accessUntil)}`, tone: 'warning' };
     case 'HostBeaconDisabled':
-      return { label: 'Beacon disabled', tone: 'warning' };
+      return { label: 'Beacon Disabled', tone: 'warning' };
     case 'Lapsed':
       return { label: `Lapsed ${formatDay(summary?.accessUntil)}`, tone: 'danger' };
     default:
@@ -189,8 +189,17 @@ export function describeAmount(contribution: Pick<Contribution, 'kind' | 'amount
   return contribution.kind === 'Money' ? formatMoney(contribution.amount) : `${formatMoney(contribution.amount)} est.`;
 }
 
-/** The details column: payment method for money, otherwise what was given or the host. */
-export function describeDetails(contribution: Pick<Contribution, 'kind' | 'paymentMethod' | 'description'>): string {
+/** How a beacon is named in pick lists and details, such as "WI - Owen". The server names it the same way. */
+export function beaconLabel(beacon: { name: string; state?: string | null }): string {
+  return beacon.state ? `${beacon.state} - ${beacon.name}` : beacon.name;
+}
+
+/** The details column: payment method for money, the beacon for hosts, otherwise what was given. */
+export function describeDetails(contribution: Pick<Contribution, 'kind' | 'paymentMethod' | 'description' | 'beaconName'>): string {
+  if (contribution.kind === 'HostFinder' || contribution.kind === 'BeaconHost') {
+    return contribution.beaconName ? `${contribution.beaconName} beacon` : 'Beacon removed';
+  }
+
   if (contribution.kind === 'Money') {
     return [contribution.paymentMethod, contribution.description].filter(Boolean).join(', ');
   }
@@ -207,8 +216,8 @@ export function describeGrant(contribution: Pick<Contribution, 'accessGrant' | '
     case 'NoExpiration':
       return 'Lifetime';
     case 'WhileHosting':
-      return contribution.endedOn ? `Ended ${formatDay(contribution.endedOn)}` : 'While hosting';
+      return contribution.endedOn ? `Ended ${formatDay(contribution.endedOn)}` : 'While Hosting';
     default:
-      return 'Record only';
+      return 'Record Only';
   }
 }

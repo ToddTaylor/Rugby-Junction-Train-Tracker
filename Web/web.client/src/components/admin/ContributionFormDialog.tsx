@@ -12,7 +12,7 @@ import {
   toSaveContribution,
   validateContributionForm,
 } from '../../utils/contributionForm';
-import { CONTRIBUTION_KIND_LABELS, CONTRIBUTION_KINDS, oneYearAfter, PAYMENT_METHODS, todayInput } from '../../utils/contributionStatus';
+import { beaconLabel, CONTRIBUTION_KIND_LABELS, CONTRIBUTION_KINDS, oneYearAfter, PAYMENT_METHODS, todayInput } from '../../utils/contributionStatus';
 import './Contributions.css';
 
 interface ContributionFormDialogProps {
@@ -29,8 +29,8 @@ interface ContributionFormDialogProps {
 
 /**
  * Adds or edits one contribution. The fields follow the type: money asks for an amount and payment method,
- * hardware for what was given and its value, a host finder for the host found, and a beacon host for the beacon.
- * Only host finders and beacon hosts have a beacon.
+ * hardware for what was given and its value, and a beacon host finder or beacon host for the beacon, which also
+ * says where the host is.
  */
 const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
   contributorName,
@@ -83,7 +83,7 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
   };
 
   const kind = form.kind;
-  const beaconOptions = [...beacons].sort((a, b) => a.name.localeCompare(b.name));
+  const beaconOptions = [...beacons].sort((a, b) => beaconLabel(a).localeCompare(beaconLabel(b)));
   // A beacon that was deleted is no longer in the list; keep its ID selectable so editing does not drop it silently.
   const beaconMissing = form.beaconID !== '' && !beacons.some(b => String(b.id) === form.beaconID);
 
@@ -111,7 +111,7 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
           </div>
 
           <div className="form-row">
-            <label htmlFor="contribution-received">{kind === 'BeaconHost' ? 'Hosting since' : kind === 'HostFinder' ? 'Date' : 'Date received'}</label>
+            <label htmlFor="contribution-received">{kind === 'BeaconHost' ? 'Hosting Since' : kind === 'HostFinder' ? 'Date' : 'Date Received'}</label>
             <input id="contribution-received" type="date" value={form.receivedOn} onChange={e => handleReceivedOn(e.target.value)} />
           </div>
 
@@ -122,7 +122,7 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
                 <input id="contribution-amount" type="number" min="0" step="0.01" value={form.amount} onChange={e => set('amount', e.target.value)} />
               </div>
               <div className="form-row">
-                <label htmlFor="contribution-payment">Payment method</label>
+                <label htmlFor="contribution-payment">Payment Method</label>
                 <select id="contribution-payment" value={form.paymentMethod} onChange={e => set('paymentMethod', e.target.value)}>
                   {PAYMENT_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
                   {form.paymentMethod && !PAYMENT_METHODS.includes(form.paymentMethod) && (
@@ -141,13 +141,13 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
           {(kind === 'Hardware' || kind === 'Other') && (
             <>
               <div className="form-row form-row--top">
-                <label htmlFor="contribution-description">{kind === 'Hardware' ? 'What was donated' : 'Description'}</label>
+                <label htmlFor="contribution-description">{kind === 'Hardware' ? 'What Was Donated' : 'Description'}</label>
                 <textarea id="contribution-description" rows={2} maxLength={500}
                   placeholder={kind === 'Hardware' ? 'Dell OptiPlex 7050, 16 GB RAM, 2x RTL-SDR v4' : ''}
                   value={form.description} onChange={e => set('description', e.target.value)} />
               </div>
               <div className="form-row">
-                <label htmlFor="contribution-value">Estimated value</label>
+                <label htmlFor="contribution-value">Estimated Value</label>
                 <div>
                   <input id="contribution-value" type="number" min="0" step="0.01" value={form.amount} onChange={e => set('amount', e.target.value)} />
                   <div className="field-hint">Optional, in USD.</div>
@@ -156,39 +156,22 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
             </>
           )}
 
-          {kind === 'HostFinder' && (
-            <div className="form-row">
-              <label htmlFor="contribution-host">Host found</label>
-              <input id="contribution-host" type="text" maxLength={500} placeholder="Hartford feed mill"
-                value={form.description} onChange={e => set('description', e.target.value)} />
-            </div>
-          )}
-
-          {kind === 'BeaconHost' && (
-            <div className="form-row">
-              <label htmlFor="contribution-location">Host / location</label>
-              <input id="contribution-location" type="text" maxLength={500} placeholder="Grain elevator, Slinger"
-                value={form.description} onChange={e => set('description', e.target.value)} />
-            </div>
-          )}
-
           {(kind === 'HostFinder' || kind === 'BeaconHost') && (
             <div className="form-row">
               <label htmlFor="contribution-beacon">Beacon</label>
               <div>
                 <select id="contribution-beacon" value={form.beaconID} onChange={e => set('beaconID', e.target.value)}>
-                  <option value="">{kind === 'BeaconHost' ? 'Choose a beacon' : 'None'}</option>
-                  {beaconOptions.map(b => <option key={b.id} value={String(b.id)}>{b.name}</option>)}
+                  <option value="">Choose a Beacon</option>
+                  {beaconOptions.map(b => <option key={b.id} value={String(b.id)}>{beaconLabel(b)}</option>)}
                   {beaconMissing && <option value={form.beaconID}>{contribution?.beaconName ?? `Beacon ${form.beaconID}`}</option>}
                 </select>
-                {kind === 'HostFinder' && <div className="field-hint">Optional. Leave empty if the beacon is not built yet.</div>}
               </div>
             </div>
           )}
 
           {kind === 'BeaconHost' && !isNew && (
             <div className="form-row">
-              <label htmlFor="contribution-ended">Stopped hosting on</label>
+              <label htmlFor="contribution-ended">Stopped Hosting On</label>
               <div>
                 <input id="contribution-ended" type="date" value={form.endedOn} onChange={e => set('endedOn', e.target.value)} />
                 <div className="field-hint">Leave empty while they still host.</div>

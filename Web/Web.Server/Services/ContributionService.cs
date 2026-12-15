@@ -167,7 +167,7 @@ namespace Web.Server.Services
             if (hostingInService != null)
             {
                 summary.Status = ContributionAccessStatus.Hosting;
-                summary.HostedBeaconName = hostingInService.Beacon!.Name;
+                summary.HostedBeaconName = BeaconState.Label(hostingInService.Beacon!);
                 summary.HostingSince = hostingInService.ReceivedOn;
                 return summary;
             }
@@ -198,7 +198,7 @@ namespace Web.Server.Services
             if (hostingDisabled != null)
             {
                 summary.Status = ContributionAccessStatus.HostBeaconDisabled;
-                summary.HostedBeaconName = hostingDisabled.Beacon?.Name;
+                summary.HostedBeaconName = hostingDisabled.Beacon == null ? null : BeaconState.Label(hostingDisabled.Beacon);
                 summary.HostingSince = hostingDisabled.ReceivedOn;
                 return summary;
             }
@@ -258,7 +258,8 @@ namespace Web.Server.Services
             var amount = kind is ContributionKind.HostFinder or ContributionKind.BeaconHost ? null : input.Amount;
             var paymentMethod = kind == ContributionKind.Money ? Clean(input.PaymentMethod) : null;
             var beaconId = kind is ContributionKind.HostFinder or ContributionKind.BeaconHost ? input.BeaconID : null;
-            var description = Clean(input.Description);
+            // For host finders and beacon hosts the beacon says where the host is, so there is no description.
+            var description = kind is ContributionKind.HostFinder or ContributionKind.BeaconHost ? null : Clean(input.Description);
             var notes = Clean(input.Notes);
 
             switch (kind)
@@ -276,9 +277,9 @@ namespace Web.Server.Services
                     }
                     break;
                 case ContributionKind.HostFinder:
-                    if (description == null)
+                    if (beaconId == null)
                     {
-                        errors.Add("Enter the host that was found.");
+                        errors.Add("Choose the beacon at the host they found.");
                     }
                     break;
                 case ContributionKind.BeaconHost:

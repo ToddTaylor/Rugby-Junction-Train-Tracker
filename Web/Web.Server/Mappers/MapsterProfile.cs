@@ -1,6 +1,7 @@
 ﻿using Mapster;
 using Web.Server.DTOs;
 using Web.Server.Entities;
+using Web.Server.Services;
 
 namespace Web.Server.Mappers
 {
@@ -89,7 +90,7 @@ namespace Web.Server.Mappers
                 .Map(dest => dest.ContributorName, src => src.User != null
                     ? (src.User.FirstName + " " + src.User.LastName).Trim()
                     : src.ContributorName)
-                .Map(dest => dest.BeaconName, src => src.Beacon != null ? src.Beacon.Name : null)
+                .Map(dest => dest.BeaconName, src => src.Beacon != null ? BeaconState.Label(src.Beacon) : null)
                 .Map(dest => dest.RecordedByName, src => src.RecordedBy != null
                     ? (src.RecordedBy.FirstName + " " + src.RecordedBy.LastName).Trim()
                     : null);

@@ -45,7 +45,7 @@ describe('validateContributionForm', () => {
   it('asks for what each kind needs', () => {
     expect(validateContributionForm(newContributionForm(TODAY, 'Money'))).toContain('Enter an amount greater than zero.');
     expect(validateContributionForm(newContributionForm(TODAY, 'Hardware'))).toContain('Describe the hardware donated.');
-    expect(validateContributionForm(newContributionForm(TODAY, 'HostFinder'))).toContain('Enter the host that was found.');
+    expect(validateContributionForm(newContributionForm(TODAY, 'HostFinder'))).toContain('Choose the beacon at the host they found.');
     expect(validateContributionForm(newContributionForm(TODAY, 'BeaconHost'))).toContain('Choose the beacon they host.');
   });
 
@@ -80,7 +80,7 @@ describe('toSaveContribution', () => {
       endedOn: null,
       amount: null,
       paymentMethod: null,
-      description: 'Hartford feed mill',
+      description: null,
       beaconID: 4,
       accessGrant: 'NoExpiration',
       accessUntil: null,
