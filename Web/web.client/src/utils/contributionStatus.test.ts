@@ -57,7 +57,7 @@ describe('describeAccess', () => {
     [summary({ status: 'Lapsed', accessUntil: '2026-11-01T00:00:00Z' }), 'Lapsed 11/01/2026', 'danger'],
     [summary({ status: 'Hosting' }), 'Hosting', 'success'],
     [summary({ status: 'HostBeaconDisabled' }), 'Beacon disabled', 'warning'],
-    [summary({ status: 'NoExpiration' }), 'No expiration', 'success'],
+    [summary({ status: 'NoExpiration' }), 'Lifetime', 'success'],
     [summary({ status: 'Exempt' }), 'Not required', 'muted'],
     [summary({ status: 'None' }), '-', 'muted'],
     [null, '-', 'muted'],

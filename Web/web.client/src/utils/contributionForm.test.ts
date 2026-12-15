@@ -15,7 +15,7 @@ describe('newContributionForm', () => {
     expect(newContributionForm(TODAY, 'Hardware')).toMatchObject({ accessGrant: 'UntilDate', accessUntil: '2027-12-15' });
   });
 
-  it('gives a host finder no expiration and a beacon host access while hosting', () => {
+  it('gives a host finder lifetime access and a beacon host access while hosting', () => {
     expect(newContributionForm(TODAY, 'HostFinder')).toMatchObject({ accessGrant: 'NoExpiration', accessUntil: '' });
     expect(newContributionForm(TODAY, 'BeaconHost')).toMatchObject({ accessGrant: 'WhileHosting', accessUntil: '' });
   });

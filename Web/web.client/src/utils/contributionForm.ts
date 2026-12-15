@@ -40,7 +40,7 @@ export function grantChoicesFor(kind: ContributionKind): ContributionAccessGrant
 export const GRANT_LABELS: Record<ContributionAccessGrant, string> = {
   None: 'No change',
   UntilDate: 'Until',
-  NoExpiration: 'No expiration',
+  NoExpiration: 'Lifetime',
   WhileHosting: 'While hosting',
 };
 

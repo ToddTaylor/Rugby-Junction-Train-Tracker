@@ -51,7 +51,7 @@ namespace Web.Server.Enums
         UntilDate,
 
         /// <summary>
-        /// Access never lapses.
+        /// Lifetime access: it never lapses, and the user never needs to give again.
         /// </summary>
         NoExpiration,
 

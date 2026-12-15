@@ -29,7 +29,7 @@ export const ACCESS_FILTER_LABELS: Record<AccessFilter, string> = {
   attention: 'Needs attention',
   none: 'No contribution',
   hosting: 'Hosting',
-  noExpiration: 'No expiration',
+  noExpiration: 'Lifetime',
 };
 
 /**
@@ -99,7 +99,7 @@ export function describeAccess(summary: ContributionSummary | null | undefined):
     case 'Hosting':
       return { label: 'Hosting', tone: 'success' };
     case 'NoExpiration':
-      return { label: 'No expiration', tone: 'success' };
+      return { label: 'Lifetime', tone: 'success' };
     case 'Current':
       return { label: `Until ${formatDay(summary?.accessUntil)}`, tone: 'success' };
     case 'DueSoon':
@@ -205,7 +205,7 @@ export function describeGrant(contribution: Pick<Contribution, 'accessGrant' | '
     case 'UntilDate':
       return formatDay(contribution.accessUntil);
     case 'NoExpiration':
-      return 'No expiration';
+      return 'Lifetime';
     case 'WhileHosting':
       return contribution.endedOn ? `Ended ${formatDay(contribution.endedOn)}` : 'While hosting';
     default:
