@@ -59,8 +59,8 @@ describe('describeAccess', () => {
     [summary({ status: 'HostBeaconDisabled' }), 'Beacon disabled', 'warning'],
     [summary({ status: 'NoExpiration' }), 'No expiration', 'success'],
     [summary({ status: 'Exempt' }), 'Not required', 'muted'],
-    [summary({ status: 'None' }), 'None', 'muted'],
-    [null, 'None', 'muted'],
+    [summary({ status: 'None' }), '-', 'muted'],
+    [null, '-', 'muted'],
   ])('labels %o', (value, label, tone) => {
     expect(describeAccess(value)).toEqual({ label, tone });
   });

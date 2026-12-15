@@ -109,7 +109,8 @@ export function describeAccess(summary: ContributionSummary | null | undefined):
     case 'Lapsed':
       return { label: `Lapsed ${formatDay(summary?.accessUntil)}`, tone: 'danger' };
     default:
-      return { label: 'None', tone: 'muted' };
+      // No contribution recorded yet: the account has not been brought up to date, which is not the same as no access.
+      return { label: '-', tone: 'muted' };
   }
 }
 

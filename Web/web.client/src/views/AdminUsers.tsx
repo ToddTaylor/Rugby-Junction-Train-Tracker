@@ -366,17 +366,18 @@ const AdminUsers: React.FC = () => {
               {
                 field: 'lastName',
                 headerName: 'Last Name',
-                width: 160,
+                width: 130,
               },
               {
                 field: 'firstName',
                 headerName: 'First Name',
-                width: 160,
+                width: 120,
               },
               {
                 field: 'email',
                 headerName: 'Email',
-                width: 220,
+                flex: 1,
+                minWidth: 200,
                 renderCell: (params: GridRenderCellParams<User, string>) => {
                   const maskEmail = (email: string) => {
                     if (!email) return '';
@@ -393,13 +394,13 @@ const AdminUsers: React.FC = () => {
               {
                 field: 'lastActive',
                 headerName: 'Last Active',
-                width: 140,
+                width: 120,
                 renderCell: (params: GridRenderCellParams<User, string>) => params.value ? formatDate(params.value) : 'Never',
               },
               {
                 field: 'contributionSummary',
                 headerName: 'Access',
-                width: 170,
+                width: 160,
                 sortable: false,
                 renderCell: (params: GridRenderCellParams<User>) => {
                   const access = describeAccess(params.row.contributionSummary);
@@ -414,7 +415,7 @@ const AdminUsers: React.FC = () => {
               {
                 field: 'roles',
                 headerName: 'Roles',
-                width: 180,
+                width: 110,
                 renderCell: (params: GridRenderCellParams<User, string[]>) => (
                   <div className="roles-badges">
                     {params.value && params.value.map((role: string) => (
@@ -426,13 +427,11 @@ const AdminUsers: React.FC = () => {
               {
                 field: 'isActive',
                 headerName: 'Status',
-                width: 120,
+                width: 90,
                 renderCell: (params: GridRenderCellParams<User, boolean>) => (
                   <span
                     style={{
                       color: params.value ? '#4caf50' : '#f44336',
-                      fontWeight: 600,
-                      fontSize: '1rem',
                     }}
                   >
                     {params.value ? 'Active' : 'Inactive'}
@@ -442,7 +441,7 @@ const AdminUsers: React.FC = () => {
               {
                 field: 'actions',
                 headerName: 'Actions',
-                width: 180,
+                width: 170,
                 sortable: false,
                 renderCell: (params: GridRenderCellParams<User>) => (
                   <div className="actions-cell" style={{ display: 'flex', alignItems: 'center', height: '100%', gap: 8 }}>

@@ -1,14 +1,13 @@
 /* Contributions: the Users page Access column, the Edit User tabs, the contribution form and the Contributions page. */
 
 .access-label {
-  font-weight: 600;
   white-space: nowrap;
 }
 
 .access-label--success { color: var(--admin-success); }
 .access-label--warning { color: var(--admin-warning-text); }
 .access-label--danger { color: var(--admin-danger); }
-.access-label--muted { color: var(--admin-text-secondary); font-weight: 500; }
+.access-label--muted { color: var(--admin-text-secondary); }
 
 /* Edit User: wider dialog with tabs */
 .modal-content.modal-content--wide {
