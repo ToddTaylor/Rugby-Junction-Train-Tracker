@@ -19,15 +19,18 @@ namespace Web.Server.Controllers.v1
         private readonly IUserService _userService;
         private readonly ILogger<UsersController> _logger;
         private readonly IMapper _mapper;
+        private readonly IContributionService _contributionService;
 
         public UsersController(
             ILogger<UsersController> logger,
             IMapper mapper,
-            IUserService userService)
+            IUserService userService,
+            IContributionService contributionService)
         {
             _logger = logger;
             _mapper = mapper;
             _userService = userService;
+            _contributionService = contributionService;
         }
 
         [HttpGet]
@@ -36,8 +39,15 @@ namespace Web.Server.Controllers.v1
             var response = new MessageEnvelope<IEnumerable<UserDTO>>(default!, new List<string>());
             try
             {
-                var users = await _userService.GetUsersAsync();
-                response.Data = _mapper.Map<IEnumerable<UserDTO>>(users);
+                var users = (await _userService.GetUsersAsync()).ToList();
+                var summaries = await _contributionService.GetSummariesAsync(users);
+                var userDTOs = _mapper.Map<List<UserDTO>>(users);
+                foreach (var userDTO in userDTOs)
+                {
+                    userDTO.ContributionSummary = summaries.GetValueOrDefault(userDTO.ID);
+                }
+
+                response.Data = userDTOs;
                 return Ok(response);
             }
             catch (Exception ex)
@@ -63,6 +73,7 @@ namespace Web.Server.Controllers.v1
                 }
 
                 var userDTO = _mapper.Map<UserDTO>(user);
+                userDTO.ContributionSummary = await _contributionService.GetSummaryAsync(user);
 
                 response.Data = userDTO;
 
@@ -146,6 +157,7 @@ namespace Web.Server.Controllers.v1
 
                 var createdUser = await _userService.CreateUserAsync(user);
                 response.Data = _mapper.Map<UserDTO>(createdUser);
+                response.Data.ContributionSummary = await _contributionService.GetSummaryAsync(createdUser);
                 return CreatedAtAction("GetUser", new { id = response.Data.ID }, response);
             }
             catch (Exception ex)
@@ -218,6 +230,7 @@ namespace Web.Server.Controllers.v1
                 }
 
                 response.Data = _mapper.Map<UserDTO>(updatedUser);
+                response.Data.ContributionSummary = await _contributionService.GetSummaryAsync(updatedUser);
                 return Ok(response);
             }
             catch (Exception ex)

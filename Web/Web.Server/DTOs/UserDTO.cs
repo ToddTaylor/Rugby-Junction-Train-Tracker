@@ -21,6 +21,11 @@
 
         public List<string> Roles { get; set; }
 
+        /// <summary>
+        /// The user's access and contribution totals. Filled by UsersController; null when not loaded.
+        /// </summary>
+        public ContributionSummaryDTO? ContributionSummary { get; set; }
+
         public override bool Equals(object? obj)
         {
             return Equals(obj as UserDTO);

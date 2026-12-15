@@ -7,7 +7,8 @@ const API_BASE = import.meta.env.VITE_API_URL;
 const API_KEY = import.meta.env.VITE_API_KEY;
 
 export interface SendCodeRequest { email: string; }
-export interface SendCodeResponse { success: boolean; errors?: string[]; }
+/** accessLapsed: the address belongs to a user whose access has lapsed; no code was sent. */
+export interface SendCodeResponse { success: boolean; errors?: string[]; accessLapsed?: boolean; }
 
 export async function sendLoginCode(req: SendCodeRequest): Promise<SendCodeResponse> {
   try {
@@ -25,7 +26,7 @@ export async function sendLoginCode(req: SendCodeRequest): Promise<SendCodeRespo
       const errors = data?.errors || ['Failed to send code'];
       return { success: false, errors };
     }
-    return { success: !!data?.success };
+    return { success: !!data?.success, accessLapsed: data?.accessLapsed === true };
   } catch (e: any) {
     return { success: false, errors: [e.message || 'Unknown error'] };
   }
@@ -39,6 +40,8 @@ export interface VerifyCodeResponse {
   roles?: string[]; 
   userId?: number; 
   errors?: string[]; 
+  /** The user's access lapsed after the code was sent. */
+  accessLapsed?: boolean;
 }
 
 export async function verifyLoginCode(req: VerifyCodeRequest): Promise<VerifyCodeResponse> {
@@ -55,7 +58,7 @@ export async function verifyLoginCode(req: VerifyCodeRequest): Promise<VerifyCod
     const data = await response.json().catch(() => null);
     if (!response.ok) {
       const errors = data?.errors || ['Failed to verify code'];
-      return { success: false, errors };
+      return { success: false, errors, accessLapsed: data?.accessLapsed === true };
     }
     return {
       success: !!data?.success,

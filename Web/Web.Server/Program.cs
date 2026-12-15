@@ -156,6 +156,7 @@ try
     builder.Services.AddScoped<IMapPinRepository, MapPinRepository>();
     builder.Services.AddScoped<IMapPinHistoryRepository, MapPinHistoryRepository>();
     builder.Services.AddScoped<IUserRepository, UserRepository>();
+    builder.Services.AddScoped<IContributionRepository, ContributionRepository>();
     builder.Services.AddScoped<IRailroadRepository, RailroadRepository>();
     builder.Services.AddScoped<ISubdivisionRepository, SubdivisionRepository>();
     builder.Services.AddScoped<ITelemetryRepository, TelemetryRepository>();
@@ -207,6 +208,7 @@ try
 
     builder.Services.AddScoped<IMapPinHistoryService, MapPinHistoryService>();
     builder.Services.AddScoped<IUserService, UserService>();
+    builder.Services.AddScoped<IContributionService, ContributionService>();
     builder.Services.AddScoped<IRailroadService, RailroadService>();
     builder.Services.AddScoped<ISubdivisionService, SubdivisionService>();
     builder.Services.AddScoped<ITelemetryService, TelemetryService>();

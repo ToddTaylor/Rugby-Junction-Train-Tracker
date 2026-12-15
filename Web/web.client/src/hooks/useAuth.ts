@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { AuthState, AuthSession } from '../types/Auth';
 import { sendLoginCode, verifyLoginCode } from '../api/auth';
+import { clearAccessLapsedNotice, hasAccessLapsedNotice } from '../utils/accessLapsed';
 
 const STORAGE_KEY = 'rjtt_auth_session';
 
@@ -24,18 +25,21 @@ export function useAuth() {
       step: storedSession ? 'ready' : 'email',
       emailInput: '',
       remember: false,
+      accessLapsed: !storedSession && hasAccessLapsedNotice(),
     };
   });
 
   const requestCode = useCallback(async () => {
     if (!state.emailInput) return;
-    setState(s => ({ ...s, loading: true, error: undefined }));
+    clearAccessLapsedNotice();
+    setState(s => ({ ...s, loading: true, error: undefined, accessLapsed: false }));
     const resp = await sendLoginCode({ email: state.emailInput });
     setState(s => ({
       ...s,
       loading: false,
       error: resp.success ? undefined : (resp.errors?.join(', ') || 'Failed to send code'),
-      step: resp.success ? 'code' : 'email'
+      step: resp.success && !resp.accessLapsed ? 'code' : 'email',
+      accessLapsed: !!resp.accessLapsed,
     }));
   }, [state.emailInput]);
 
@@ -43,6 +47,10 @@ export function useAuth() {
     if (!state.emailInput || !code) return;
     setState(s => ({ ...s, loading: true, error: undefined }));
     const resp = await verifyLoginCode({ email: state.emailInput, code, remember: state.remember });
+    if (resp.accessLapsed) {
+      setState(s => ({ ...s, loading: false, error: undefined, step: 'email', accessLapsed: true }));
+      return;
+    }
     if (!resp.success || !resp.token || !resp.expiresUtc) {
       setState(s => ({ ...s, loading: false, error: resp.errors?.join(', ') || 'Invalid code' }));
       return;
@@ -60,7 +68,7 @@ export function useAuth() {
 
   const logout = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
-    setState({ session: null, loading: false, error: undefined, step: 'email', emailInput: '', remember: false });
+    setState({ session: null, loading: false, error: undefined, step: 'email', emailInput: '', remember: false, accessLapsed: false });
   }, []);
 
   return {

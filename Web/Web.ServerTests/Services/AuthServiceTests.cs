@@ -19,6 +19,7 @@ public class AuthServiceTests
     private readonly TestTimeProvider _time = new();
     private readonly Mock<IEmailService> _emailService = new();
     private readonly Mock<IUserRepository> _userRepository = new();
+    private readonly Mock<IContributionService> _contributionService = new();
 
     /// <summary>
     /// The code most recently handed to the email service, which is the only place the plain code exists.
@@ -39,6 +40,43 @@ public class AuthServiceTests
         Assert.AreEqual(0, errors.Count);
         Assert.AreEqual(AuthService.CodeLength, _sentCode?.Length);
         _emailService.Verify(e => e.SendVerificationCodeAsync(_email, It.IsAny<string>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task SendCode_LapsedUser_SaysSo_AndSendsNoCode()
+    {
+        var svc = CreateService(registered: true);
+        _contributionService.Setup(c => c.IsAccessLapsedAsync(It.Is<User>(u => u.ID == 7))).ReturnsAsync(true);
+
+        var result = await svc.SendCodeAsync(_email);
+
+        Assert.IsTrue(result.Success);
+        Assert.IsTrue(result.AccessLapsed);
+        _emailService.Verify(e => e.SendVerificationCodeAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task SendCode_UserWhoseAccessHasNotLapsed_IsNotFlagged()
+    {
+        var svc = CreateService(registered: true);
+
+        var result = await svc.SendCodeAsync(_email);
+
+        Assert.IsFalse(result.AccessLapsed);
+    }
+
+    [TestMethod]
+    public async Task VerifyCode_AccessLapsedAfterTheCodeWasSent_IsRefused()
+    {
+        var svc = CreateService(registered: true);
+        await svc.SendCodeAsync(_email);
+        _contributionService.Setup(c => c.IsAccessLapsedAsync(It.IsAny<User>())).ReturnsAsync(true);
+
+        var (success, result, errors) = await svc.VerifyCodeAsync(_email, _sentCode!, false);
+
+        Assert.IsFalse(success);
+        Assert.IsNull(result);
+        CollectionAssert.Contains(errors, AuthService.AccessLapsedError);
     }
 
     [TestMethod]
@@ -213,6 +251,6 @@ public class AuthServiceTests
             .UseInMemoryDatabase(databaseName: "AuthServiceTests_" + Guid.NewGuid())
             .Options;
 
-        return new AuthService(_time, new NullLogger<AuthService>(), _userRepository.Object, new Server.Data.TelemetryDbContext(options), _emailService.Object);
+        return new AuthService(_time, new NullLogger<AuthService>(), _userRepository.Object, new Server.Data.TelemetryDbContext(options), _emailService.Object, _contributionService.Object);
     }
 }

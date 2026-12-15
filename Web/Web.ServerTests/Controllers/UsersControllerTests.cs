@@ -22,6 +22,7 @@ public class UsersControllerTests
     private const int TargetId = 20;
 
     private readonly Mock<IUserService> _userService = new();
+    private readonly Mock<IContributionService> _contributionService = new();
 
     [TestMethod]
     public async Task Create_CustodianAssigningAdmin_IsForbidden()
@@ -202,7 +203,9 @@ public class UsersControllerTests
             httpContext.Items[RequireRoleAttribute.CurrentUserItemKey] = UserWith(1, actorRole);
         }
 
-        return new UsersController(new Mock<ILogger<UsersController>>().Object, mapper.Object, _userService.Object)
+        _contributionService.Setup(s => s.GetSummaryAsync(It.IsAny<User>())).ReturnsAsync(new ContributionSummaryDTO());
+
+        return new UsersController(new Mock<ILogger<UsersController>>().Object, mapper.Object, _userService.Object, _contributionService.Object)
         {
             ControllerContext = new ControllerContext { HttpContext = httpContext },
         };

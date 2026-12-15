@@ -48,6 +48,26 @@ public class HeaderAuthTokenTests
     }
 
     [TestMethod]
+    public async Task Middleware_LapsedUser_IsSignedOutAndToldWhy()
+    {
+        var context = CreateHttpContext(accessLapsed: true);
+        context.Response.Body = new MemoryStream();
+        context.Request.Headers["X-Auth-Token"] = Token;
+        var authService = new Mock<IAuthService>();
+        authService.Setup(s => s.ValidateAndRefreshTokenAsync(Token)).ReturnsAsync((true, 7));
+        var nextCalled = false;
+
+        await new AuthTokenMiddleware(_ => { nextCalled = true; return Task.CompletedTask; }).InvokeAsync(context, authService.Object);
+
+        Assert.AreEqual(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
+        Assert.IsFalse(nextCalled);
+        authService.Verify(s => s.InvalidateTokenAsync(Token), Times.Once);
+        context.Response.Body.Position = 0;
+        var body = await new StreamReader(context.Response.Body).ReadToEndAsync();
+        StringAssert.Contains(body, "\"accessLapsed\":true");
+    }
+
+    [TestMethod]
     public void Filter_RefusesQueryStringToken()
     {
         var context = CreateActionContext(fromQuery: true);
@@ -76,13 +96,16 @@ public class HeaderAuthTokenTests
         await middleware.InvokeAsync(context, authService.Object);
     }
 
-    private static DefaultHttpContext CreateHttpContext()
+    private static DefaultHttpContext CreateHttpContext(bool accessLapsed = false)
     {
         var userService = new Mock<IUserService>();
         userService.Setup(s => s.GetUserByIdAsync(7)).ReturnsAsync(new User { ID = 7, IsActive = true, UserRoles = [] });
+        var contributionService = new Mock<IContributionService>();
+        contributionService.Setup(s => s.IsAccessLapsedAsync(It.IsAny<User>())).ReturnsAsync(accessLapsed);
 
         var services = new ServiceCollection();
         services.AddSingleton(userService.Object);
+        services.AddSingleton(contributionService.Object);
 
         return new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
     }

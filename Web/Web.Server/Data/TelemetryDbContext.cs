@@ -34,6 +34,7 @@ namespace Web.Server.Data
         public DbSet<AmtrakTrackedTrain> AmtrakTrackedTrains { get; set; }
         public DbSet<AmtrakPollingConfiguration> AmtrakPollingConfigurations { get; set; }
         public DbSet<PassengerMapPin> PassengerMapPins { get; set; }
+        public DbSet<Contribution> Contributions { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -168,6 +169,47 @@ namespace Web.Server.Data
             })
             {
                 modelBuilder.Entity<BeaconCommand>()
+                    .Property<DateTime?>(property)
+                    .HasConversion(Converters.NullableUtcDateTimeConverter);
+            }
+
+            // Contributions outlive the user, the beacon and whoever recorded them, so those links are cleared, not cascaded.
+            modelBuilder.Entity<Contribution>()
+                .HasOne(c => c.User)
+                .WithMany()
+                .HasForeignKey(c => c.UserID)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<Contribution>()
+                .HasOne(c => c.RecordedBy)
+                .WithMany()
+                .HasForeignKey(c => c.RecordedByUserID)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<Contribution>()
+                .HasOne(c => c.Beacon)
+                .WithMany()
+                .HasForeignKey(c => c.BeaconID)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<Contribution>()
+                .HasIndex(c => c.UserID);
+
+            modelBuilder.Entity<Contribution>()
+                .Property(c => c.Kind)
+                .HasConversion(new EnumToStringConverter<ContributionKind>());
+
+            modelBuilder.Entity<Contribution>()
+                .Property(c => c.AccessGrant)
+                .HasConversion(new EnumToStringConverter<ContributionAccessGrant>());
+
+            modelBuilder.Entity<Contribution>()
+                .Property(c => c.ReceivedOn)
+                .HasConversion(Converters.UtcDateTimeConverter);
+
+            foreach (var property in new[] { nameof(Contribution.EndedOn), nameof(Contribution.AccessUntil) })
+            {
+                modelBuilder.Entity<Contribution>()
                     .Property<DateTime?>(property)
                     .HasConversion(Converters.NullableUtcDateTimeConverter);
             }

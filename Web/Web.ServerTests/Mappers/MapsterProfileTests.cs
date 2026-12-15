@@ -13,6 +13,36 @@ namespace Web.ServerTests.Mappers
     public class MapsterProfileTests
     {
         [TestMethod]
+        public void ContributionMapping_UsesTheLiveUserName_OrTheCopiedNameOnceTheUserIsDeleted()
+        {
+            var config = new TypeAdapterConfig();
+            config.Scan(typeof(MapsterProfile).Assembly);
+
+            var live = new Contribution
+            {
+                ID = 1,
+                UserID = 7,
+                User = new User { ID = 7, FirstName = "Susan", LastName = "Baker", Email = "s@example.com" },
+                ContributorName = "Sue Baker",
+                Beacon = new Beacon { ID = 3, Name = "Slinger" },
+                BeaconID = 3,
+                RecordedBy = new User { ID = 9, FirstName = "Todd", LastName = "Admin", Email = "a@example.com" },
+            };
+            var deleted = new Contribution { ID = 2, ContributorName = "Jo Fischer" };
+
+            var liveDto = live.Adapt<ContributionDTO>(config);
+            var deletedDto = deleted.Adapt<ContributionDTO>(config);
+
+            Assert.AreEqual("Susan Baker", liveDto.ContributorName);
+            Assert.AreEqual("Slinger", liveDto.BeaconName);
+            Assert.AreEqual("Todd Admin", liveDto.RecordedByName);
+            Assert.AreEqual("Jo Fischer", deletedDto.ContributorName);
+            Assert.IsNull(deletedDto.UserID);
+            Assert.IsNull(deletedDto.BeaconName);
+            Assert.IsNull(deletedDto.RecordedByName);
+        }
+
+        [TestMethod]
         public void MapPinMapping_SetsOnlyNewestAddressAsActive()
         {
             var config = new TypeAdapterConfig();

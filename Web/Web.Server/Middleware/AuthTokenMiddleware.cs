@@ -49,6 +49,20 @@ public class AuthTokenMiddleware
                         await context.Response.CompleteAsync();
                         return;
                     }
+
+                    // A lapsed user is signed out at once, and told why so the sign-in page can explain it.
+                    var contributionService = context.RequestServices.GetService(typeof(IContributionService)) as IContributionService;
+                    if (contributionService != null && await contributionService.IsAccessLapsedAsync(user))
+                    {
+                        await authService.InvalidateTokenAsync(token);
+                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                        await context.Response.WriteAsJsonAsync(new
+                        {
+                            errors = new List<string> { AuthService.AccessLapsedError },
+                            accessLapsed = true,
+                        });
+                        return;
+                    }
                 }
                 context.Items["UserId"] = userId.Value;
                 context.Items[TokenFromQueryItemKey] = tokenFromQuery;
