@@ -30,6 +30,12 @@ const ACCESS_FILTERS = Object.keys(ACCESS_FILTER_LABELS) as AccessFilter[];
 const isAccessFilter = (value: string | null): value is AccessFilter =>
   value !== null && (ACCESS_FILTERS as string[]).includes(value);
 
+/** A new user starts as a Viewer, the role with the least access. */
+const defaultRoles = (roles: string[]): string[] => {
+  const viewer = roles.find(r => r.toLowerCase() === 'viewer');
+  return viewer ? [viewer] : roles.length > 0 ? [roles[0]] : [];
+};
+
 const holdsAdmin = (user: User) => user.roles.some(r => r.toLowerCase() === 'admin');
 
 const formatDate = (dateString: string): string => {
@@ -146,7 +152,7 @@ const AdminUsers: React.FC = () => {
       lastName: '',
       email: '',
       isActive: true,
-      roles: availableRoles.length > 0 ? [availableRoles[0]] : [],
+      roles: defaultRoles(availableRoles),
     });
     setError(null);
     setActiveTab('details');
@@ -542,25 +548,22 @@ const AdminUsers: React.FC = () => {
               </div>
 
               <div className="form-group">
-                <label>Role</label>
-                <div className="roles-radio-grid">
-                  {assignableRoles.length === 0 ? (
-                    <span>Loading roles...</span>
-                  ) : (
-                    assignableRoles.map(role => (
-                      <div key={role} className="role-radio-row">
-                        <input
-                          type="radio"
-                          name="role"
-                          checked={formData.roles.includes(role)}
-                          onChange={() => handleRoleChange(role)}
-                          className="role-radio-btn"
-                        />
-                        <span className="role-radio-label-text">{role}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
+                <label htmlFor="role">Role</label>
+                {assignableRoles.length === 0 ? (
+                  <span>Loading roles...</span>
+                ) : (
+                  <select
+                    id="role"
+                    className="role-select"
+                    value={formData.roles[0] ?? ''}
+                    onChange={(e) => handleRoleChange(e.target.value)}
+                  >
+                    {formData.roles.length === 0 && <option value="" disabled>Choose a role</option>}
+                    {assignableRoles.map(role => (
+                      <option key={role} value={role}>{role}</option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div className="form-group">
