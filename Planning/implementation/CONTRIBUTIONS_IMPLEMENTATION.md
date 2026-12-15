@@ -9,12 +9,12 @@ Users get access to the train tracker in return for supporting it. A `Contributi
 | Hardware | What was donated, optional estimated value | Until one year after the date received |
 | HostFinder | The host found, optional beacon | Lifetime |
 | BeaconHost | The beacon (required), the location, when hosting started and, once it stops, when it stopped | While hosting |
-| Other | Description, optional estimated value | No change |
+| Other | Description, optional estimated value | Record only |
 
 A beacon host has not donated; hosting earns access while it lasts. That is why the feature is called contributions.
 
 ## Access grant
-Each contribution has an `AccessGrant`: `None` (no change), `UntilDate` (with `AccessUntil`), `NoExpiration`, or `WhileHosting` (beacon hosts only). `NoExpiration` is shown as **Lifetime**: the user never needs to give again to keep access.
+Each contribution has an `AccessGrant`: `None` (shown as "Record only - Does not affect access": the contribution is counted but gives no access), `UntilDate` (with `AccessUntil`), `NoExpiration`, or `WhileHosting` (beacon hosts only). `NoExpiration` is shown as **Lifetime**: the user never needs to give again to keep access.
 
 ## Access status
 `ContributionService.Summarize` works out a user's status from all of their contributions. The best grant wins, in this order:

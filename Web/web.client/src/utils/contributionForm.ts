@@ -38,7 +38,7 @@ export function grantChoicesFor(kind: ContributionKind): ContributionAccessGrant
 }
 
 export const GRANT_LABELS: Record<ContributionAccessGrant, string> = {
-  None: 'No change',
+  None: 'Record only - Does not affect access',
   UntilDate: 'Until',
   NoExpiration: 'Lifetime',
   WhileHosting: 'While hosting',

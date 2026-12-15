@@ -209,6 +209,6 @@ export function describeGrant(contribution: Pick<Contribution, 'accessGrant' | '
     case 'WhileHosting':
       return contribution.endedOn ? `Ended ${formatDay(contribution.endedOn)}` : 'While hosting';
     default:
-      return 'No change';
+      return 'Record only';
   }
 }

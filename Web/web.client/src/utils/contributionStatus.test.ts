@@ -119,6 +119,6 @@ describe('contribution columns', () => {
     expect(describeGrant({ accessGrant: 'WhileHosting', accessUntil: null, endedOn: null })).toBe('While hosting');
     expect(describeGrant({ accessGrant: 'WhileHosting', accessUntil: null, endedOn: '2027-03-01T00:00:00Z' })).toBe('Ended 03/01/2027');
     expect(describeGrant({ accessGrant: 'UntilDate', accessUntil: '2027-12-15T00:00:00Z', endedOn: null })).toBe('12/15/2027');
-    expect(describeGrant({ accessGrant: 'None', accessUntil: null, endedOn: null })).toBe('No change');
+    expect(describeGrant({ accessGrant: 'None', accessUntil: null, endedOn: null })).toBe('Record only');
   });
 });
