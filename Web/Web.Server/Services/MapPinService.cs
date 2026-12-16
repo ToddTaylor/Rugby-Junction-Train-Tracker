@@ -364,9 +364,11 @@ namespace Web.Server.Services
         }
 
         /// <summary>
-        /// At single-track beacons, only one map pin should exist. If the just-upserted map pin is at a
-        /// single-track beacon and other map pins exist there, their addresses are merged into the current
-        /// map pin and the duplicates are deleted.
+        /// At a single-track beacon, the HOT, EOT, and DPUs of one train can start separate map pins,
+        /// because a DPU reports no HOT or EOT address. When the just-upserted map pin is at a
+        /// single-track beacon, other map pins updated there in the last TIME_THRESHOLD_MINUTES that
+        /// can belong to the same train (see <see cref="CanBeSameTrain"/>) are merged into it and
+        /// deleted. Pins of another train, such as one in a meet at the beacon, are kept separate.
         /// 
         /// Any tracking data on duplicate pins is preserved by migrating to the final merged pin. If the
         /// final merged pin has no tracking but a duplicate does, the duplicate's tracking info is transferred.
@@ -389,32 +391,40 @@ namespace Web.Server.Services
                 return upsertedMapPin;
             }
 
+            var merged = false;
+
             foreach (var duplicate in duplicates)
             {
                 var duplicateAddresses = duplicate.Addresses ?? [];
 
-                // DPU: only merge duplicates that are compatible with this DPU train.
-                // If a duplicate already has a DPU with a different train ID, keep it separate.
-                if (telemetry.Source == SourceEnum.DPU)
+                // Two trains can be at a single-track beacon at once, such as at a meet. Keep a pin
+                // that belongs to another train separate.
+                if (!CanBeSameTrain(upsertedMapPin, duplicate))
                 {
-                    var duplicateDpuTrainIds = duplicateAddresses
-                        .Where(a => a.Source == SourceEnum.DPU && a.DpuTrainID.HasValue)
-                        .Select(a => a.DpuTrainID!.Value)
-                        .Distinct()
-                        .ToList();
-
-                    if (duplicateDpuTrainIds.Count != 0 &&
-                        (!telemetry.TrainID.HasValue || duplicateDpuTrainIds.Any(id => id != telemetry.TrainID.Value)))
-                    {
-                        continue;
-                    }
+                    _logger.LogInformation(
+                        "Map pin {DuplicateID} at beacon {BeaconID} was not merged into map pin {MapPinID} because they belong to different trains.",
+                        duplicate.ID, upsertedMapPin.BeaconID, upsertedMapPin.ID);
+                    continue;
                 }
 
+                merged = true;
                 upsertedMapPin.Addresses ??= [];
 
                 foreach (var address in duplicateAddresses)
                 {
-                    upsertedMapPin.Addresses.Add(address);
+                    var sameAddress = upsertedMapPin.Addresses.FirstOrDefault(a =>
+                        a.AddressID == address.AddressID &&
+                        a.Source == address.Source &&
+                        a.DpuTrainID == address.DpuTrainID);
+
+                    if (sameAddress == null)
+                    {
+                        upsertedMapPin.Addresses.Add(address);
+                    }
+                    else if (address.LastUpdate > sameAddress.LastUpdate)
+                    {
+                        sameAddress.LastUpdate = address.LastUpdate;
+                    }
                 }
 
                 // Inherit direction from the duplicate if the merged pin has none.
@@ -461,8 +471,39 @@ namespace Web.Server.Services
                 }
             }
 
+            if (!merged)
+            {
+                return upsertedMapPin;
+            }
+
             return await _mapPinRepository.UpsertAsync(upsertedMapPin, telemetry.LastUpdate);
         }
+
+        /// <summary>
+        /// Whether two map pins can belong to one train. A train's HOT and EOT report the same address
+        /// ID, and its DPUs report the same DPU train ID. When both pins have HOT or EOT addresses and
+        /// the IDs differ, or both have DPUs and the train IDs differ, they are different trains.
+        /// </summary>
+        public static bool CanBeSameTrain(MapPin first, MapPin second)
+        {
+            return IdsAgree(GetHotEotAddressIds(first), GetHotEotAddressIds(second))
+                && IdsAgree(GetDpuTrainIds(first), GetDpuTrainIds(second));
+
+            static bool IdsAgree(HashSet<int> first, HashSet<int> second) =>
+                first.Count == 0 || second.Count == 0 || first.SetEquals(second);
+        }
+
+        private static HashSet<int> GetHotEotAddressIds(MapPin mapPin) =>
+            (mapPin.Addresses ?? [])
+                .Where(a => a.Source == SourceEnum.HOT || a.Source == SourceEnum.EOT)
+                .Select(a => a.AddressID)
+                .ToHashSet();
+
+        private static HashSet<int> GetDpuTrainIds(MapPin mapPin) =>
+            (mapPin.Addresses ?? [])
+                .Where(a => a.Source == SourceEnum.DPU && a.DpuTrainID.HasValue)
+                .Select(a => a.DpuTrainID!.Value)
+                .ToHashSet();
 
         /// <summary>
         /// Creates an Address object from telemetry data.

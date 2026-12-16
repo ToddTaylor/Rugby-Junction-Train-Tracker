@@ -1,107 +1,42 @@
 # Map Pin Merging Implementation
 
 ## Overview
-When multiple map pins exist for the same beacon and subdivision, the system must decide which one is primary and merge them intelligently. This behavior ensures users see one clean pin per logical location instead of overlapping duplicates.
+A train can start more than one map pin. Its HOT and EOT report the same address ID, so the HOT/EOT processor keeps them on one pin by address. A DPU reports a DPU train ID instead, so a train's DPUs start a pin of their own. At a single-track beacon, `MapPinService.MergeSingleTrackDuplicatesAsync` joins those pins into one.
 
-## Current Behavior
+## When Merging Occurs
+- After each map pin upsert, if the pin's beacon railroad has `MultipleTracks = false`.
+- `MapPinRepository.GetAllByBeaconAsync(beaconID, subdivisionID, TIME_THRESHOLD_MINUTES)` returns the pins at the same beacon and subdivision updated in the last 2 minutes. Every one except the just-upserted pin is a merge candidate.
+- Pins are never merged at multiple-track beacons or across subdivisions.
 
-### When Merging Occurs
-- `MapPinService.UpsertMapPin()` checks for existing pins at the beacon via `GetAllByBeaconAsync()`.
-- If a new address arrives at a beacon where one or more pins already exist, the service evaluates whether to keep the existing pin, replace it, or merge state.
-- Merging behavior is triggered by the order in which addresses are received and the freshness of existing state.
+## Same-Train Check
+Two trains can be at a single-track beacon at once, for example at a meet at a passing siding. A candidate is merged only if `MapPinService.CanBeSameTrain` returns true for it and the just-upserted pin:
+- If both pins have HOT or EOT addresses, the sets of address IDs must be equal.
+- If both pins have DPU addresses, the sets of DPU train IDs must be equal.
+- A pin with no HOT or EOT addresses, or no DPUs, agrees with any pin on that point.
 
-### The Merge Decision Logic
-1. **Identify all existing pins** at the target beacon (same BeaconID, same SubdivisionId).
-2. **Preserve primary state**: The first (or most recent) address is typically considered primary.
-3. **Merge address lists**: If the existing pin has addresses and the new address is different, both addresses are retained in the Address collection.
-4. **Direction and movement**: The latest telemetry determines direction and moving state; stale pins are not refreshed if a fresher address exists.
-5. **User-tracked pins**: When a merge occurs and the duplicate pin is removed, any user-tracked pins pointing to the old ID must be migrated to the primary pin ID.
+The check applies whatever the source of the incoming reading. A candidate that fails it stays a separate pin.
 
-### Key Gotchas
-- **Duplicate detection**: If two addresses for the same beacon arrive in quick succession, the second one may create a duplicate pin. The next UpsertMapPin call will detect and consolidate.
-- **Tracked pin orphaning**: If a tracked pin points to a pin that gets merged away, the user's tracked pin is lost unless explicitly migrated.
-- **Multi-railroad beacons**: A single beacon may have multiple (BeaconID, SubdivisionId) entries. The service must match on both, not just BeaconID.
+## Merge Steps
+For each candidate that passes:
+1. Its addresses are added to the surviving pin, except ones the pin already has (same address ID, source, and DPU train ID). For those, the later `LastUpdate` is kept.
+2. The surviving pin takes its direction if it has none, and its share code if it has none.
+3. Its telemetry is reassigned to the surviving pin (`ReassignMapPinAsync`), so rules that compare a train's readings stay continuous.
+4. Its history is deleted, its tracked pins are moved to the surviving pin (`UpdateMapPinIdAsync`), and it is deleted. Clients get `MapPinRemoved` and `TrackedPinRemoved` for it.
 
-## Architecture
-
-### Repository-Level Merge Check
-```csharp
-// MapPinRepository.GetAllByBeaconAsync(beaconID, subdivisionId, addressID)
-// Returns all existing pins at this beacon/subdivision combo.
-public async Task<List<MapPin>> GetAllByBeaconAsync(int beaconID, int subdivisionId, int addressID)
-{
-    // Query for pins at the beacon that have different addresses
-    // or match the address but have different paths
-}
-```
-
-### Service-Level Consolidation
-```csharp
-// In MapPinService.UpsertMapPin()
-var existingPins = await _mapPinRepository.GetAllByBeaconAsync(beacon.ID, subdivision.ID, address.AddressID);
-if (existingPins.Count > 1)
-{
-    // Decide on primary pin: usually the first or most-recently-updated
-    var primaryPin = existingPins.OrderByDescending(p => p.LastUpdate).FirstOrDefault();
-    
-    // Migrate all user-tracked pins from duplicates to primary
-    foreach (var duplicate in existingPins.Where(p => p.ID != primaryPin.ID))
-    {
-        await _userTrackedPinRepository.UpdateMapPinIdAsync(duplicate.ID, primaryPin.ID);
-        await _mapPinRepository.DeleteAsync(duplicate.ID);
-    }
-}
-```
-
-### UserTrackedPinRepository Migration
-```csharp
-public async Task UpdateMapPinIdAsync(int oldMapPinId, int newMapPinId)
-{
-    var pins = await _context.UserTrackedPins
-        .Where(p => p.MapPinId == oldMapPinId)
-        .ToListAsync();
-    
-    foreach (var pin in pins)
-    {
-        pin.MapPinId = newMapPinId;
-    }
-    
-    await _context.SaveChangesAsync();
-}
-```
-
-## Data Flow Example
-1. Telemetry arrives at Beacon 42, subdivision 1, address A.
-   - **Action**: Create MapPin(ID=100, BeaconID=42, SubdivisionId=1, Addresses=[A])
-2. Telemetry arrives at Beacon 42, subdivision 1, address B (same location, different sensor).
-   - **Action**: Query finds MapPin(ID=100). Add address B to its Addresses list.
-   - **Action**: Update MapPin(ID=100, Addresses=[A, B])
-3. User tracks MapPin 100 with symbol "TRAIN1".
-   - **Action**: Create UserTrackedPin(MapPinId=100, Symbol="TRAIN1")
-4. System anomaly: Telemetry for address A creates a new pin instead of updating.
-   - **Action**: Query finds MapPin(ID=100) and MapPin(ID=101) both at Beacon 42, subdivision 1.
-   - **Action**: Pick primary (likely ID=100 as the older, fresher one).
-   - **Action**: Migrate UserTrackedPin(MapPinId=100) stays, DeleteAsync(MapPin=101).
+The surviving pin is saved again only if at least one candidate was merged.
 
 ## Key Invariants
-- **One canonical pin per beacon/subdivision**: After merge, exactly one active MapPin exists per unique (BeaconID, SubdivisionId) pair.
-- **Tracked pins always valid**: A user's tracked pin ID must always reference an existing MapPin; orphaned pins are migrated or deleted.
-- **Address history is preserved**: Addresses in the Addresses collection are never deleted; they capture all sensor observations for this logical train.
-- **Fresh data wins**: The most-recent LastUpdate timestamp determines direction and moving state in a merged pin.
-- **Composite key safety**: Merging respects (BeaconID, SubdivisionId) as the unique identifier; do not merge pins across different subdivisions even if they sit at the same physical beacon.
+- A map pin holds at most one HOT/EOT address ID and one DPU train ID, apart from second trains that share an address ID.
+- Merging never deletes a pin of another train.
+- Tracked pins on a merged pin follow it to the surviving pin.
 
-## Testing Coverage
-- **MapPinServiceTests.cs**: `UpsertMapPin_CreateMapPin_MultiRailroad` verifies multi-railroad beacon handling and the "first railroad wins" hack.
-- **MapPinRepositoryTests.cs**: Should cover GetAllByBeaconAsync with various address and count scenarios.
-- **Integration Tests**: Should verify tracked pin migration when pins are merged.
+## Known Limits
+- A HOT/EOT address matches its pin for as long as the pin exists, up to 12 hours (`RecordCleanupService`). If a locomotive or EOT device moves to another train within that time, the new train's readings move the old pin.
+- Once two trains share a pin, nothing separates them; the pin is deleted after 12 hours without readings.
 
-## Common Issues and Recovery
-- **Duplicate pins persist**: If GetAllByBeaconAsync is not called, duplicates are not detected. Always call it before insert.
-- **Tracked pins orphaned**: If migration is skipped, users lose their tracking. The UserTrackedPinRepository.UpdateMapPinIdAsync call is mandatory.
-- **Subdivision mismatch**: If the merge logic matches on BeaconID only, pins from different subdivisions may be consolidated incorrectly. Always include SubdivisionId in the uniqueness check.
-
-## Future Enhancements
-- Add a database index on (BeaconID, SubdivisionId) to speed up GetAllByBeaconAsync.
-- Log merge events so operators can review when pins are consolidated.
-- Add a batch cleanup job to find and repair orphaned tracked pins.
-- Expose merge metrics via API for diagnostics.
+## Tests
+`MapPinServiceTests`:
+- `UpsertMapPin_SingleTrackBeacon_MergesExistingMapPinsIntoOne`, `UpsertMapPin_MergeEOTWithHOT_ViaBeaconScan`, and `UpsertMapPin_MergeDPUIntoExistingHOT_ViaBeaconScan` cover merges of one train.
+- `UpsertMapPin_HOTWithDifferentHOT_KeptSeparate`, `UpsertMapPin_EOTWithDifferentEOT_KeptSeparate`, and `UpsertMapPin_SingleTrackMeet_TrainsKeptSeparate` cover two trains at a single-track beacon. The meet test uses the trains that were combined at Allenton on 2026-12-16.
+- `UpsertMapPin_SingleTrackMerge_DoesNotRepeatAddresses` covers repeated addresses.
+- `CanBeSameTrain_ComparesHotEotAddressesAndDpuTrains` covers the same-train check.
