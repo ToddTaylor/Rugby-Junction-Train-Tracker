@@ -4000,12 +4000,13 @@ namespace Web.ServerTests.Services
             var newMapPinAfterInsert = newMapPinBeforeInsert.Clone();
             newMapPinAfterInsert.ID = 456;
 
-            // Pre-existing map pin at the same single-track beacon with a different address
+            // Pre-existing map pin at the same single-track beacon with a DPU of the same train
             var existingDuplicateAddress = new Address
             {
                 ID = 9,
                 AddressID = 22222,
-                Source = SourceEnum.EOT,
+                DpuTrainID = 555,
+                Source = SourceEnum.DPU,
                 CreatedAt = _timeProviderMock.Object.UtcNow.AddMinutes(-5),
                 LastUpdate = _timeProviderMock.Object.UtcNow.AddMinutes(-5)
             };
@@ -4057,12 +4058,11 @@ namespace Web.ServerTests.Services
         }
 
         /// <summary>
-        /// Two HOT addresses at the same single-track beacon: new HOT arrives, no exact-match and
-        /// no GetByTimeThreshold hit, but GetAllByBeaconAsync returns an existing pin.
-        /// The new pin should have the existing pin's address absorbed and the old pin deleted.
+        /// Two HOT addresses at the same single-track beacon belong to two trains, such as at a meet.
+        /// The new pin must not absorb the existing pin, and the existing pin must not be deleted.
         /// </summary>
         [TestMethod]
-        public async Task UpsertMapPin_MergeHOTWithHOT_ViaBeaconScan()
+        public async Task UpsertMapPin_HOTWithDifferentHOT_KeptSeparate()
         {
             // Arrange
             var beacon = TestData.CN_Sussex_WI(_timeProviderMock.Object.UtcNow);
@@ -4136,19 +4136,18 @@ namespace Web.ServerTests.Services
             // Act
             await _service.UpsertMapPin(telemetry);
 
-            // Assert – existing pin absorbed and deleted
-            _mapPinRepositoryMock.Verify(r => r.DeleteAsync(existingPin.ID), Times.Once);
+            // Assert – both pins kept, nothing merged
+            _mapPinRepositoryMock.Verify(r => r.DeleteAsync(It.IsAny<int>()), Times.Never);
             _mapPinRepositoryMock.Verify(r => r.UpsertAsync(
-                It.Is<MapPin>(mp =>
-                    mp.ID == newPinAfterInsert.ID &&
-                    mp.Addresses.Any(a => a.AddressID == existingAddressID) &&
-                    mp.Addresses.Any(a => a.AddressID == newAddressID)),
-                telemetry.LastUpdate), Times.Once);
+                It.Is<MapPin>(mp => mp.Addresses.Any(a => a.AddressID == existingAddressID)),
+                It.IsAny<DateTime>()), Times.Never);
+            _telemetryRepositoryMock.Verify(r => r.ReassignMapPinAsync(It.IsAny<int>(), It.IsAny<int>()), Times.Never);
         }
 
         /// <summary>
-        /// EOT arrives at single-track beacon where existing pin has HOT and no EOT.
-        /// The EOT should merge into the surviving pin and old pin should be deleted.
+        /// EOT arrives at single-track beacon where existing pin has the HOT of the same train, which
+        /// reports the same address ID. The EOT should merge into the surviving pin and old pin should
+        /// be deleted.
         /// </summary>
         [TestMethod]
         public async Task UpsertMapPin_MergeEOTWithHOT_ViaBeaconScan()
@@ -4157,7 +4156,7 @@ namespace Web.ServerTests.Services
             var beacon = TestData.CN_Sussex_WI(_timeProviderMock.Object.UtcNow);
 
             var existingAddressID = 11111;
-            var newAddressID = 22222;
+            var newAddressID = 11111;
 
             var telemetry = new Telemetry
             {
@@ -4238,11 +4237,11 @@ namespace Web.ServerTests.Services
         }
 
         /// <summary>
-        /// EOT arrives at a single-track beacon where an existing pin already has EOT.
-        /// The addresses should still be merged into one surviving pin and the duplicate pin deleted.
+        /// EOT arrives at a single-track beacon where an existing pin has another train's EOT.
+        /// The pins must be kept separate.
         /// </summary>
         [TestMethod]
-        public async Task UpsertMapPin_MergeEOTWithEOT_ViaBeaconScan()
+        public async Task UpsertMapPin_EOTWithDifferentEOT_KeptSeparate()
         {
             // Arrange
             var beacon = TestData.CN_Sussex_WI(_timeProviderMock.Object.UtcNow);
@@ -4316,15 +4315,12 @@ namespace Web.ServerTests.Services
             // Act
             await _service.UpsertMapPin(telemetry);
 
-            // Assert – duplicate old pin deleted and merged upsert performed
+            // Assert – both pins kept, nothing merged
             _telemetryRepositoryMock.Verify(r => r.UpdateAsync(It.IsAny<Telemetry>()), Times.Never);
-            _mapPinRepositoryMock.Verify(r => r.DeleteAsync(existingPin.ID), Times.Once);
+            _mapPinRepositoryMock.Verify(r => r.DeleteAsync(It.IsAny<int>()), Times.Never);
             _mapPinRepositoryMock.Verify(r => r.UpsertAsync(
-                It.Is<MapPin>(mp =>
-                    mp.ID == newPinAfterInsert.ID &&
-                    mp.Addresses.Any(a => a.AddressID == existingAddressID && a.Source == SourceEnum.EOT) &&
-                    mp.Addresses.Any(a => a.AddressID == newAddressID && a.Source == SourceEnum.EOT)),
-                telemetry.LastUpdate), Times.Once);
+                It.Is<MapPin>(mp => mp.Addresses.Any(a => a.AddressID == existingAddressID)),
+                It.IsAny<DateTime>()), Times.Never);
         }
 
         /// <summary>
@@ -4420,6 +4416,177 @@ namespace Web.ServerTests.Services
                 telemetry.LastUpdate), Times.Once);
         }
 
+        /// <summary>
+        /// The Allenton meet of 2026-12-16: a southbound train (HOT and EOT 84976, DPU train 112) and
+        /// a northbound train (HOT and EOT 20422, DPU train 238) at a single-track beacon within two
+        /// minutes. The EOT reading of the first train must not take in the second train's pin.
+        /// </summary>
+        [TestMethod]
+        public async Task UpsertMapPin_SingleTrackMeet_TrainsKeptSeparate()
+        {
+            // Arrange
+            var beacon = TestData.CN_Sussex_WI(_timeProviderMock.Object.UtcNow);
+            var now = _timeProviderMock.Object.UtcNow;
+
+            var telemetry = new Telemetry
+            {
+                BeaconID = beacon.BeaconID,
+                Beacon = new Beacon { ID = beacon.BeaconID, Name = beacon.Beacon.Name, BeaconRailroads = [beacon] },
+                AddressID = 84976,
+                Source = SourceEnum.EOT,
+                Moving = true,
+                CreatedAt = now,
+                LastUpdate = now
+            };
+
+            // The southbound train's pin, already at the beacon.
+            var southbound = new MapPin
+            {
+                ID = 2611094,
+                BeaconID = beacon.BeaconID,
+                SubdivisionId = beacon.SubdivisionID,
+                BeaconRailroad = beacon,
+                CreatedRailroadID = beacon.Subdivision.RailroadID,
+                CreatedAt = now.AddMinutes(-1),
+                LastUpdate = now.AddMinutes(-1),
+                Addresses =
+                [
+                    new Address { AddressID = 84976, Source = SourceEnum.HOT, CreatedAt = now.AddHours(-10), LastUpdate = now.AddMinutes(-1) },
+                    new Address { AddressID = 84976, Source = SourceEnum.EOT, CreatedAt = now.AddHours(-10), LastUpdate = now.AddMinutes(-1) },
+                    new Address { AddressID = 25535, DpuTrainID = 112, Source = SourceEnum.DPU, CreatedAt = now.AddHours(-10), LastUpdate = now.AddMinutes(-1) }
+                ]
+            };
+
+            // The northbound train's pin, updated at the beacon 20 seconds earlier.
+            var northbound = new MapPin
+            {
+                ID = 2614000,
+                BeaconID = beacon.BeaconID,
+                SubdivisionId = beacon.SubdivisionID,
+                BeaconRailroad = beacon,
+                CreatedRailroadID = beacon.Subdivision.RailroadID,
+                CreatedAt = now.AddMinutes(-3),
+                LastUpdate = now.AddSeconds(-20),
+                Addresses =
+                [
+                    new Address { AddressID = 20422, Source = SourceEnum.HOT, CreatedAt = now.AddHours(-2), LastUpdate = now.AddMinutes(-3) },
+                    new Address { AddressID = 20422, Source = SourceEnum.EOT, CreatedAt = now.AddHours(-2), LastUpdate = now.AddMinutes(-2) },
+                    new Address { AddressID = 57475, DpuTrainID = 238, Source = SourceEnum.DPU, CreatedAt = now.AddHours(-2), LastUpdate = now.AddSeconds(-20) }
+                ]
+            };
+
+            _mapPinRepositoryMock.Setup(r => r.GetAllByAddressIdAsync(84976))
+                .ReturnsAsync([southbound]);
+            _beaconRailroadServiceMock.Setup(s => s.GetByIdAsync(beacon.BeaconID, beacon.SubdivisionID))
+                .ReturnsAsync(beacon);
+            _mapPinRepositoryMock.Setup(r => r.UpsertAsync(It.Is<MapPin>(mp => mp.ID == southbound.ID), telemetry.LastUpdate))
+                .ReturnsAsync((MapPin mp, DateTime _) => mp);
+            _mapPinRepositoryMock.Setup(r => r.GetAllByBeaconAsync(beacon.BeaconID, beacon.SubdivisionID, MapPinService.TIME_THRESHOLD_MINUTES))
+                .ReturnsAsync([southbound, northbound]);
+
+            _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
+            _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
+
+            // Act
+            await _service.UpsertMapPin(telemetry);
+
+            // Assert – the northbound pin is kept and none of its addresses join the southbound pin
+            _mapPinRepositoryMock.Verify(r => r.UpsertAsync(It.Is<MapPin>(mp => mp.ID == southbound.ID), telemetry.LastUpdate), Times.AtLeastOnce);
+            _mapPinRepositoryMock.Verify(r => r.DeleteAsync(northbound.ID), Times.Never);
+            _telemetryRepositoryMock.Verify(r => r.ReassignMapPinAsync(northbound.ID, It.IsAny<int>()), Times.Never);
+            _userTrackedPinRepositoryMock.Verify(r => r.UpdateMapPinIdAsync(northbound.ID, It.IsAny<int>()), Times.Never);
+            _mapPinRepositoryMock.Verify(r => r.UpsertAsync(
+                It.Is<MapPin>(mp => mp.Addresses.Any(a => a.AddressID == 20422 || a.DpuTrainID == 238)),
+                It.IsAny<DateTime>()), Times.Never);
+        }
+
+        /// <summary>
+        /// A duplicate pin of the same train that holds an address the surviving pin already has
+        /// must not add that address a second time.
+        /// </summary>
+        [TestMethod]
+        public async Task UpsertMapPin_SingleTrackMerge_DoesNotRepeatAddresses()
+        {
+            // Arrange
+            var beacon = TestData.CN_Sussex_WI(_timeProviderMock.Object.UtcNow);
+            var now = _timeProviderMock.Object.UtcNow;
+
+            var telemetry = new Telemetry
+            {
+                BeaconID = beacon.BeaconID,
+                Beacon = new Beacon { ID = beacon.BeaconID, Name = beacon.Beacon.Name, BeaconRailroads = [beacon] },
+                AddressID = 11111,
+                Source = SourceEnum.HOT,
+                CreatedAt = now,
+                LastUpdate = now
+            };
+
+            var existingPin = new MapPin
+            {
+                ID = 50,
+                BeaconID = beacon.BeaconID,
+                SubdivisionId = beacon.SubdivisionID,
+                BeaconRailroad = beacon,
+                CreatedRailroadID = beacon.Subdivision.RailroadID,
+                CreatedAt = now.AddMinutes(-1),
+                LastUpdate = now.AddMinutes(-1),
+                Addresses =
+                [
+                    new Address { AddressID = 11111, Source = SourceEnum.HOT, CreatedAt = now.AddMinutes(-1), LastUpdate = now.AddMinutes(-1) },
+                    new Address { AddressID = 11111, Source = SourceEnum.EOT, CreatedAt = now.AddMinutes(-1), LastUpdate = now.AddMinutes(-1) }
+                ]
+            };
+
+            _mapPinRepositoryMock.Setup(r => r.UpsertAsync(It.IsAny<MapPin>(), telemetry.LastUpdate))
+                .ReturnsAsync((MapPin mp, DateTime _) => { if (mp.ID == 0) { mp.ID = 99; } return mp; });
+            _mapPinRepositoryMock.Setup(r => r.GetAllByBeaconAsync(beacon.BeaconID, beacon.SubdivisionID, MapPinService.TIME_THRESHOLD_MINUTES))
+                .ReturnsAsync(() => [existingPin]);
+            _mapPinRepositoryMock.Setup(r => r.DeleteAsync(existingPin.ID))
+                .ReturnsAsync(true);
+
+            _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
+            _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
+
+            // Act
+            await _service.UpsertMapPin(telemetry);
+
+            // Assert – merged once, with one HOT and one EOT
+            _mapPinRepositoryMock.Verify(r => r.DeleteAsync(existingPin.ID), Times.Once);
+            _mapPinRepositoryMock.Verify(r => r.UpsertAsync(
+                It.Is<MapPin>(mp =>
+                    mp.ID == 99 &&
+                    mp.Addresses.Count == 2 &&
+                    mp.Addresses.Count(a => a.Source == SourceEnum.HOT) == 1 &&
+                    mp.Addresses.Count(a => a.Source == SourceEnum.EOT) == 1),
+                telemetry.LastUpdate), Times.AtLeastOnce);
+        }
+
+        [TestMethod]
+        [DataRow(new[] { "HOT:84976", "EOT:84976", "DPU:25535:112" }, new[] { "HOT:20422", "EOT:20422", "DPU:57475:238" }, false, DisplayName = "Two complete trains")]
+        [DataRow(new[] { "EOT:84976", "DPU:25535:112" }, new[] { "DPU:57475:238" }, false, DisplayName = "Different DPU trains, one pin with an EOT")]
+        [DataRow(new[] { "HOT:84976" }, new[] { "EOT:20422" }, false, DisplayName = "HOT and EOT of different trains")]
+        [DataRow(new[] { "HOT:84976" }, new[] { "EOT:84976" }, true, DisplayName = "HOT and EOT of one train")]
+        [DataRow(new[] { "HOT:84976", "EOT:84976" }, new[] { "DPU:25535:112" }, true, DisplayName = "DPU joining its train")]
+        [DataRow(new[] { "DPU:25535:112" }, new[] { "DPU:58284:112" }, true, DisplayName = "Two DPUs of one train")]
+        public void CanBeSameTrain_ComparesHotEotAddressesAndDpuTrains(string[] first, string[] second, bool expected)
+        {
+            static MapPin Pin(string[] addresses) => new()
+            {
+                Addresses = addresses.Select(a =>
+                {
+                    var parts = a.Split(':');
+                    return new Address
+                    {
+                        Source = parts[0],
+                        AddressID = int.Parse(parts[1]),
+                        DpuTrainID = parts.Length > 2 ? int.Parse(parts[2]) : null
+                    };
+                }).ToList()
+            };
+
+            Assert.AreEqual(expected, MapPinService.CanBeSameTrain(Pin(first), Pin(second)));
+            Assert.AreEqual(expected, MapPinService.CanBeSameTrain(Pin(second), Pin(first)));
+        }
 
         private static class TestData
         {
