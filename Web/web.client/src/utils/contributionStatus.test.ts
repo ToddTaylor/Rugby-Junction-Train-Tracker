@@ -25,6 +25,8 @@ const summary = (overrides: Partial<ContributionSummary>): ContributionSummary =
   hardwareValueTotal: 0,
   hostFinderCount: 0,
   otherCount: 0,
+  exemptionCount: 0,
+  exemptionReason: null,
   lastReceivedOn: null,
   ...overrides,
 });
@@ -134,5 +136,39 @@ describe('contribution columns', () => {
     expect(describeGrant({ accessGrant: 'WhileHosting', accessUntil: null, endedOn: '2027-03-01T00:00:00Z' })).toBe('Ended 03/01/2027');
     expect(describeGrant({ accessGrant: 'UntilDate', accessUntil: '2027-12-15T00:00:00Z', endedOn: null })).toBe('12/15/2027');
     expect(describeGrant({ accessGrant: 'None', accessUntil: null, endedOn: null })).toBe('Record Only');
+  });
+});
+
+describe('exemptions', () => {
+  it('shows an exempt user as exempt, and a minor nearing review as due for review', () => {
+    expect(describeAccess(summary({ status: 'NoExpiration', exemptionReason: 'UnableToContribute' })))
+      .toEqual({ label: 'Exempt', tone: 'success' });
+    expect(describeAccess(summary({ status: 'Current', accessUntil: '2027-12-15T00:00:00Z', exemptionReason: 'Minor' })))
+      .toEqual({ label: 'Exempt to 12/15/2027', tone: 'success' });
+    expect(describeAccess(summary({ status: 'DueSoon', accessUntil: '2027-01-05T00:00:00Z', exemptionReason: 'Minor' })))
+      .toEqual({ label: 'Review 01/05/2027', tone: 'warning' });
+    expect(describeAccess(summary({ status: 'Lapsed', accessUntil: '2026-12-01T00:00:00Z', exemptionReason: 'Minor' })))
+      .toEqual({ label: 'Review Lapsed 12/01/2026', tone: 'danger' });
+  });
+
+  it('asks for a review of a minor\'s exemption in the detail line', () => {
+    expect(describeAccessDetail(summary({ status: 'Current', accessUntil: '2027-12-15T00:00:00Z', exemptionReason: 'Minor' })))
+      .toBe('Exempt (under 18) until 12/15/2027: ask by then whether they are still under 18');
+    expect(describeAccessDetail(summary({ status: 'NoExpiration', exemptionReason: 'Discretionary' })))
+      .toBe('Exempt (discretionary), with no end date');
+  });
+
+  it('keeps exempt users out of Lifetime and puts a minor due for review in Needs Attention', () => {
+    const lifetimeExempt = summary({ status: 'NoExpiration', exemptionReason: 'Discretionary' });
+    expect(matchesAccessFilter(lifetimeExempt, 'exempt')).toBe(true);
+    expect(matchesAccessFilter(lifetimeExempt, 'noExpiration')).toBe(false);
+    expect(matchesAccessFilter(summary({ status: 'NoExpiration' }), 'exempt')).toBe(false);
+    expect(matchesAccessFilter(summary({ status: 'DueSoon', exemptionReason: 'Minor' }), 'attention')).toBe(true);
+  });
+
+  it('counts exemptions and names the reason in the details column', () => {
+    expect(describeTotals(summary({ count: 1, exemptionCount: 1 }))).toBe('1 exemption');
+    expect(describeDetails({ kind: 'Exemption', paymentMethod: null, description: null, beaconName: null, exemptionReason: 'Minor' }))
+      .toBe('Under 18');
   });
 });

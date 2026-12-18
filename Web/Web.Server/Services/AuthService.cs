@@ -3,17 +3,20 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Web.Server.DTOs;
+using Web.Server.Enums;
 using Web.Server.Providers;
 using Web.Server.Repositories;
 
 namespace Web.Server.Services;
 
 /// <summary>
-/// The outcome of a send-code request. AccessLapsed is true when the address belongs to a user whose access has
+/// The outcome of a send-code request. LapseReason is set when the address belongs to a user whose access has
 /// lapsed: no code is sent, and the sign-in page says why.
 /// </summary>
-public sealed record SendCodeResult(bool Success, List<string> Errors, bool AccessLapsed = false)
+public sealed record SendCodeResult(bool Success, List<string> Errors, AccessLapseReason? LapseReason = null)
 {
+    public bool AccessLapsed => LapseReason.HasValue;
+
     public void Deconstruct(out bool success, out List<string> errors)
     {
         success = Success;
@@ -62,6 +65,36 @@ public class AuthService : IAuthService
     public const int MaxVerifyAttempts = 5;
     public const string InvalidCodeError = "That code is not valid or has expired. Check it, or request a new code.";
     public const string AccessLapsedError = "Your access to the train tracker has ended because your donation has expired.";
+    public const string MinorReviewDueError = "Your free access to the train tracker has ended because your age needs to be verified again.";
+    public const string ExemptionEndedError = "Your free access to the train tracker has ended.";
+
+    /// <summary>
+    /// The sign-in error for each reason access lapses. The controller reads the reason back from the error.
+    /// </summary>
+    private static readonly Dictionary<AccessLapseReason, string> LapseErrors = new()
+    {
+        [AccessLapseReason.DonationExpired] = AccessLapsedError,
+        [AccessLapseReason.MinorReviewDue] = MinorReviewDueError,
+        [AccessLapseReason.ExemptionEnded] = ExemptionEndedError,
+    };
+
+    public static string LapseError(AccessLapseReason reason) => LapseErrors[reason];
+
+    /// <summary>
+    /// The lapse behind a verify-code refusal, found from its errors; null when it was refused for another reason.
+    /// </summary>
+    public static AccessLapseReason? LapseReasonIn(IEnumerable<string> errors)
+    {
+        foreach (var (reason, error) in LapseErrors)
+        {
+            if (errors.Contains(error))
+            {
+                return reason;
+            }
+        }
+
+        return null;
+    }
 
     private static readonly TimeSpan SendHistoryWindow = TimeSpan.FromHours(1);
     private const int PruneThreshold = 1000;
@@ -112,10 +145,11 @@ public class AuthService : IAuthService
 
         // The owner chose to tell a lapsed user why on screen, which shows anyone who types the address that it has
         // a lapsed account. No code is sent, since signing in would be refused.
-        if (await _contributionService.IsAccessLapsedAsync(user))
+        var lapse = await _contributionService.GetAccessLapseAsync(user);
+        if (lapse.HasValue)
         {
-            _logger.LogInformation("Sign-in code not sent to user {UserId}: access has lapsed.", user.ID);
-            return new SendCodeResult(true, errors, AccessLapsed: true);
+            _logger.LogInformation("Sign-in code not sent to user {UserId}: access has lapsed ({Reason}).", user.ID, lapse.Value);
+            return new SendCodeResult(true, errors, lapse.Value);
         }
 
         var code = GenerateNumericCode(CodeLength);
@@ -203,9 +237,10 @@ public class AuthService : IAuthService
         }
 
         // A code sent before the access lapsed no longer signs the user in.
-        if (await _contributionService.IsAccessLapsedAsync(user))
+        var lapse = await _contributionService.GetAccessLapseAsync(user);
+        if (lapse.HasValue)
         {
-            errors.Add(AccessLapsedError);
+            errors.Add(LapseError(lapse.Value));
             return (false, null, errors);
         }
 

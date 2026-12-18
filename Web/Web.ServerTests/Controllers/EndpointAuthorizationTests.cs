@@ -51,7 +51,8 @@ public class EndpointAuthorizationTests
 
     [TestMethod]
     // Users and contributions: reads are guarded too, because they list every user's email address and what each
-    // user gave. Custodians may read them; only Admins may change them.
+    // user gave. Custodians may read them; only Admins may change users. Custodians may also change contributions,
+    // except those of a user an Admin has locked, which ContributionService refuses.
     [DataRow(typeof(UsersController), nameof(UsersController.GetUsers), AdminOrCustodian)]
     [DataRow(typeof(UsersController), nameof(UsersController.GetUser), AdminOrCustodian)]
     [DataRow(typeof(UsersController), nameof(UsersController.GetUserByEmail), AdminOrCustodian)]
@@ -60,9 +61,9 @@ public class EndpointAuthorizationTests
     [DataRow(typeof(UsersController), nameof(UsersController.DeleteUser), Admin)]
     [DataRow(typeof(ContributionsController), nameof(ContributionsController.GetContributions), AdminOrCustodian)]
     [DataRow(typeof(ContributionsController), nameof(ContributionsController.GetContribution), AdminOrCustodian)]
-    [DataRow(typeof(ContributionsController), nameof(ContributionsController.PostContribution), Admin)]
-    [DataRow(typeof(ContributionsController), nameof(ContributionsController.PutContribution), Admin)]
-    [DataRow(typeof(ContributionsController), nameof(ContributionsController.DeleteContribution), Admin)]
+    [DataRow(typeof(ContributionsController), nameof(ContributionsController.PostContribution), AdminOrCustodian)]
+    [DataRow(typeof(ContributionsController), nameof(ContributionsController.PutContribution), AdminOrCustodian)]
+    [DataRow(typeof(ContributionsController), nameof(ContributionsController.DeleteContribution), AdminOrCustodian)]
     [DataRow(typeof(RailroadsController), nameof(RailroadsController.PostRailroad), AdminOrCustodian)]
     [DataRow(typeof(RailroadsController), nameof(RailroadsController.PutRailroad), AdminOrCustodian)]
     [DataRow(typeof(RailroadsController), nameof(RailroadsController.DeleteRailroad), AdminOrCustodian)]

@@ -32,6 +32,8 @@ namespace Web.Server.DTOs
 
         public string? BeaconName { get; set; }
 
+        public ContributionExemptionReason? ExemptionReason { get; set; }
+
         public ContributionAccessGrant AccessGrant { get; set; }
 
         public DateTime? AccessUntil { get; set; }
@@ -67,11 +69,33 @@ namespace Web.Server.DTOs
 
         public int? BeaconID { get; set; }
 
+        /// <summary>
+        /// Required for an exemption; ignored for every other kind.
+        /// </summary>
+        public ContributionExemptionReason? ExemptionReason { get; set; }
+
         public ContributionAccessGrant AccessGrant { get; set; }
 
         public DateTime? AccessUntil { get; set; }
 
         public string? Notes { get; set; }
+    }
+
+    /// <summary>
+    /// Told to a signed-in user whose access ends within <c>ContributionService.DueSoonDays</c> days, so the map can
+    /// warn them before they are blocked.
+    /// </summary>
+    public class AccessEndingDTO
+    {
+        /// <summary>
+        /// The last day of access, UTC midnight.
+        /// </summary>
+        public DateTime EndsOn { get; set; }
+
+        /// <summary>
+        /// What runs out, which says what the user should do: donate, have their age verified, or ask to renew.
+        /// </summary>
+        public AccessLapseReason Reason { get; set; }
     }
 
     /// <summary>
@@ -107,6 +131,14 @@ namespace Web.Server.DTOs
         public int HostFinderCount { get; set; }
 
         public int OtherCount { get; set; }
+
+        public int ExemptionCount { get; set; }
+
+        /// <summary>
+        /// Set when the status (NoExpiration, Current, DueSoon or Lapsed) comes from an exemption rather than from
+        /// something the user gave: the reason of that exemption. Null otherwise.
+        /// </summary>
+        public ContributionExemptionReason? ExemptionReason { get; set; }
 
         public DateTime? LastReceivedOn { get; set; }
     }

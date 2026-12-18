@@ -1,0 +1,40 @@
+.access-ending-banner {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 10px 12px 10px 16px;
+  border-radius: 6px;
+  background: rgba(146, 64, 14, 0.95);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+
+.access-ending-banner p {
+  margin: 0;
+}
+
+.access-ending-banner-close {
+  flex: none;
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  opacity: 0.85;
+}
+
+.access-ending-banner-close:hover,
+.access-ending-banner-close:focus-visible {
+  opacity: 1;
+}

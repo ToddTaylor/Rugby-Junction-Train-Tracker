@@ -9,10 +9,14 @@ namespace Web.Server.Controllers.v1;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IUserService _userService;
+    private readonly IContributionService _contributionService;
     private readonly ILogger<AuthController> _logger;
 
-    public AuthController(IAuthService authService, ILogger<AuthController> logger)
+    public AuthController(IAuthService authService, IUserService userService, IContributionService contributionService, ILogger<AuthController> logger)
     {
+        _userService = userService;
+        _contributionService = contributionService;
         _authService = authService;
         _logger = logger;
     }
@@ -20,11 +24,20 @@ public class AuthController : ControllerBase
     /// <summary>
     /// Tells the web client whether its sign-in token is still good. AuthTokenMiddleware answers 401 before this
     /// runs when the token is invalid, expired or belongs to an inactive user, which signs the client out.
+    /// accessEnding is set when the user's access ends within ContributionService.DueSoonDays days, so the map can
+    /// warn them.
     /// </summary>
     [HttpGet("session")]
-    public IActionResult GetSession()
+    public async Task<IActionResult> GetSession()
     {
-        return Ok(new { authenticated = HttpContext.Items.ContainsKey("UserId") });
+        if (HttpContext.Items["UserId"] is not int userId)
+        {
+            return Ok(new { authenticated = false, accessEnding = (AccessEndingDTO?)null });
+        }
+
+        var user = await _userService.GetUserByIdAsync(userId);
+        var accessEnding = user == null ? null : await _contributionService.GetAccessEndingAsync(user);
+        return Ok(new { authenticated = true, accessEnding });
     }
 
     /// <summary>
@@ -53,7 +66,8 @@ public class AuthController : ControllerBase
     /// <summary>
     /// Sends a verification code to the provided email address. The answer is the same whether or not the
     /// address has an account, so it cannot be used to find out who is registered, with one exception: for a
-    /// user whose access has lapsed it says so (accessLapsed), so the sign-in page can explain why.
+    /// user whose access has lapsed it says so (accessLapsed, and why in accessLapseReason), so the sign-in page can
+    /// explain what to do.
     /// </summary>
     [HttpPost("send-code")]
     public async Task<IActionResult> SendCode([FromBody] SendCodeRequestDTO request)
@@ -63,7 +77,7 @@ public class AuthController : ControllerBase
             var result = await _authService.SendCodeAsync(request.Email);
             if (result.Success)
             {
-                return Ok(new { success = true, accessLapsed = result.AccessLapsed });
+                return Ok(new { success = true, accessLapsed = result.AccessLapsed, accessLapseReason = result.LapseReason });
             }
             return BadRequest(new { success = false, errors = result.Errors });
         }
@@ -87,7 +101,8 @@ public class AuthController : ControllerBase
             {
                 return Ok(new { success, token = result.Token, expiresUtc = result.ExpiresUtc, roles = result.Roles, userId = result.UserId });
             }
-            return BadRequest(new { success, errors, accessLapsed = errors.Contains(AuthService.AccessLapsedError) });
+            var lapse = AuthService.LapseReasonIn(errors);
+            return BadRequest(new { success, errors, accessLapsed = lapse.HasValue, accessLapseReason = lapse });
         }
         catch (Exception ex)
         {

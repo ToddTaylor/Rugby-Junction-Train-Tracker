@@ -204,6 +204,10 @@ namespace Web.Server.Data
                 .HasConversion(new EnumToStringConverter<ContributionAccessGrant>());
 
             modelBuilder.Entity<Contribution>()
+                .Property(c => c.ExemptionReason)
+                .HasConversion(new EnumToStringConverter<ContributionExemptionReason>());
+
+            modelBuilder.Entity<Contribution>()
                 .Property(c => c.ReceivedOn)
                 .HasConversion(Converters.UtcDateTimeConverter);
 

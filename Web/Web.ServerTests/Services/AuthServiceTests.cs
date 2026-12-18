@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Web.Server.Entities;
+using Web.Server.Enums;
 using Web.Server.Providers;
 using Web.Server.Repositories;
 using Web.Server.Services;
@@ -46,12 +47,13 @@ public class AuthServiceTests
     public async Task SendCode_LapsedUser_SaysSo_AndSendsNoCode()
     {
         var svc = CreateService(registered: true);
-        _contributionService.Setup(c => c.IsAccessLapsedAsync(It.Is<User>(u => u.ID == 7))).ReturnsAsync(true);
+        _contributionService.Setup(c => c.GetAccessLapseAsync(It.Is<User>(u => u.ID == 7))).ReturnsAsync(AccessLapseReason.MinorReviewDue);
 
         var result = await svc.SendCodeAsync(_email);
 
         Assert.IsTrue(result.Success);
         Assert.IsTrue(result.AccessLapsed);
+        Assert.AreEqual(AccessLapseReason.MinorReviewDue, result.LapseReason);
         _emailService.Verify(e => e.SendVerificationCodeAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
@@ -70,13 +72,24 @@ public class AuthServiceTests
     {
         var svc = CreateService(registered: true);
         await svc.SendCodeAsync(_email);
-        _contributionService.Setup(c => c.IsAccessLapsedAsync(It.IsAny<User>())).ReturnsAsync(true);
+        _contributionService.Setup(c => c.GetAccessLapseAsync(It.IsAny<User>())).ReturnsAsync(AccessLapseReason.DonationExpired);
 
         var (success, result, errors) = await svc.VerifyCodeAsync(_email, _sentCode!, false);
 
         Assert.IsFalse(success);
         Assert.IsNull(result);
         CollectionAssert.Contains(errors, AuthService.AccessLapsedError);
+        Assert.AreEqual(AccessLapseReason.DonationExpired, AuthService.LapseReasonIn(errors));
+    }
+
+    [TestMethod]
+    [DataRow(AccessLapseReason.DonationExpired)]
+    [DataRow(AccessLapseReason.MinorReviewDue)]
+    [DataRow(AccessLapseReason.ExemptionEnded)]
+    public void LapseReasonIn_ReadsBackTheReasonOfEachLapseError(AccessLapseReason reason)
+    {
+        Assert.AreEqual(reason, AuthService.LapseReasonIn(["Something else", AuthService.LapseError(reason)]));
+        Assert.IsNull(AuthService.LapseReasonIn([AuthService.InvalidCodeError]));
     }
 
     [TestMethod]

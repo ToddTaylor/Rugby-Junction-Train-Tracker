@@ -9,7 +9,10 @@ namespace Web.Server.Services
     /// <summary>
     /// Records what users give to keep the train tracker running and works out how long their access lasts.
     /// A user whose access has Lapsed is refused sign-in (AuthService, AuthTokenMiddleware) until a new contribution
-    /// is recorded; IsActive is not changed. Admins and Custodians are exempt.
+    /// is recorded; IsActive is not changed. Admins and Custodians are exempt. Admins and Custodians may record,
+    /// change and delete contributions, except that a Custodian may not touch those of a user an Admin has locked
+    /// (User.ContributionsLocked) or of a deleted user. Other users can be given an exemption,
+    /// which is recorded and gives access like a contribution.
     /// </summary>
     public class ContributionService : IContributionService
     {
@@ -51,6 +54,12 @@ namespace Web.Server.Services
                 return ContributionSaveResult.Invalid(["User not found."]);
             }
 
+            var refusal = ChangeRefusal(recordedBy, user);
+            if (refusal != null)
+            {
+                return ContributionSaveResult.Refused(refusal);
+            }
+
             var contribution = new Contribution { UserID = user.ID };
             var errors = await ApplyAsync(contribution, input, user, recordedBy);
             if (errors.Count > 0)
@@ -69,6 +78,12 @@ namespace Web.Server.Services
                 return ContributionSaveResult.Missing("Contribution not found.");
             }
 
+            var refusal = ChangeRefusal(recordedBy, existing.User);
+            if (refusal != null)
+            {
+                return ContributionSaveResult.Refused(refusal);
+            }
+
             var errors = await ApplyAsync(existing, input, existing.User, recordedBy);
             if (errors.Count > 0)
             {
@@ -81,7 +96,53 @@ namespace Web.Server.Services
                 : ContributionSaveResult.Saved(saved);
         }
 
-        public Task<bool> DeleteAsync(int id) => _repository.DeleteAsync(id);
+        public async Task<ContributionSaveResult> DeleteAsync(int id, User actor)
+        {
+            var existing = await _repository.GetByIdAsync(id);
+            if (existing == null)
+            {
+                return ContributionSaveResult.Missing("Contribution not found.");
+            }
+
+            var refusal = ChangeRefusal(actor, existing.User);
+            if (refusal != null)
+            {
+                return ContributionSaveResult.Refused(refusal);
+            }
+
+            return await _repository.DeleteAsync(id)
+                ? ContributionSaveResult.Saved(existing)
+                : ContributionSaveResult.Missing("Contribution not found.");
+        }
+
+        public const string LockedRefusal = "An Admin has locked this user's contributions. Ask an Admin to change them.";
+        public const string DeletedUserRefusal = "Only an Admin can change the contributions of a deleted user.";
+        public const string NoPermissionRefusal = "You do not have permission to do this.";
+
+        /// <summary>
+        /// Why <paramref name="actor"/> may not add, change or delete the contributions of <paramref name="contributor"/>
+        /// (null once that user is deleted), or null when they may. Admins always may. Custodians may, unless an Admin
+        /// locked that user's contributions or the user was deleted.
+        /// </summary>
+        public static string? ChangeRefusal(User actor, User? contributor)
+        {
+            if (ServerSupportUsers.HasRole(actor, RoleNames.Admin))
+            {
+                return null;
+            }
+
+            if (!ServerSupportUsers.HasRole(actor, RoleNames.Custodian))
+            {
+                return NoPermissionRefusal;
+            }
+
+            if (contributor == null)
+            {
+                return DeletedUserRefusal;
+            }
+
+            return contributor.ContributionsLocked ? LockedRefusal : null;
+        }
 
         public async Task<Dictionary<int, ContributionSummaryDTO>> GetSummariesAsync(IEnumerable<User> users)
         {
@@ -100,15 +161,49 @@ namespace Web.Server.Services
             return SummarizeForUser(user, await _repository.GetByUserIdAsync(user.ID), Today());
         }
 
-        public async Task<bool> IsAccessLapsedAsync(User user)
+        public async Task<AccessLapseReason?> GetAccessLapseAsync(User user)
         {
             if (IsExempt(user))
             {
-                return false;
+                return null;
             }
 
-            return (await GetSummaryAsync(user)).Status == ContributionAccessStatus.Lapsed;
+            return LapseReason(await GetSummaryAsync(user));
         }
+
+        public async Task<AccessEndingDTO?> GetAccessEndingAsync(User user)
+        {
+            if (IsExempt(user))
+            {
+                return null;
+            }
+
+            return AccessEnding(await GetSummaryAsync(user));
+        }
+
+        /// <summary>
+        /// Why a summary is Lapsed, from what gave the access that ran out; null when it is not Lapsed.
+        /// </summary>
+        public static AccessLapseReason? LapseReason(ContributionSummaryDTO summary) =>
+            summary.Status == ContributionAccessStatus.Lapsed ? ReasonFor(summary) : null;
+
+        /// <summary>
+        /// When and why a DueSoon summary's access ends; null for any other status.
+        /// </summary>
+        public static AccessEndingDTO? AccessEnding(ContributionSummaryDTO summary) =>
+            summary.Status == ContributionAccessStatus.DueSoon && summary.AccessUntil.HasValue
+                ? new AccessEndingDTO { EndsOn = summary.AccessUntil.Value, Reason = ReasonFor(summary) }
+                : null;
+
+        /// <summary>
+        /// What the access in a summary depends on: an under-18 exemption's review, another exemption, or a donation.
+        /// </summary>
+        private static AccessLapseReason ReasonFor(ContributionSummaryDTO summary) => summary.ExemptionReason switch
+        {
+            ContributionExemptionReason.Minor => AccessLapseReason.MinorReviewDue,
+            null => AccessLapseReason.DonationExpired,
+            _ => AccessLapseReason.ExemptionEnded,
+        };
 
         /// <summary>
         /// Admins and Custodians run the tracker, so they need no contribution for access.
@@ -128,6 +223,7 @@ namespace Web.Server.Services
                 summary.AccessUntil = null;
                 summary.HostedBeaconName = null;
                 summary.HostingSince = null;
+                summary.ExemptionReason = null;
             }
 
             return summary;
@@ -137,7 +233,8 @@ namespace Web.Server.Services
         /// Works out a user's access from their contributions. The best grant wins, in this order: hosting a beacon
         /// in service, no expiration, an end date still to come (Current, then DueSoon), hosting a beacon that is
         /// disabled or removed, an end date that has passed (Lapsed), and finally None. A beacon host whose hosting
-        /// has ended counts as access until the day it ended.
+        /// has ended counts as access until the day it ended. An exemption counts like any other grant; when the status
+        /// comes from one, <c>ExemptionReason</c> says why the user is exempt.
         /// </summary>
         public static ContributionSummaryDTO Summarize(IEnumerable<Contribution> contributions, DateTime todayUtc)
         {
@@ -152,6 +249,7 @@ namespace Web.Server.Services
                 HardwareValueTotal = list.Where(c => c.Kind == ContributionKind.Hardware).Sum(c => c.Amount ?? 0),
                 HostFinderCount = list.Count(c => c.Kind == ContributionKind.HostFinder),
                 OtherCount = list.Count(c => c.Kind == ContributionKind.Other),
+                ExemptionCount = list.Count(c => c.Kind == ContributionKind.Exemption),
                 LastReceivedOn = list.Count > 0 ? list.Max(c => c.ReceivedOn) : null,
                 Status = ContributionAccessStatus.None,
             };
@@ -172,22 +270,27 @@ namespace Web.Server.Services
                 return summary;
             }
 
-            if (list.Any(c => c.AccessGrant == ContributionAccessGrant.NoExpiration))
+            var lifetime = list.Where(c => c.AccessGrant == ContributionAccessGrant.NoExpiration).ToList();
+            if (lifetime.Count > 0)
             {
                 summary.Status = ContributionAccessStatus.NoExpiration;
+                summary.ExemptionReason = ExemptionBehind(lifetime);
                 return summary;
             }
 
-            var endDates = list
-                .Select(EffectiveAccessUntil)
-                .Where(d => d.HasValue)
-                .Select(d => d!.Value.Date)
+            var withEndDates = list
+                .Select(c => (Contribution: c, Until: EffectiveAccessUntil(c)?.Date))
+                .Where(x => x.Until.HasValue)
                 .ToList();
-            DateTime? lastDay = endDates.Count > 0 ? endDates.Max() : null;
+            DateTime? lastDay = withEndDates.Count > 0 ? withEndDates.Max(x => x.Until!.Value) : null;
+            var exemptionBehindLastDay = lastDay.HasValue
+                ? ExemptionBehind(withEndDates.Where(x => x.Until == lastDay).Select(x => x.Contribution))
+                : null;
 
             if (lastDay.HasValue && lastDay.Value >= today)
             {
                 summary.AccessUntil = lastDay;
+                summary.ExemptionReason = exemptionBehindLastDay;
                 summary.Status = (lastDay.Value - today).TotalDays <= DueSoonDays
                     ? ContributionAccessStatus.DueSoon
                     : ContributionAccessStatus.Current;
@@ -207,9 +310,26 @@ namespace Web.Server.Services
             {
                 summary.AccessUntil = lastDay;
                 summary.Status = ContributionAccessStatus.Lapsed;
+                summary.ExemptionReason = exemptionBehindLastDay;
             }
 
             return summary;
+        }
+
+        /// <summary>
+        /// The reason of the exemption behind a status, when only exemptions give it: something the user gave wins,
+        /// so a user with a lifetime host finder and an exemption is shown as Lifetime, not Exempt. The latest
+        /// exemption wins among exemptions.
+        /// </summary>
+        private static ContributionExemptionReason? ExemptionBehind(IEnumerable<Contribution> granting)
+        {
+            var list = granting.ToList();
+            if (list.Any(c => c.Kind != ContributionKind.Exemption))
+            {
+                return null;
+            }
+
+            return list.OrderByDescending(c => c.ReceivedOn).FirstOrDefault()?.ExemptionReason;
         }
 
         /// <summary>
@@ -255,11 +375,15 @@ namespace Web.Server.Services
                 ? ToUtcDate(input.AccessUntil.Value)
                 : (DateTime?)null;
 
-            var amount = kind is ContributionKind.HostFinder or ContributionKind.BeaconHost ? null : input.Amount;
+            var amount = kind is ContributionKind.HostFinder or ContributionKind.BeaconHost or ContributionKind.Exemption ? null : input.Amount;
             var paymentMethod = kind == ContributionKind.Money ? Clean(input.PaymentMethod) : null;
             var beaconId = kind is ContributionKind.HostFinder or ContributionKind.BeaconHost ? input.BeaconID : null;
-            // For host finders and beacon hosts the beacon says where the host is, so there is no description.
-            var description = kind is ContributionKind.HostFinder or ContributionKind.BeaconHost ? null : Clean(input.Description);
+            // For host finders and beacon hosts the beacon says where the host is, and an exemption's reason says why
+            // it was given, so they have no description.
+            var description = kind is ContributionKind.HostFinder or ContributionKind.BeaconHost or ContributionKind.Exemption
+                ? null
+                : Clean(input.Description);
+            var exemptionReason = kind == ContributionKind.Exemption ? input.ExemptionReason : null;
             var notes = Clean(input.Notes);
 
             switch (kind)
@@ -296,6 +420,28 @@ namespace Web.Server.Services
                     if (description == null)
                     {
                         errors.Add("Describe the contribution.");
+                    }
+                    break;
+                case ContributionKind.Exemption:
+                    if (exemptionReason == null || !Enum.IsDefined(exemptionReason.Value))
+                    {
+                        errors.Add("Choose why the user is exempt.");
+                    }
+                    if (input.AccessGrant is not (ContributionAccessGrant.UntilDate or ContributionAccessGrant.NoExpiration))
+                    {
+                        errors.Add("An exemption must give access: choose Until or Lifetime.");
+                    }
+                    else if (exemptionReason == ContributionExemptionReason.Minor)
+                    {
+                        // No birth date is kept, so an Admin must ask again at least once a year.
+                        if (input.AccessGrant != ContributionAccessGrant.UntilDate)
+                        {
+                            errors.Add("An under-18 exemption must be reviewed: choose an Until date.");
+                        }
+                        else if (accessUntil.HasValue && input.ReceivedOn != default && accessUntil.Value > MinorReviewDue(receivedOn))
+                        {
+                            errors.Add("An under-18 exemption must be reviewed within a year of the date granted.");
+                        }
                     }
                     break;
             }
@@ -355,6 +501,7 @@ namespace Web.Server.Services
             target.PaymentMethod = paymentMethod;
             target.Description = description;
             target.BeaconID = beaconId;
+            target.ExemptionReason = exemptionReason;
             target.AccessGrant = input.AccessGrant;
             target.AccessUntil = accessUntil;
             target.Notes = notes;
@@ -367,6 +514,12 @@ namespace Web.Server.Services
 
             return errors;
         }
+
+        /// <summary>
+        /// The latest day an under-18 exemption granted on <paramref name="grantedOn"/> may last: one year later,
+        /// Feb 29 becoming Feb 28, as the form's default does.
+        /// </summary>
+        public static DateTime MinorReviewDue(DateTime grantedOn) => grantedOn.Date.AddYears(1);
 
         private DateTime Today() => _timeProvider.UtcNow.Date;
 

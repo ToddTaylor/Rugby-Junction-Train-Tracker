@@ -10,6 +10,11 @@
 
         public required bool IsActive { get; set; }
 
+        /// <summary>
+        /// Custodians may not add, change or delete this user's contributions. Only Admins can set it.
+        /// </summary>
+        public bool ContributionsLocked { get; set; }
+
         // Add this property to assign roles by name
         public List<string> Roles { get; set; } = new();
 
@@ -25,12 +30,13 @@
                    LastName == other.LastName &&
                    Email == other.Email &&
                    IsActive == other.IsActive &&
+                   ContributionsLocked == other.ContributionsLocked &&
                    EqualityComparer<List<string>>.Default.Equals(Roles, other.Roles);
         }
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(FirstName, LastName, Email, IsActive, Roles);
+            return HashCode.Combine(FirstName, LastName, Email, IsActive, ContributionsLocked, Roles);
         }
 
         public static bool operator ==(CreateUserDTO? left, CreateUserDTO? right)

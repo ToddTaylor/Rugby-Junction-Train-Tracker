@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clearAccessLapsedNotice, hasAccessLapsedNotice, isAccessLapsedBody, rememberAccessLapsed } from './accessLapsed';
+import {
+  ACCESS_LAPSED_NOTICES,
+  accessLapsedNotice,
+  clearAccessLapsedNotice,
+  hasAccessLapsedNotice,
+  isAccessLapsedBody,
+  lapseReasonOf,
+  rememberAccessLapsed,
+} from './accessLapsed';
 import { fetchWithAuth } from './fetchWithAuth';
 
 function stubStorage() {
@@ -32,6 +40,26 @@ describe('access lapsed notice', () => {
     expect(isAccessLapsedBody({ accessLapsed: 'true' })).toBe(false);
     expect(isAccessLapsedBody(null)).toBe(false);
   });
+
+  it('remembers why access lapsed, and reads a notice stored before reasons as an expired donation', () => {
+    stubStorage();
+    rememberAccessLapsed('MinorReviewDue');
+    expect(accessLapsedNotice()).toBe('MinorReviewDue');
+    sessionStorage.setItem('rjtt_access_lapsed', '1');
+    expect(accessLapsedNotice()).toBe('DonationExpired');
+  });
+
+  it('reads the server\'s reason, and treats a missing or unknown one as an expired donation', () => {
+    expect(lapseReasonOf({ accessLapsed: true, accessLapseReason: 'MinorReviewDue' })).toBe('MinorReviewDue');
+    expect(lapseReasonOf({ accessLapsed: true, accessLapseReason: 'Something' })).toBe('DonationExpired');
+    expect(lapseReasonOf({ accessLapsed: true })).toBe('DonationExpired');
+  });
+
+  it('asks a minor to have their age verified rather than to donate', () => {
+    const text = ACCESS_LAPSED_NOTICES.MinorReviewDue.paragraphs.join(' ');
+    expect(text).toContain('have your age verified for another year of free access');
+    expect(text).not.toContain('donation');
+  });
 });
 
 describe('fetchWithAuth', () => {
@@ -45,6 +73,17 @@ describe('fetchWithAuth', () => {
 
     expect(hasAccessLapsedNotice()).toBe(true);
     expect(location.href).toBe('/login?blocked=1');
+  });
+
+  it('remembers the reason the server gave', async () => {
+    stubStorage();
+    vi.stubGlobal('window', { location: { href: '' } });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ accessLapsed: true, accessLapseReason: 'MinorReviewDue' }), { status: 401 })));
+
+    await fetchWithAuth('/api/v1/auth/session');
+
+    expect(accessLapsedNotice()).toBe('MinorReviewDue');
   });
 
   it('does not show the notice for any other sign-out', async () => {

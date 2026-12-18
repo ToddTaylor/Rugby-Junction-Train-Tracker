@@ -100,6 +100,19 @@
   border-radius: 6px;
 }
 
+.contributions-summary > :first-child {
+  min-width: 0;
+}
+
+.contributions-summary > button {
+  flex: none;
+}
+
+/* The longer access lines, such as a lapsed exemption's, wrap here instead of running out of the panel. */
+.contributions-summary-access .access-label {
+  white-space: normal;
+}
+
 .contributions-summary-access {
   font-size: 1rem;
   font-weight: 600;
@@ -290,4 +303,19 @@
 .deleted-user-tag {
   color: var(--admin-text-secondary);
   font-style: italic;
+}
+
+.access-lock {
+  margin-right: 0.35rem;
+  font-size: 0.85em;
+}
+
+.contributions-lock-notice {
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 6px;
+  background: var(--admin-bg-surface-alt);
+  color: var(--admin-text-secondary);
+  font-size: 0.9rem;
 }

@@ -8,8 +8,9 @@ using Web.Server.Services;
 namespace Web.Server.Controllers.v1
 {
     /// <summary>
-    /// What users give to keep the train tracker running. Admins and Custodians may see every contribution; only
-    /// Admins may record, change or delete one. The rules are in ContributionService.
+    /// What users give to keep the train tracker running. Admins and Custodians may see, record, change and delete
+    /// contributions, except that a Custodian may not change those of a user an Admin has locked, or of a deleted
+    /// user (403). The rules are in ContributionService.
     /// </summary>
     [Route("api/v1/[controller]")]
     [ApiController]
@@ -54,7 +55,7 @@ namespace Web.Server.Controllers.v1
 
         // POST: api/v1/Contributions
         [HttpPost]
-        [RequireRole(RoleNames.Admin)]
+        [RequireRole(RoleNames.Admin, RoleNames.Custodian)]
         public async Task<ActionResult> PostContribution(SaveContributionDTO input)
         {
             var actor = RequireRoleAttribute.GetCurrentUser(HttpContext);
@@ -64,6 +65,11 @@ namespace Web.Server.Controllers.v1
             }
 
             var result = await _contributionService.CreateAsync(input, actor);
+            if (result.Forbidden)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new MessageEnvelope<ContributionDTO?>(null, [.. result.Errors]));
+            }
+
             if (result.Contribution == null)
             {
                 return BadRequest(new MessageEnvelope<ContributionDTO?>(null, [.. result.Errors]));
@@ -76,7 +82,7 @@ namespace Web.Server.Controllers.v1
 
         // PUT: api/v1/Contributions/5
         [HttpPut("{id}")]
-        [RequireRole(RoleNames.Admin)]
+        [RequireRole(RoleNames.Admin, RoleNames.Custodian)]
         public async Task<ActionResult> PutContribution(int id, SaveContributionDTO input)
         {
             var actor = RequireRoleAttribute.GetCurrentUser(HttpContext);
@@ -91,6 +97,11 @@ namespace Web.Server.Controllers.v1
                 return NotFound(new MessageEnvelope<ContributionDTO?>(null, [.. result.Errors]));
             }
 
+            if (result.Forbidden)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new MessageEnvelope<ContributionDTO?>(null, [.. result.Errors]));
+            }
+
             if (result.Contribution == null)
             {
                 return BadRequest(new MessageEnvelope<ContributionDTO?>(null, [.. result.Errors]));
@@ -102,16 +113,27 @@ namespace Web.Server.Controllers.v1
 
         // DELETE: api/v1/Contributions/5
         [HttpDelete("{id}")]
-        [RequireRole(RoleNames.Admin)]
+        [RequireRole(RoleNames.Admin, RoleNames.Custodian)]
         public async Task<IActionResult> DeleteContribution(int id)
         {
-            if (!await _contributionService.DeleteAsync(id))
+            var actor = RequireRoleAttribute.GetCurrentUser(HttpContext);
+            if (actor == null)
             {
-                return NotFound(new MessageEnvelope<ContributionDTO?>(null, ["Contribution not found."]));
+                return StatusCode(StatusCodes.Status403Forbidden, new MessageEnvelope<ContributionDTO?>(null, ["You do not have permission to do this."]));
             }
 
-            var actor = RequireRoleAttribute.GetCurrentUser(HttpContext);
-            _logger.LogInformation("User {ActorId} deleted contribution {ContributionId}.", actor?.ID, id);
+            var result = await _contributionService.DeleteAsync(id, actor);
+            if (result.NotFound)
+            {
+                return NotFound(new MessageEnvelope<ContributionDTO?>(null, [.. result.Errors]));
+            }
+
+            if (result.Forbidden)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new MessageEnvelope<ContributionDTO?>(null, [.. result.Errors]));
+            }
+
+            _logger.LogInformation("User {ActorId} deleted contribution {ContributionId}.", actor.ID, id);
             return NoContent();
         }
     }
