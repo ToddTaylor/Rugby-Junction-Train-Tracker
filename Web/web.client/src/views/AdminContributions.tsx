@@ -134,7 +134,7 @@ const AdminContributions: React.FC = () => {
         title="Contributions"
         description={isAdmin
           ? 'Every contribution received, newest first. Add contributions from Edit User on the Users page.'
-          : 'Every contribution received, newest first. Click a row to see that user.'}
+          : 'Every contribution received, newest first. Click a row to see that user and change their contributions, unless an Admin has locked them.'}
       />
 
       {error && <div className="error-message">{error}</div>}

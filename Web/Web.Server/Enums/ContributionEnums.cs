@@ -31,7 +31,36 @@ namespace Web.Server.Enums
         /// <summary>
         /// Any other kind of help.
         /// </summary>
-        Other
+        Other,
+
+        /// <summary>
+        /// Not a contribution: the user is excused from contributing, for the reason in
+        /// <c>Contribution.ExemptionReason</c>. It gives access like a contribution does.
+        /// </summary>
+        Exemption
+    }
+
+    /// <summary>
+    /// Why a user is excused from contributing. Only the reason is kept: never a birth date or other detail behind it.
+    /// </summary>
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public enum ContributionExemptionReason
+    {
+        /// <summary>
+        /// Under 18. The tracker does not ask for a birth date, so the exemption must be reviewed within a year:
+        /// an Admin asks the user whether they are still a minor and able to contribute.
+        /// </summary>
+        Minor,
+
+        /// <summary>
+        /// Unable to contribute, such as a user with no source of income.
+        /// </summary>
+        UnableToContribute,
+
+        /// <summary>
+        /// An Admin or Custodian chose to excuse the user, such as a friend of the tracker.
+        /// </summary>
+        Discretionary
     }
 
     /// <summary>
@@ -59,6 +88,28 @@ namespace Web.Server.Enums
         /// Beacon hosts only: access lasts while the beacon is in service and hosting has not ended.
         /// </summary>
         WhileHosting
+    }
+
+    /// <summary>
+    /// Why a user's access lapsed, or is about to, so the app can say what to do next.
+    /// </summary>
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public enum AccessLapseReason
+    {
+        /// <summary>
+        /// The last donation or other contribution ran out: the user is asked to consider a new donation.
+        /// </summary>
+        DonationExpired,
+
+        /// <summary>
+        /// An under-18 exemption was not reviewed within its year: the user is asked to have their age verified again.
+        /// </summary>
+        MinorReviewDue,
+
+        /// <summary>
+        /// Any other exemption reached its end date: the user is asked to contact the team.
+        /// </summary>
+        ExemptionEnded
     }
 
     /// <summary>
@@ -103,7 +154,9 @@ namespace Web.Server.Enums
         HostBeaconDisabled,
 
         /// <summary>
-        /// Admins and Custodians run the tracker and need no contribution for access.
+        /// Admins and Custodians run the tracker and need no contribution for access. A user with an exemption
+        /// contribution is not given this status: their exemption sets access like any other grant, and
+        /// <c>ContributionSummaryDTO.ExemptionReason</c> says that it did.
         /// </summary>
         Exempt
     }

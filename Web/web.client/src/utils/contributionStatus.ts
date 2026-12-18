@@ -2,6 +2,7 @@ import {
   Contribution,
   ContributionAccessGrant,
   ContributionAccessStatus,
+  ContributionExemptionReason,
   ContributionKind,
   ContributionSummary,
 } from '../types/Contribution';
@@ -12,9 +13,25 @@ export const CONTRIBUTION_KIND_LABELS: Record<ContributionKind, string> = {
   HostFinder: 'Beacon Host Finder',
   BeaconHost: 'Beacon Host',
   Other: 'Other',
+  Exemption: 'Exempt',
 };
 
-export const CONTRIBUTION_KINDS: readonly ContributionKind[] = ['Money', 'Hardware', 'HostFinder', 'BeaconHost', 'Other'];
+export const CONTRIBUTION_KINDS: readonly ContributionKind[] = ['Money', 'Hardware', 'HostFinder', 'BeaconHost', 'Other', 'Exemption'];
+
+export const EXEMPTION_REASON_LABELS: Record<ContributionExemptionReason, string> = {
+  Minor: 'Under 18',
+  UnableToContribute: 'Unable to Contribute',
+  Discretionary: 'Discretionary',
+};
+
+export const EXEMPTION_REASONS: readonly ContributionExemptionReason[] = ['Minor', 'UnableToContribute', 'Discretionary'];
+
+/** What each reason covers, shown under the choices in the form. */
+export const EXEMPTION_REASON_HINTS: Record<ContributionExemptionReason, string> = {
+  Minor: 'Do not record a birth date. Review within a year: ask whether they are still under 18 and able to contribute.',
+  UnableToContribute: 'Such as a user with no source of income.',
+  Discretionary: 'Excused by choice, such as a friend of the tracker. Say why in Notes.',
+};
 
 export const PAYMENT_METHODS: readonly string[] = ['PayPal', 'Venmo', 'Check', 'Cash', 'Other'];
 
@@ -22,7 +39,7 @@ export const PAYMENT_METHODS: readonly string[] = ['PayPal', 'Venmo', 'Check', '
 export type AccessTone = 'success' | 'warning' | 'danger' | 'muted';
 
 /** Access filter choices on the Users page. */
-export type AccessFilter = 'all' | 'attention' | 'none' | 'hosting' | 'noExpiration';
+export type AccessFilter = 'all' | 'attention' | 'none' | 'hosting' | 'noExpiration' | 'exempt';
 
 export const ACCESS_FILTER_LABELS: Record<AccessFilter, string> = {
   all: 'All',
@@ -30,6 +47,7 @@ export const ACCESS_FILTER_LABELS: Record<AccessFilter, string> = {
   none: 'No Contribution',
   hosting: 'Hosting',
   noExpiration: 'Lifetime',
+  exempt: 'Exempt',
 };
 
 /**
@@ -93,6 +111,19 @@ export function formatMoney(amount: number | null | undefined): string {
 export function describeAccess(summary: ContributionSummary | null | undefined): { label: string; tone: AccessTone } {
   const status: ContributionAccessStatus = summary?.status ?? 'None';
 
+  if (summary?.exemptionReason) {
+    switch (status) {
+      case 'NoExpiration':
+        return { label: 'Exempt', tone: 'success' };
+      case 'Current':
+        return { label: `Exempt to ${formatDay(summary.accessUntil)}`, tone: 'success' };
+      case 'DueSoon':
+        return { label: `Review ${formatDay(summary.accessUntil)}`, tone: 'warning' };
+      case 'Lapsed':
+        return { label: `Review Lapsed ${formatDay(summary.accessUntil)}`, tone: 'danger' };
+    }
+  }
+
   switch (status) {
     case 'Exempt':
       return { label: 'Not Required', tone: 'muted' };
@@ -119,6 +150,22 @@ export function describeAccessDetail(summary: ContributionSummary | null | undef
   const status = summary?.status ?? 'None';
   const beacon = summary?.hostedBeaconName ? `${summary.hostedBeaconName} beacon` : 'a removed beacon';
   const since = summary?.hostingSince ? `, since ${formatDay(summary.hostingSince)}` : '';
+
+  if (summary?.exemptionReason) {
+    const reason = EXEMPTION_REASON_LABELS[summary.exemptionReason].toLowerCase();
+    const until = formatDay(summary.accessUntil);
+    switch (status) {
+      case 'NoExpiration':
+        return `Exempt (${reason}), with no end date`;
+      case 'Current':
+      case 'DueSoon':
+        return summary.exemptionReason === 'Minor'
+          ? `Exempt (${reason}) until ${until}: ask by then whether they are still under 18`
+          : `Exempt (${reason}) until ${until}`;
+      case 'Lapsed':
+        return `Exemption (${reason}) ended ${until}: sign-in is blocked until it is renewed`;
+    }
+  }
 
   switch (status) {
     case 'Exempt':
@@ -158,6 +205,9 @@ export function describeTotals(summary: ContributionSummary | null | undefined):
   if (summary.otherCount > 0) {
     parts.push(`${summary.otherCount} other`);
   }
+  if (summary.exemptionCount > 0) {
+    parts.push(`${summary.exemptionCount} ${summary.exemptionCount === 1 ? 'exemption' : 'exemptions'}`);
+  }
 
   return parts.length > 0 ? parts.join(' · ') : `${summary.count} ${summary.count === 1 ? 'contribution' : 'contributions'}`;
 }
@@ -174,7 +224,9 @@ export function matchesAccessFilter(summary: ContributionSummary | null | undefi
     case 'hosting':
       return status === 'Hosting' || status === 'HostBeaconDisabled';
     case 'noExpiration':
-      return status === 'NoExpiration';
+      return status === 'NoExpiration' && !summary?.exemptionReason;
+    case 'exempt':
+      return !!summary?.exemptionReason;
     default:
       return true;
   }
@@ -195,7 +247,13 @@ export function beaconLabel(beacon: { name: string; state?: string | null }): st
 }
 
 /** The details column: payment method for money, the beacon for hosts, otherwise what was given. */
-export function describeDetails(contribution: Pick<Contribution, 'kind' | 'paymentMethod' | 'description' | 'beaconName'>): string {
+export function describeDetails(
+  contribution: Pick<Contribution, 'kind' | 'paymentMethod' | 'description' | 'beaconName'> & Partial<Pick<Contribution, 'exemptionReason'>>,
+): string {
+  if (contribution.kind === 'Exemption') {
+    return contribution.exemptionReason ? EXEMPTION_REASON_LABELS[contribution.exemptionReason] : '';
+  }
+
   if (contribution.kind === 'HostFinder' || contribution.kind === 'BeaconHost') {
     return contribution.beaconName ? `${contribution.beaconName} beacon` : 'Beacon removed';
   }

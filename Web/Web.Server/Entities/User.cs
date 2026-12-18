@@ -20,6 +20,11 @@ namespace Web.Server.Entities
 
         public bool IsActive { get; set; }
 
+        /// <summary>
+        /// Set by an Admin so that Custodians can see this user's contributions but not add, change or delete them.
+        /// </summary>
+        public bool ContributionsLocked { get; set; }
+
 
     public DateTime? LastLogin { get; set; }
 

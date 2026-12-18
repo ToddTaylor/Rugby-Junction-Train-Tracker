@@ -39,6 +39,8 @@ import { DEFAULT_SELECTED_OWNERS, isTrackSelected, summarizeOwners } from '../ut
 import { getPassengerMapPins } from '../api/passengerMapPins';
 import { checkSession } from '../api/auth';
 import LiveStatusBanner from '../components/LiveStatusBanner';
+import AccessEndingBanner from '../components/AccessEndingBanner';
+import { AccessEnding } from '../utils/accessEnding';
 import { findMapPinForTrackedPin, sameTrackedPins, trackedPinNeedsRefresh, visibleTrackedPins } from '../utils/trackingDisplay';
 
 const ICON_CACHE_BUSTER = import.meta.env.VITE_APP_VERSION
@@ -104,9 +106,11 @@ function MapViewListener({ onZoomChange, onCenterChange }: {
 }
 
 const RailMap: React.FC = () => {
-        // On mount, sign out a user whose token is no longer good, for example after being deactivated.
+        // On mount, sign out a user whose token is no longer good, for example after being deactivated, and warn a
+        // user whose access ends within a month.
+        const [accessEnding, setAccessEnding] = useState<AccessEnding | null>(null);
         useEffect(() => {
-            checkSession();
+            checkSession().then(setAccessEnding);
         }, []);
     // Use cached location and zoom if available, else fallbackCenter and default zoom
     const savedMapState = JSON.parse(localStorage.getItem('mapState') || 'null');
@@ -1003,6 +1007,7 @@ const RailMap: React.FC = () => {
     ];
     return (
         <>
+            <AccessEndingBanner ending={accessEnding} />
             <div style={{ position: 'absolute', top: 14, right: 10, zIndex: 1000 }}>
                 <button
                     style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}

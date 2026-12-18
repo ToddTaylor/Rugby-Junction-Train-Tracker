@@ -1,5 +1,14 @@
-/** How a user supported the train tracker. A beacon host has not donated, but hosting earns access. */
-export type ContributionKind = 'Money' | 'Hardware' | 'HostFinder' | 'BeaconHost' | 'Other';
+/**
+ * How a user supported the train tracker. A beacon host has not donated, but hosting earns access. An Exemption
+ * is not a contribution: it excuses the user from contributing, for an ExemptionReason, and gives access the same way.
+ */
+export type ContributionKind = 'Money' | 'Hardware' | 'HostFinder' | 'BeaconHost' | 'Other' | 'Exemption';
+
+/**
+ * Why a user is exempt. Minor: under 18, reviewed at least once a year because no birth date is kept.
+ * UnableToContribute: such as a user with no source of income. Discretionary: an Admin's or Custodian's choice.
+ */
+export type ContributionExemptionReason = 'Minor' | 'UnableToContribute' | 'Discretionary';
 
 /** What a contribution does to the contributor's access. WhileHosting is for beacon hosts only. */
 export type ContributionAccessGrant = 'None' | 'UntilDate' | 'NoExpiration' | 'WhileHosting';
@@ -29,6 +38,8 @@ export interface Contribution {
   description: string | null;
   beaconID: number | null;
   beaconName: string | null;
+  /** Exemptions only. */
+  exemptionReason: ContributionExemptionReason | null;
   accessGrant: ContributionAccessGrant;
   accessUntil: string | null;
   notes: string | null;
@@ -47,6 +58,7 @@ export interface SaveContribution {
   paymentMethod: string | null;
   description: string | null;
   beaconID: number | null;
+  exemptionReason: ContributionExemptionReason | null;
   accessGrant: ContributionAccessGrant;
   accessUntil: string | null;
   notes: string | null;
@@ -64,5 +76,8 @@ export interface ContributionSummary {
   hardwareValueTotal: number;
   hostFinderCount: number;
   otherCount: number;
+  exemptionCount: number;
+  /** Set when the status comes from an exemption, not from something the user gave. */
+  exemptionReason: ContributionExemptionReason | null;
   lastReceivedOn: string | null;
 }

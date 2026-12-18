@@ -68,6 +68,7 @@ const AdminUsers: React.FC = () => {
     lastName: '',
     email: '',
     isActive: true,
+    contributionsLocked: false,
     roles: [],
   });
   const [availableRoles, setAvailableRoles] = useState<string[]>([]);
@@ -124,8 +125,12 @@ const AdminUsers: React.FC = () => {
     setSearchParams(next, { replace: true });
   };
 
-  /** Only Admins create, change and delete users and contributions; Custodians may only look. */
+  /**
+   * Only Admins create, change and delete users. Custodians may only look at a user's details, but may add, edit
+   * and delete their contributions unless an Admin has locked them.
+   */
   const readOnly = !isAdmin;
+  const contributionsReadOnly = (user: User) => !isAdmin && user.contributionsLocked;
 
   const loadRoles = async () => {
     try {
@@ -159,6 +164,7 @@ const AdminUsers: React.FC = () => {
       lastName: '',
       email: '',
       isActive: true,
+      contributionsLocked: false,
       roles: defaultRoles(availableRoles),
     });
     setError(null);
@@ -175,6 +181,7 @@ const AdminUsers: React.FC = () => {
       lastName: user.lastName,
       email: user.email,
       isActive: user.isActive,
+      contributionsLocked: user.contributionsLocked,
       roles: user.roles,
     });
     setShowModal(true);
@@ -315,7 +322,7 @@ const AdminUsers: React.FC = () => {
       <AdminPageHeader
         title="Users"
         description={readOnly
-          ? 'View user identity, active status, role assignment, and contributions.'
+          ? 'View users, and add or change their contributions unless an Admin has locked them.'
           : 'Manage user identity, active status, role assignment, and contributions.'}
       />
 
@@ -398,13 +405,18 @@ const AdminUsers: React.FC = () => {
               {
                 field: 'contributionSummary',
                 headerName: 'Access',
-                width: 160,
+                // Wide enough for a padlock and "! Review Lapsed 12/31/2026".
+                width: 240,
                 sortable: false,
                 renderCell: (params: GridRenderCellParams<User>) => {
                   const access = describeAccess(params.row.contributionSummary);
                   const flagged = access.tone === 'warning' || access.tone === 'danger';
                   return (
                     <span className={`access-label access-label--${access.tone}`}>
+                      {params.row.contributionsLocked && (
+                        <span className="access-lock" role="img" aria-label="Contributions locked by an Admin"
+                          title="Contributions locked by an Admin: Custodians cannot change them">🔒</span>
+                      )}
                       {flagged ? '! ' : ''}{access.label}
                     </span>
                   );
@@ -443,8 +455,8 @@ const AdminUsers: React.FC = () => {
                 sortable: false,
                 renderCell: (params: GridRenderCellParams<User>) => (
                   <div className="actions-cell" style={{ display: 'flex', alignItems: 'center', height: '100%', gap: 8 }}>
-                    <button className="btn-edit" style={{ minWidth: 70, padding: '8px 16px', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', height: '36px' }} onClick={() => handleEdit(params.row)}>
-                      {readOnly ? 'View' : 'Edit'}
+                    <button className="btn-edit" style={{ minWidth: 70, padding: '8px 16px', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', height: '36px' }} onClick={() => handleEdit(params.row, readOnly ? 'contributions' : 'details')}>
+                      {contributionsReadOnly(params.row) ? 'View' : 'Edit'}
                     </button>
                     {isAdmin && (
                       <button className="btn-delete" style={{ minWidth: 70, padding: '8px 16px', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', height: '36px' }} onClick={() => handleDelete(params.row.id)}>Delete</button>
@@ -471,7 +483,7 @@ const AdminUsers: React.FC = () => {
           <div className="modal-content modal-content--wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2>
-                {!editingUser ? 'Create User' : `${readOnly ? 'User' : 'Edit User'}: ${editingUser.firstName} ${editingUser.lastName}`}
+                {!editingUser ? 'Create User' : `${contributionsReadOnly(editingUser) ? 'User' : 'Edit User'}: ${editingUser.firstName} ${editingUser.lastName}`}
               </h2>
               <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
             </div>
@@ -503,7 +515,12 @@ const AdminUsers: React.FC = () => {
               <>
                 <UserContributionsTab
                   user={editingUser}
-                  readOnly={readOnly}
+                  readOnly={contributionsReadOnly(editingUser)}
+                  notice={editingUser.contributionsLocked
+                    ? (isAdmin
+                      ? 'Locked: Custodians can see these contributions but cannot add, edit or delete them. Unlock on the Details tab.'
+                      : 'An Admin has locked this user\'s contributions. Ask an Admin to change them.')
+                    : undefined}
                   onChanged={() => refreshUser(editingUser.id)}
                 />
                 <div className="modal-actions">
@@ -579,6 +596,18 @@ const AdminUsers: React.FC = () => {
                   />
                   Active
                 </label>
+              </div>
+
+              <div className="form-group">
+                <label className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={formData.contributionsLocked}
+                    onChange={(e) => setFormData({ ...formData, contributionsLocked: e.target.checked })}
+                  />
+                  Lock Contributions
+                </label>
+                <div className="field-hint">Custodians can see this user's contributions but cannot add, edit or delete them.</div>
               </div>
               </fieldset>
 

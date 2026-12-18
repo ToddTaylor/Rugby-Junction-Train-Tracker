@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { AuthState, AuthSession } from '../types/Auth';
 import { sendLoginCode, verifyLoginCode } from '../api/auth';
-import { clearAccessLapsedNotice, hasAccessLapsedNotice } from '../utils/accessLapsed';
+import { accessLapsedNotice, clearAccessLapsedNotice } from '../utils/accessLapsed';
 
 const STORAGE_KEY = 'rjtt_auth_session';
 
@@ -25,21 +25,21 @@ export function useAuth() {
       step: storedSession ? 'ready' : 'email',
       emailInput: '',
       remember: false,
-      accessLapsed: !storedSession && hasAccessLapsedNotice(),
+      accessLapsed: storedSession ? null : accessLapsedNotice(),
     };
   });
 
   const requestCode = useCallback(async () => {
     if (!state.emailInput) return;
     clearAccessLapsedNotice();
-    setState(s => ({ ...s, loading: true, error: undefined, accessLapsed: false }));
+    setState(s => ({ ...s, loading: true, error: undefined, accessLapsed: null }));
     const resp = await sendLoginCode({ email: state.emailInput });
     setState(s => ({
       ...s,
       loading: false,
       error: resp.success ? undefined : (resp.errors?.join(', ') || 'Failed to send code'),
       step: resp.success && !resp.accessLapsed ? 'code' : 'email',
-      accessLapsed: !!resp.accessLapsed,
+      accessLapsed: resp.accessLapsed ? (resp.accessLapseReason ?? 'DonationExpired') : null,
     }));
   }, [state.emailInput]);
 
@@ -48,7 +48,7 @@ export function useAuth() {
     setState(s => ({ ...s, loading: true, error: undefined }));
     const resp = await verifyLoginCode({ email: state.emailInput, code, remember: state.remember });
     if (resp.accessLapsed) {
-      setState(s => ({ ...s, loading: false, error: undefined, step: 'email', accessLapsed: true }));
+      setState(s => ({ ...s, loading: false, error: undefined, step: 'email', accessLapsed: resp.accessLapseReason ?? 'DonationExpired' }));
       return;
     }
     if (!resp.success || !resp.token || !resp.expiresUtc) {
@@ -68,7 +68,7 @@ export function useAuth() {
 
   const logout = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
-    setState({ session: null, loading: false, error: undefined, step: 'email', emailInput: '', remember: false, accessLapsed: false });
+    setState({ session: null, loading: false, error: undefined, step: 'email', emailInput: '', remember: false, accessLapsed: null });
   }, []);
 
   return {

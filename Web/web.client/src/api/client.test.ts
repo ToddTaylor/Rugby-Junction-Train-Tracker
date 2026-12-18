@@ -130,6 +130,16 @@ describe('api client', () => {
     expect(sentHeaders()['X-Auth-Token']).toBe('token-123');
   });
 
+  it('checkSession returns the warning when access ends soon', async () => {
+    signIn();
+    mockedFetchWithAuth.mockResolvedValue(jsonResponse({
+      authenticated: true,
+      accessEnding: { endsOn: '2027-01-10T00:00:00Z', reason: 'DonationExpired' },
+    }));
+
+    expect(await checkSession()).toEqual({ endsOn: '2027-01-10T00:00:00Z', reason: 'DonationExpired' });
+  });
+
   it('checkSession does nothing when nobody is signed in', async () => {
     await checkSession();
 

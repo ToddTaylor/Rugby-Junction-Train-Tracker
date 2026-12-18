@@ -6,7 +6,8 @@ namespace Web.Server.Entities
 {
     /// <summary>
     /// Something a user gave to keep the train tracker running: money, hardware, a beacon host they found, or
-    /// hosting a beacon PC themselves. A contribution may set how long the user's access lasts.
+    /// hosting a beacon PC themselves. An exemption, which excuses a user from contributing, is kept here too.
+    /// A contribution may set how long the user's access lasts.
     /// </summary>
     public class Contribution : EntityBase
     {
@@ -46,7 +47,8 @@ namespace Web.Server.Entities
         public DateTime? EndedOn { get; set; }
 
         /// <summary>
-        /// Dollars for money; the estimated value for hardware and other contributions. Null for host finders and beacon hosts.
+        /// Dollars for money; the estimated value for hardware and other contributions. Null for host finders, beacon
+        /// hosts and exemptions.
         /// </summary>
         public decimal? Amount { get; set; }
 
@@ -58,7 +60,7 @@ namespace Web.Server.Entities
 
         /// <summary>
         /// What was donated, a money reference, or a description of another contribution. Null for host finders and
-        /// beacon hosts, whose beacon says where the host is.
+        /// beacon hosts, whose beacon says where the host is, and for exemptions, whose reason says why.
         /// </summary>
         [MaxLength(MaxDescriptionLength)]
         public string? Description { get; set; }
@@ -70,6 +72,11 @@ namespace Web.Server.Entities
         public int? BeaconID { get; set; }
 
         public Beacon? Beacon { get; set; }
+
+        /// <summary>
+        /// Exemptions only: why the user is excused from contributing. Null for every other kind.
+        /// </summary>
+        public ContributionExemptionReason? ExemptionReason { get; set; }
 
         public ContributionAccessGrant AccessGrant { get; set; }
 

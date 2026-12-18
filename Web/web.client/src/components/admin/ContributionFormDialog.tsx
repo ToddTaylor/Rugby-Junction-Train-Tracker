@@ -1,19 +1,34 @@
 import React, { useState } from 'react';
 import { createContribution, updateContribution } from '../../api/contributions';
 import { AdminBeacon } from '../../types/AdminBeacon';
-import { Contribution, ContributionKind } from '../../types/Contribution';
+import { Contribution, ContributionExemptionReason, ContributionKind } from '../../types/Contribution';
 import {
+  changeExemptionReason,
   changeKind,
   ContributionForm,
   formFromContribution,
   GRANT_LABELS,
   grantChoicesFor,
   newContributionForm,
+  reviewLimitFor,
   toSaveContribution,
   validateContributionForm,
 } from '../../utils/contributionForm';
-import { beaconLabel, CONTRIBUTION_KIND_LABELS, CONTRIBUTION_KINDS, oneYearAfter, PAYMENT_METHODS, todayInput } from '../../utils/contributionStatus';
+import {
+  beaconLabel,
+  CONTRIBUTION_KIND_LABELS,
+  CONTRIBUTION_KINDS,
+  EXEMPTION_REASON_HINTS,
+  EXEMPTION_REASON_LABELS,
+  EXEMPTION_REASONS,
+  oneYearAfter,
+  PAYMENT_METHODS,
+  todayInput,
+} from '../../utils/contributionStatus';
 import './Contributions.css';
+
+/** The Type choices, in alphabetical order of what they are called. */
+const KINDS_BY_LABEL = [...CONTRIBUTION_KINDS].sort((a, b) => CONTRIBUTION_KIND_LABELS[a].localeCompare(CONTRIBUTION_KIND_LABELS[b]));
 
 interface ContributionFormDialogProps {
   /** The contributor, for the title. */
@@ -30,7 +45,7 @@ interface ContributionFormDialogProps {
 /**
  * Adds or edits one contribution. The fields follow the type: money asks for an amount and payment method,
  * hardware for what was given and its value, and a beacon host finder or beacon host for the beacon, which also
- * says where the host is.
+ * says where the host is. An exemption asks why the user is exempt; one for a minor must end within a year, by its review.
  */
 const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
   contributorName,
@@ -51,10 +66,14 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
 
   const handleKind = (kind: ContributionKind) => setForm(prev => changeKind(prev, kind, isNew));
 
+  const handleReason = (reason: ContributionExemptionReason) => setForm(prev => changeExemptionReason(prev, reason, isNew));
+
   const handleReceivedOn = (value: string) => {
     setForm(prev => {
-      // A new contribution's one-year access follows the date received until the end date is changed by hand.
-      const followsDate = isNew && prev.accessGrant === 'UntilDate' && prev.accessUntil === oneYearAfter(prev.receivedOn);
+      // A new contribution's one-year access follows the date received until the end date is changed by hand. So
+      // does a minor's exemption when it is edited at its review: moving the date granted moves the review with it.
+      const isMinor = reviewLimitFor(prev) !== '';
+      const followsDate = (isNew || isMinor) && prev.accessGrant === 'UntilDate' && prev.accessUntil === oneYearAfter(prev.receivedOn);
       return { ...prev, receivedOn: value, accessUntil: followsDate ? oneYearAfter(value) : prev.accessUntil };
     });
   };
@@ -83,6 +102,7 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
   };
 
   const kind = form.kind;
+  const reviewLimit = reviewLimitFor(form);
   const beaconOptions = [...beacons].sort((a, b) => beaconLabel(a).localeCompare(beaconLabel(b)));
   // A beacon that was deleted is no longer in the list; keep its ID selectable so editing does not drop it silently.
   const beaconMissing = form.beaconID !== '' && !beacons.some(b => String(b.id) === form.beaconID);
@@ -98,20 +118,34 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
         {errors.length > 0 && <div className="error-message">{errors.join(' ')}</div>}
 
         <form className="contribution-form" onSubmit={handleSubmit}>
-          <div className="form-row form-row--top">
-            <label>Type</label>
-            <div className="choice-group" role="radiogroup" aria-label="Type">
-              {CONTRIBUTION_KINDS.map(k => (
-                <label key={k}>
-                  <input type="radio" name="kind" checked={kind === k} onChange={() => handleKind(k)} />
-                  {CONTRIBUTION_KIND_LABELS[k]}
-                </label>
-              ))}
-            </div>
+          <div className="form-row">
+            <label htmlFor="contribution-kind">Type</label>
+            <select id="contribution-kind" value={kind} onChange={e => handleKind(e.target.value as ContributionKind)}>
+              {KINDS_BY_LABEL.map(k => <option key={k} value={k}>{CONTRIBUTION_KIND_LABELS[k]}</option>)}
+            </select>
           </div>
 
+          {kind === 'Exemption' && (
+            <div className="form-row form-row--top">
+              <label>Reason</label>
+              <div>
+                <div className="choice-group" role="radiogroup" aria-label="Reason">
+                  {EXEMPTION_REASONS.map(r => (
+                    <label key={r}>
+                      <input type="radio" name="exemption-reason" checked={form.exemptionReason === r} onChange={() => handleReason(r)} />
+                      {EXEMPTION_REASON_LABELS[r]}
+                    </label>
+                  ))}
+                </div>
+                {form.exemptionReason && <div className="field-hint">{EXEMPTION_REASON_HINTS[form.exemptionReason]}</div>}
+              </div>
+            </div>
+          )}
+
           <div className="form-row">
-            <label htmlFor="contribution-received">{kind === 'BeaconHost' ? 'Hosting Since' : kind === 'HostFinder' ? 'Date' : 'Date Received'}</label>
+            <label htmlFor="contribution-received">
+              {kind === 'BeaconHost' ? 'Hosting Since' : kind === 'HostFinder' ? 'Date' : kind === 'Exemption' ? 'Date Granted' : 'Date Received'}
+            </label>
             <input id="contribution-received" type="date" value={form.receivedOn} onChange={e => handleReceivedOn(e.target.value)} />
           </div>
 
@@ -182,7 +216,7 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
           <div className="form-row form-row--top">
             <label>Access</label>
             <div className="access-choices" role="radiogroup" aria-label="Access">
-              {grantChoicesFor(kind).map(grant => (
+              {grantChoicesFor(kind, form.exemptionReason).map(grant => (
                 grant === 'UntilDate' ? (
                   <div key={grant} className="until-row">
                     <label>
@@ -190,7 +224,7 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
                         onChange={() => setForm(prev => ({ ...prev, accessGrant: grant, accessUntil: prev.accessUntil || oneYearAfter(prev.receivedOn) }))} />
                       {GRANT_LABELS[grant]}
                     </label>
-                    <input type="date" aria-label="Access until" value={form.accessUntil}
+                    <input type="date" aria-label="Access until" value={form.accessUntil} max={reviewLimit || undefined}
                       disabled={form.accessGrant !== 'UntilDate'} onChange={e => set('accessUntil', e.target.value)} />
                   </div>
                 ) : (
@@ -200,6 +234,11 @@ const ContributionFormDialog: React.FC<ContributionFormDialogProps> = ({
                   </label>
                 )
               ))}
+              {reviewLimit && (
+                <div className="field-hint">
+                  Review by this date, at most a year after the date granted. To renew, edit this exemption and set Date Granted to the day of the review.
+                </div>
+              )}
             </div>
           </div>
 

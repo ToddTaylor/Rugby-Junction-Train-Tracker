@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Web.Server.Entities;
+using Web.Server.Enums;
 using Web.Server.Filters;
 using Web.Server.Middleware;
 using Web.Server.Services;
@@ -48,9 +49,11 @@ public class HeaderAuthTokenTests
     }
 
     [TestMethod]
-    public async Task Middleware_LapsedUser_IsSignedOutAndToldWhy()
+    [DataRow(AccessLapseReason.DonationExpired)]
+    [DataRow(AccessLapseReason.MinorReviewDue)]
+    public async Task Middleware_LapsedUser_IsSignedOutAndToldWhy(AccessLapseReason reason)
     {
-        var context = CreateHttpContext(accessLapsed: true);
+        var context = CreateHttpContext(reason);
         context.Response.Body = new MemoryStream();
         context.Request.Headers["X-Auth-Token"] = Token;
         var authService = new Mock<IAuthService>();
@@ -65,6 +68,8 @@ public class HeaderAuthTokenTests
         context.Response.Body.Position = 0;
         var body = await new StreamReader(context.Response.Body).ReadToEndAsync();
         StringAssert.Contains(body, "\"accessLapsed\":true");
+        StringAssert.Contains(body, $"\"accessLapseReason\":\"{reason}\"");
+        StringAssert.Contains(body, AuthService.LapseError(reason));
     }
 
     [TestMethod]
@@ -96,12 +101,12 @@ public class HeaderAuthTokenTests
         await middleware.InvokeAsync(context, authService.Object);
     }
 
-    private static DefaultHttpContext CreateHttpContext(bool accessLapsed = false)
+    private static DefaultHttpContext CreateHttpContext(AccessLapseReason? lapse = null)
     {
         var userService = new Mock<IUserService>();
         userService.Setup(s => s.GetUserByIdAsync(7)).ReturnsAsync(new User { ID = 7, IsActive = true, UserRoles = [] });
         var contributionService = new Mock<IContributionService>();
-        contributionService.Setup(s => s.IsAccessLapsedAsync(It.IsAny<User>())).ReturnsAsync(accessLapsed);
+        contributionService.Setup(s => s.GetAccessLapseAsync(It.IsAny<User>())).ReturnsAsync(lapse);
 
         var services = new ServiceCollection();
         services.AddSingleton(userService.Object);

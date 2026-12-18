@@ -6,6 +6,8 @@ export interface User {
   lastName: string;
   email: string;
   isActive: boolean;
+  /** An Admin locked this user's contributions: Custodians may see them but not add, edit or delete them. */
+  contributionsLocked: boolean;
   createdAt: string;
   lastActive?: string;
   lastLogin?: string;
@@ -19,6 +21,7 @@ export interface CreateUser {
   lastName: string;
   email: string;
   isActive: boolean;
+  contributionsLocked: boolean;
   roles: string[];
 }
 
@@ -28,5 +31,6 @@ export interface UpdateUser {
   lastName: string;
   email: string;
   isActive: boolean;
+  contributionsLocked: boolean;
   roles: string[];
 }

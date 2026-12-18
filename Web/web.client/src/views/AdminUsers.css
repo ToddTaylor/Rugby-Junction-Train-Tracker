@@ -471,3 +471,9 @@
     flex-wrap: wrap;
   }
 }
+
+.user-details-form .field-hint {
+  margin-top: 0.25rem;
+  color: var(--admin-text-secondary);
+  font-size: 0.85rem;
+}

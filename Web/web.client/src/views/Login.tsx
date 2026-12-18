@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { ACCESS_LAPSED_MESSAGE, ACCESS_LAPSED_RENEWAL, ACCESS_LAPSED_TITLE } from '../utils/accessLapsed';
+import { ACCESS_LAPSED_NOTICES } from '../utils/accessLapsed';
 import './Login.css';
 
 const Login: React.FC = () => {
@@ -36,9 +36,8 @@ const Login: React.FC = () => {
         <p className="login-subtitle">Access the rail map and telemetry console.</p>
         {accessLapsed && (
           <div className="login-access-lapsed" role="alert">
-            <div className="login-access-lapsed-title">{ACCESS_LAPSED_TITLE}</div>
-            <p>{ACCESS_LAPSED_MESSAGE}</p>
-            <p>{ACCESS_LAPSED_RENEWAL}</p>
+            <div className="login-access-lapsed-title">{ACCESS_LAPSED_NOTICES[accessLapsed].title}</div>
+            {ACCESS_LAPSED_NOTICES[accessLapsed].paragraphs.map(p => <p key={p}>{p}</p>)}
           </div>
         )}
         {error && <div className="login-error" role="alert">{error}</div>}

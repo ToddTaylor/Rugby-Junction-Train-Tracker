@@ -60,6 +60,7 @@ namespace Web.Server.Services
             user.LastName = owner.LastName;
             user.Email = owner.Email;
             user.IsActive = owner.IsActive;
+            user.ContributionsLocked = owner.ContributionsLocked;
 
             // Invalidate tokens if user is set to inactive
             if (!user.IsActive)

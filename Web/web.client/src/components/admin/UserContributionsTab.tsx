@@ -19,8 +19,10 @@ import './Contributions.css';
 
 interface UserContributionsTabProps {
   user: User;
-  /** Hides Add, Edit and Delete, for Custodians, who may look at contributions but not change them. */
+  /** Hides Add, Edit and Delete, for a Custodian looking at a user whose contributions an Admin has locked. */
   readOnly?: boolean;
+  /** A line shown above the list, such as why it cannot be changed. */
+  notice?: string;
   /** Called after a contribution is added, changed or deleted, so the user's access summary can be reloaded. */
   onChanged: () => void;
 }
@@ -29,7 +31,7 @@ interface UserContributionsTabProps {
  * The Contributions tab of the user dialog: the user's access, their totals, and every contribution, with Add,
  * Edit and Delete unless read-only. Contributions save on their own; the dialog's Update saves only the user's fields.
  */
-const UserContributionsTab: React.FC<UserContributionsTabProps> = ({ user, readOnly = false, onChanged }) => {
+const UserContributionsTab: React.FC<UserContributionsTabProps> = ({ user, readOnly = false, notice, onChanged }) => {
   const [contributions, setContributions] = useState<Contribution[]>([]);
   const [beacons, setBeacons] = useState<AdminBeacon[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,6 +101,8 @@ const UserContributionsTab: React.FC<UserContributionsTabProps> = ({ user, readO
           </button>
         )}
       </div>
+
+      {notice && <div className="contributions-lock-notice" role="note">🔒 {notice}</div>}
 
       {error && <div className="error-message">{error}</div>}
 

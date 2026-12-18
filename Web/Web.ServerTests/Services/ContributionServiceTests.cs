@@ -154,6 +154,96 @@ public class ContributionServiceTests
     }
 
     [TestMethod]
+    [DataRow(31, ContributionAccessStatus.Current)]
+    [DataRow(30, ContributionAccessStatus.DueSoon)]
+    [DataRow(-1, ContributionAccessStatus.Lapsed)]
+    public void Summarize_MinorExemption_RunsOutLikeAnEndDate_AndSaysWhy(int daysLeft, ContributionAccessStatus expected)
+    {
+        var summary = ContributionService.Summarize(
+            [Exemption(ContributionExemptionReason.Minor, Today.AddDays(-300), ContributionAccessGrant.UntilDate, Today.AddDays(daysLeft))], Today);
+
+        Assert.AreEqual(expected, summary.Status);
+        Assert.AreEqual(Today.AddDays(daysLeft), summary.AccessUntil);
+        Assert.AreEqual(ContributionExemptionReason.Minor, summary.ExemptionReason);
+        Assert.AreEqual(1, summary.ExemptionCount);
+        Assert.AreEqual(1, summary.Count);
+    }
+
+    [TestMethod]
+    public void Summarize_LifetimeExemption_IsNoExpiration_AndSaysWhy()
+    {
+        var summary = ContributionService.Summarize(
+            [Exemption(ContributionExemptionReason.UnableToContribute, Today.AddDays(-30), ContributionAccessGrant.NoExpiration)], Today);
+
+        Assert.AreEqual(ContributionAccessStatus.NoExpiration, summary.Status);
+        Assert.AreEqual(ContributionExemptionReason.UnableToContribute, summary.ExemptionReason);
+    }
+
+    [TestMethod]
+    public void Summarize_SomethingGiven_WinsOverAnExemptionThatGivesTheSameAccess()
+    {
+        var summary = ContributionService.Summarize(
+        [
+            Exemption(ContributionExemptionReason.Discretionary, Today.AddDays(-30), ContributionAccessGrant.NoExpiration),
+            new Contribution { Kind = ContributionKind.HostFinder, ReceivedOn = Today.AddDays(-20), AccessGrant = ContributionAccessGrant.NoExpiration },
+        ], Today);
+
+        Assert.AreEqual(ContributionAccessStatus.NoExpiration, summary.Status);
+        Assert.IsNull(summary.ExemptionReason);
+    }
+
+    [TestMethod]
+    public void Summarize_DonationThatOutlastsAnExemption_IsNotShownAsExempt()
+    {
+        var summary = ContributionService.Summarize(
+        [
+            Exemption(ContributionExemptionReason.Minor, Today.AddDays(-300), ContributionAccessGrant.UntilDate, Today.AddDays(65)),
+            Money(25, Today.AddDays(-10), ContributionAccessGrant.UntilDate, Today.AddDays(355)),
+        ], Today);
+
+        Assert.AreEqual(ContributionAccessStatus.Current, summary.Status);
+        Assert.AreEqual(Today.AddDays(355), summary.AccessUntil);
+        Assert.IsNull(summary.ExemptionReason);
+    }
+
+    [TestMethod]
+    public void Summarize_ExemptionThatOutlastsADonation_IsShownAsExempt()
+    {
+        var summary = ContributionService.Summarize(
+        [
+            Money(25, Today.AddDays(-400), ContributionAccessGrant.UntilDate, Today.AddDays(-35)),
+            Exemption(ContributionExemptionReason.Minor, Today.AddDays(-30), ContributionAccessGrant.UntilDate, Today.AddDays(335)),
+        ], Today);
+
+        Assert.AreEqual(ContributionAccessStatus.Current, summary.Status);
+        Assert.AreEqual(ContributionExemptionReason.Minor, summary.ExemptionReason);
+    }
+
+    [TestMethod]
+    [DataRow(ContributionExemptionReason.Minor, AccessLapseReason.MinorReviewDue)]
+    [DataRow(ContributionExemptionReason.UnableToContribute, AccessLapseReason.ExemptionEnded)]
+    [DataRow(ContributionExemptionReason.Discretionary, AccessLapseReason.ExemptionEnded)]
+    public async Task IsAccessLapsed_ExemptionThatRanOut_IsBlockedAndSaysWhy(ContributionExemptionReason reason, AccessLapseReason expected)
+    {
+        _repository.Setup(r => r.GetByUserIdAsync(5)).ReturnsAsync(
+            [Exemption(reason, Today.AddDays(-366), ContributionAccessGrant.UntilDate, Today.AddDays(-1))]);
+
+        Assert.AreEqual(expected, await CreateService().GetAccessLapseAsync(UserWithRole("User", 5)));
+    }
+
+    [TestMethod]
+    public async Task IsAccessLapsed_DonationThatOutlastedAnExemption_IsADonationLapse()
+    {
+        _repository.Setup(r => r.GetByUserIdAsync(5)).ReturnsAsync(
+        [
+            Exemption(ContributionExemptionReason.Minor, Today.AddDays(-500), ContributionAccessGrant.UntilDate, Today.AddDays(-135)),
+            Money(25, Today.AddDays(-300), ContributionAccessGrant.UntilDate, Today.AddDays(-1)),
+        ]);
+
+        Assert.AreEqual(AccessLapseReason.DonationExpired, await CreateService().GetAccessLapseAsync(UserWithRole("User", 5)));
+    }
+
+    [TestMethod]
     [DataRow("Admin")]
     [DataRow("Custodian")]
     public void SummarizeForUser_AdminOrCustodian_IsExempt_AndKeepsTotals(string role)
@@ -209,7 +299,7 @@ public class ContributionServiceTests
         _repository.Setup(r => r.GetByUserIdAsync(5)).ReturnsAsync(
             [Money(25, Today.AddDays(-300), ContributionAccessGrant.UntilDate, Today.AddDays(daysLeft))]);
 
-        Assert.AreEqual(expected, await CreateService().IsAccessLapsedAsync(user));
+        Assert.AreEqual(expected ? AccessLapseReason.DonationExpired : null, await CreateService().GetAccessLapseAsync(user));
     }
 
     [TestMethod]
@@ -217,7 +307,7 @@ public class ContributionServiceTests
     {
         _repository.Setup(r => r.GetByUserIdAsync(5)).ReturnsAsync([]);
 
-        Assert.IsFalse(await CreateService().IsAccessLapsedAsync(UserWithRole("User", 5)));
+        Assert.IsNull(await CreateService().GetAccessLapseAsync(UserWithRole("User", 5)));
     }
 
     [TestMethod]
@@ -225,7 +315,53 @@ public class ContributionServiceTests
     {
         _repository.Setup(r => r.GetByUserIdAsync(5)).ReturnsAsync([Hosting(BeaconWith("Ackerville", enabled: false), Today.AddDays(-40))]);
 
-        Assert.IsFalse(await CreateService().IsAccessLapsedAsync(UserWithRole("User", 5)));
+        Assert.IsNull(await CreateService().GetAccessLapseAsync(UserWithRole("User", 5)));
+    }
+
+    // ---- Heads-up before access ends ----
+
+    [TestMethod]
+    [DataRow(30, true, DisplayName = "Ends in 30 days: warned")]
+    [DataRow(0, true, DisplayName = "Ends today: warned")]
+    [DataRow(31, false, DisplayName = "Ends in 31 days: not yet")]
+    [DataRow(-1, false, DisplayName = "Already lapsed: blocked instead")]
+    public async Task GetAccessEnding_WarnsOnlyInTheLastMonth(int daysLeft, bool expected)
+    {
+        _repository.Setup(r => r.GetByUserIdAsync(5)).ReturnsAsync(
+            [Money(25, Today.AddDays(-300), ContributionAccessGrant.UntilDate, Today.AddDays(daysLeft))]);
+
+        var ending = await CreateService().GetAccessEndingAsync(UserWithRole("User", 5));
+
+        Assert.AreEqual(expected, ending != null);
+        if (ending != null)
+        {
+            Assert.AreEqual(Today.AddDays(daysLeft), ending.EndsOn);
+            Assert.AreEqual(AccessLapseReason.DonationExpired, ending.Reason);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(ContributionExemptionReason.Minor, AccessLapseReason.MinorReviewDue)]
+    [DataRow(ContributionExemptionReason.Discretionary, AccessLapseReason.ExemptionEnded)]
+    public async Task GetAccessEnding_SaysWhatRunsOut(ContributionExemptionReason reason, AccessLapseReason expected)
+    {
+        _repository.Setup(r => r.GetByUserIdAsync(5)).ReturnsAsync(
+            [Exemption(reason, Today.AddDays(-350), ContributionAccessGrant.UntilDate, Today.AddDays(15))]);
+
+        var ending = await CreateService().GetAccessEndingAsync(UserWithRole("User", 5));
+
+        Assert.AreEqual(expected, ending?.Reason);
+    }
+
+    [TestMethod]
+    [DataRow("Admin")]
+    [DataRow("Custodian")]
+    public async Task GetAccessEnding_NeverWarnsAdminsOrCustodians(string role)
+    {
+        _repository.Setup(r => r.GetByUserIdAsync(5)).ReturnsAsync(
+            [Money(25, Today.AddDays(-300), ContributionAccessGrant.UntilDate, Today.AddDays(10))]);
+
+        Assert.IsNull(await CreateService().GetAccessEndingAsync(UserWithRole(role, 5)));
     }
 
     // ---- Create and update ----
@@ -287,6 +423,7 @@ public class ContributionServiceTests
     [DataRow(ContributionKind.Money, 25.0, null, null, ContributionAccessGrant.UntilDate, "Enter the date access lasts until.")]
     [DataRow(ContributionKind.Money, 25.0, null, -1, ContributionAccessGrant.UntilDate, "Access cannot end before the contribution was received.")]
     [DataRow(ContributionKind.Hardware, -5.0, "PC", null, ContributionAccessGrant.None, "The amount cannot be negative.")]
+    [DataRow(ContributionKind.Exemption, null, null, 365, ContributionAccessGrant.UntilDate, "Choose why the user is exempt.")]
     public async Task Create_InvalidInput_IsRefused(
         ContributionKind kind, double? amount, string? description, int? accessUntilDays, ContributionAccessGrant grant, string expectedError)
     {
@@ -390,6 +527,236 @@ public class ContributionServiceTests
     }
 
     [TestMethod]
+    [DataRow(ContributionExemptionReason.Minor, ContributionAccessGrant.None, null, "An exemption must give access: choose Until or Lifetime.")]
+    [DataRow(ContributionExemptionReason.Discretionary, ContributionAccessGrant.None, null, "An exemption must give access: choose Until or Lifetime.")]
+    [DataRow(ContributionExemptionReason.UnableToContribute, ContributionAccessGrant.WhileHosting, null, "An exemption must give access: choose Until or Lifetime.")]
+    [DataRow(ContributionExemptionReason.Minor, ContributionAccessGrant.NoExpiration, null, "An under-18 exemption must be reviewed: choose an Until date.")]
+    [DataRow(ContributionExemptionReason.Minor, ContributionAccessGrant.UntilDate, 366, "An under-18 exemption must be reviewed within a year of the date granted.")]
+    public async Task Create_InvalidExemption_IsRefused(
+        ContributionExemptionReason reason, ContributionAccessGrant grant, int? accessUntilDays, string expectedError)
+    {
+        var result = await CreateService().CreateAsync(new SaveContributionDTO
+        {
+            UserID = 7,
+            Kind = ContributionKind.Exemption,
+            ReceivedOn = Today,
+            ExemptionReason = reason,
+            AccessGrant = grant,
+            AccessUntil = accessUntilDays.HasValue ? Today.AddDays(accessUntilDays.Value) : null,
+        }, Recorder());
+
+        CollectionAssert.Contains(result.Errors.ToList(), expectedError);
+        _repository.Verify(r => r.AddAsync(It.IsAny<Contribution>()), Times.Never);
+    }
+
+    [TestMethod]
+    [DataRow(ContributionExemptionReason.Minor, ContributionAccessGrant.UntilDate, 365)]
+    [DataRow(ContributionExemptionReason.Minor, ContributionAccessGrant.UntilDate, 120)]
+    [DataRow(ContributionExemptionReason.UnableToContribute, ContributionAccessGrant.NoExpiration, null)]
+    [DataRow(ContributionExemptionReason.Discretionary, ContributionAccessGrant.UntilDate, 1000)]
+    public async Task Create_ValidExemption_IsSaved(ContributionExemptionReason reason, ContributionAccessGrant grant, int? accessUntilDays)
+    {
+        Contribution? added = null;
+        _repository.Setup(r => r.AddAsync(It.IsAny<Contribution>()))
+            .Callback((Contribution c) => added = c)
+            .ReturnsAsync((Contribution c) => c);
+
+        var result = await CreateService().CreateAsync(new SaveContributionDTO
+        {
+            UserID = 7,
+            Kind = ContributionKind.Exemption,
+            ReceivedOn = Today,
+            ExemptionReason = reason,
+            AccessGrant = grant,
+            AccessUntil = accessUntilDays.HasValue ? Today.AddDays(accessUntilDays.Value) : null,
+        }, Recorder());
+
+        Assert.AreEqual(0, result.Errors.Count, string.Join(", ", result.Errors));
+        Assert.AreEqual(reason, added!.ExemptionReason);
+    }
+
+    [TestMethod]
+    public async Task Create_MinorExemptionGrantedOnLeapDay_MayLastUntilFeb28()
+    {
+        _repository.Setup(r => r.AddAsync(It.IsAny<Contribution>())).ReturnsAsync((Contribution c) => c);
+
+        var result = await CreateService().CreateAsync(new SaveContributionDTO
+        {
+            UserID = 7,
+            Kind = ContributionKind.Exemption,
+            ReceivedOn = new DateTime(2028, 2, 29),
+            ExemptionReason = ContributionExemptionReason.Minor,
+            AccessGrant = ContributionAccessGrant.UntilDate,
+            AccessUntil = new DateTime(2029, 2, 28),
+        }, Recorder());
+
+        Assert.AreEqual(0, result.Errors.Count, string.Join(", ", result.Errors));
+    }
+
+    [TestMethod]
+    public async Task Create_Exemption_KeepsNoAmountDescriptionOrBeacon()
+    {
+        Contribution? added = null;
+        _repository.Setup(r => r.AddAsync(It.IsAny<Contribution>()))
+            .Callback((Contribution c) => added = c)
+            .ReturnsAsync((Contribution c) => c);
+
+        var result = await CreateService().CreateAsync(new SaveContributionDTO
+        {
+            UserID = 7,
+            Kind = ContributionKind.Exemption,
+            ReceivedOn = Today,
+            Amount = 10,
+            PaymentMethod = "PayPal",
+            Description = "Born 2011-04-02",
+            BeaconID = 3,
+            ExemptionReason = ContributionExemptionReason.Discretionary,
+            AccessGrant = ContributionAccessGrant.NoExpiration,
+        }, Recorder());
+
+        Assert.AreEqual(0, result.Errors.Count, string.Join(", ", result.Errors));
+        Assert.IsNull(added!.Amount);
+        Assert.IsNull(added.PaymentMethod);
+        Assert.IsNull(added.Description);
+        Assert.IsNull(added.BeaconID);
+    }
+
+    [TestMethod]
+    public async Task Create_OtherKind_KeepsNoExemptionReason()
+    {
+        Contribution? added = null;
+        _repository.Setup(r => r.AddAsync(It.IsAny<Contribution>()))
+            .Callback((Contribution c) => added = c)
+            .ReturnsAsync((Contribution c) => c);
+
+        var result = await CreateService().CreateAsync(new SaveContributionDTO
+        {
+            UserID = 7,
+            Kind = ContributionKind.Money,
+            ReceivedOn = Today,
+            Amount = 25,
+            ExemptionReason = ContributionExemptionReason.Minor,
+            AccessGrant = ContributionAccessGrant.None,
+        }, Recorder());
+
+        Assert.AreEqual(0, result.Errors.Count, string.Join(", ", result.Errors));
+        Assert.IsNull(added!.ExemptionReason);
+    }
+
+    // ---- Who may change contributions ----
+
+    [TestMethod]
+    public async Task Create_ByCustodian_ForAnUnlockedUser_IsSaved()
+    {
+        _repository.Setup(r => r.AddAsync(It.IsAny<Contribution>())).ReturnsAsync((Contribution c) => c);
+
+        var result = await CreateService().CreateAsync(MoneyInput(), Custodian());
+
+        Assert.AreEqual(0, result.Errors.Count, string.Join(", ", result.Errors));
+        Assert.AreEqual(98, result.Contribution!.RecordedByUserID);
+    }
+
+    [TestMethod]
+    public async Task Create_ByCustodian_ForALockedUser_IsRefused()
+    {
+        _userRepository.Setup(r => r.GetByIdAsync(8))
+            .ReturnsAsync(new User { ID = 8, FirstName = "Lou", LastName = "Locked", Email = "lou@example.com", ContributionsLocked = true, UserRoles = [] });
+
+        var input = MoneyInput();
+        input.UserID = 8;
+        var result = await CreateService().CreateAsync(input, Custodian());
+
+        Assert.IsTrue(result.Forbidden);
+        CollectionAssert.Contains(result.Errors.ToList(), ContributionService.LockedRefusal);
+        _repository.Verify(r => r.AddAsync(It.IsAny<Contribution>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task Create_ByAdmin_ForALockedUser_IsSaved()
+    {
+        _userRepository.Setup(r => r.GetByIdAsync(8))
+            .ReturnsAsync(new User { ID = 8, FirstName = "Lou", LastName = "Locked", Email = "lou@example.com", ContributionsLocked = true, UserRoles = [] });
+        _repository.Setup(r => r.AddAsync(It.IsAny<Contribution>())).ReturnsAsync((Contribution c) => c);
+
+        var input = MoneyInput();
+        input.UserID = 8;
+        var result = await CreateService().CreateAsync(input, Recorder());
+
+        Assert.IsFalse(result.Forbidden);
+        Assert.IsNotNull(result.Contribution);
+    }
+
+    [TestMethod]
+    [DataRow(true, false, DisplayName = "Locked user")]
+    [DataRow(false, true, DisplayName = "Deleted user")]
+    public async Task UpdateAndDelete_ByCustodian_OfALockedOrDeletedUser_AreRefused(bool locked, bool deleted)
+    {
+        var existing = new Contribution
+        {
+            ID = 5,
+            UserID = deleted ? null : 7,
+            User = deleted ? null : new User { ID = 7, FirstName = "Sue", LastName = "Baker", Email = "s@example.com", ContributionsLocked = locked },
+            ContributorName = "Sue Baker",
+            Kind = ContributionKind.Money,
+            ReceivedOn = Today,
+            Amount = 10,
+        };
+        _repository.Setup(r => r.GetByIdAsync(5)).ReturnsAsync(existing);
+        var service = CreateService();
+
+        var update = await service.UpdateAsync(5, MoneyInput(), Custodian());
+        var delete = await service.DeleteAsync(5, Custodian());
+
+        Assert.IsTrue(update.Forbidden);
+        Assert.IsTrue(delete.Forbidden);
+        CollectionAssert.Contains(delete.Errors.ToList(), deleted ? ContributionService.DeletedUserRefusal : ContributionService.LockedRefusal);
+        _repository.Verify(r => r.UpdateAsync(It.IsAny<Contribution>()), Times.Never);
+        _repository.Verify(r => r.DeleteAsync(It.IsAny<int>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task Delete_ByCustodian_OfAnUnlockedUser_Deletes()
+    {
+        _repository.Setup(r => r.GetByIdAsync(5)).ReturnsAsync(new Contribution
+        {
+            ID = 5,
+            UserID = 7,
+            User = new User { ID = 7, FirstName = "Sue", LastName = "Baker", Email = "s@example.com" },
+            Kind = ContributionKind.Money,
+            ReceivedOn = Today,
+        });
+        _repository.Setup(r => r.DeleteAsync(5)).ReturnsAsync(true);
+
+        var result = await CreateService().DeleteAsync(5, Custodian());
+
+        Assert.IsNotNull(result.Contribution);
+        _repository.Verify(r => r.DeleteAsync(5), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task Delete_Missing_IsNotFound()
+    {
+        var result = await CreateService().DeleteAsync(404, Recorder());
+
+        Assert.IsTrue(result.NotFound);
+    }
+
+    [TestMethod]
+    public void ChangeRefusal_UserWithNeitherRole_IsRefused()
+    {
+        Assert.AreEqual(ContributionService.NoPermissionRefusal, ContributionService.ChangeRefusal(UserWithRole("Viewer"), new User()));
+    }
+
+    private static SaveContributionDTO MoneyInput() => new()
+    {
+        UserID = 7,
+        Kind = ContributionKind.Money,
+        ReceivedOn = Today,
+        Amount = 20,
+        AccessGrant = ContributionAccessGrant.None,
+    };
+
+    [TestMethod]
     public async Task Update_Missing_IsNotFound()
     {
         var result = await CreateService().UpdateAsync(404, new SaveContributionDTO { Kind = ContributionKind.Money, ReceivedOn = Today, Amount = 5 }, Recorder());
@@ -444,7 +811,23 @@ public class ContributionServiceTests
         return new ContributionService(_repository.Object, _userRepository.Object, _beaconRepository.Object, time.Object);
     }
 
-    private static User Recorder() => new() { ID = 99, FirstName = "Todd", LastName = "Admin", Email = "admin@example.com" };
+    private static User Recorder() => new()
+    {
+        ID = 99,
+        FirstName = "Todd",
+        LastName = "Admin",
+        Email = "admin@example.com",
+        UserRoles = [new UserRole { Role = new Role { RoleName = "Admin" }, User = null!, AssignedAt = Today }],
+    };
+
+    private static User Custodian() => new()
+    {
+        ID = 98,
+        FirstName = "Carl",
+        LastName = "Custodian",
+        Email = "custodian@example.com",
+        UserRoles = [new UserRole { Role = new Role { RoleName = "Custodian" }, User = null!, AssignedAt = Today }],
+    };
 
     private static User UserWithRole(string role, int id = 1) => new()
     {
@@ -458,6 +841,15 @@ public class ContributionServiceTests
         Kind = ContributionKind.Money,
         Amount = amount,
         ReceivedOn = receivedOn,
+        AccessGrant = grant,
+        AccessUntil = accessUntil,
+    };
+
+    private static Contribution Exemption(ContributionExemptionReason reason, DateTime grantedOn, ContributionAccessGrant grant, DateTime? accessUntil = null) => new()
+    {
+        Kind = ContributionKind.Exemption,
+        ExemptionReason = reason,
+        ReceivedOn = grantedOn,
         AccessGrant = grant,
         AccessUntil = accessUntil,
     };

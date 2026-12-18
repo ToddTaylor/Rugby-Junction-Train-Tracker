@@ -464,6 +464,9 @@ namespace Web.Server.Migrations
                     b.Property<string>("EndedOn")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ExemptionReason")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -816,6 +819,9 @@ namespace Web.Server.Migrations
                 {
                     b.Property<int>("ID")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ContributionsLocked")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("CreatedAt")

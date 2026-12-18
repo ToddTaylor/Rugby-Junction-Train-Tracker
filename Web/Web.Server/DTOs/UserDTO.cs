@@ -12,6 +12,11 @@
 
         public bool IsActive { get; set; }
 
+        /// <summary>
+        /// An Admin has locked this user's contributions: Custodians may see them but not change them.
+        /// </summary>
+        public bool ContributionsLocked { get; set; }
+
         public DateTime CreatedAt { get; set; }
 
         public DateTime LastUpdate { get; set; }
