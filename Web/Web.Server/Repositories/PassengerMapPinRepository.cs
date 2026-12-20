@@ -56,6 +56,7 @@ namespace Web.Server.Repositories
             existing.Latitude = passengerMapPin.Latitude;
             existing.Longitude = passengerMapPin.Longitude;
             existing.Velocity = passengerMapPin.Velocity;
+            existing.NextStationCode = passengerMapPin.NextStationCode;
             existing.UpdatedAt = passengerMapPin.UpdatedAt;
             existing.IsStale = passengerMapPin.IsStale;
             existing.LastUpdate = _timeProvider.UtcNow;
@@ -104,6 +105,22 @@ namespace Web.Server.Repositories
             _context.PassengerMapPins.RemoveRange(entities);
             await _context.SaveChangesAsync();
             return true;
+        }
+
+        public async Task<IReadOnlyList<string>> DeleteByTrainNumberExceptAsync(string trainNum, IReadOnlyCollection<string> keepTrainIds)
+        {
+            var entities = await _context.PassengerMapPins
+                .Where(p => p.TrainNum == trainNum && !keepTrainIds.Contains(p.TrainId))
+                .ToListAsync();
+
+            if (entities.Count == 0)
+            {
+                return [];
+            }
+
+            _context.PassengerMapPins.RemoveRange(entities);
+            await _context.SaveChangesAsync();
+            return entities.Select(e => e.TrainId).ToList();
         }
     }
 }

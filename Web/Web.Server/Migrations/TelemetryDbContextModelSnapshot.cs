@@ -65,7 +65,7 @@ namespace Web.Server.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("PollIntervalMinutes")
+                    b.Property<int>("PollIntervalSeconds")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("ID");
@@ -627,6 +627,10 @@ namespace Web.Server.Migrations
 
                     b.Property<double>("Longitude")
                         .HasColumnType("REAL");
+
+                    b.Property<string>("NextStationCode")
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Provider")
                         .IsRequired()

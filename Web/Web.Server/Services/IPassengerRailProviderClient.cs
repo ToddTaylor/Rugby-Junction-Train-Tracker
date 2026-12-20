@@ -17,6 +17,9 @@ namespace Web.Server.Services
         public double Latitude { get; init; }
         public double Longitude { get; init; }
         public int Velocity { get; init; }
+        public string? NextStationCode { get; init; }
+
+        /// <summary>When the train reported this GPS position (UTC).</summary>
         public DateTime UpdatedAtUtc { get; init; }
     }
 }

@@ -8,6 +8,6 @@ namespace Web.Server.Services
         Task<AmtrakTrackedTrainDTO> AddTrackedTrainAsync(string trainNumber);
         Task<bool> DeleteTrackedTrainAsync(int id);
         Task<AmtrakPollingConfigurationDTO> GetPollingConfigurationAsync();
-        Task<AmtrakPollingConfigurationDTO> UpdatePollingConfigurationAsync(int pollIntervalMinutes);
+        Task<AmtrakPollingConfigurationDTO> UpdatePollingConfigurationAsync(int pollIntervalSeconds);
     }
 }

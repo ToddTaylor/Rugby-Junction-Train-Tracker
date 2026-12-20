@@ -35,6 +35,15 @@ namespace Web.Server.Entities
 
         public int Velocity { get; set; }
 
+        /// <summary>
+        /// Station code of the train's next stop, from the provider. Used to end the estimated path at that station.
+        /// </summary>
+        [StringLength(10)]
+        public string? NextStationCode { get; set; }
+
+        /// <summary>
+        /// When the train's GPS position was reported (UTC), not when the provider last fetched it.
+        /// </summary>
         public DateTime UpdatedAt { get; set; }
 
         public bool IsStale { get; set; }

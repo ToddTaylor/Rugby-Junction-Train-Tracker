@@ -5,6 +5,6 @@ namespace Web.Server.Repositories
     public interface IAmtrakPollingConfigurationRepository
     {
         Task<AmtrakPollingConfiguration?> GetAsync();
-        Task<AmtrakPollingConfiguration> UpsertAsync(int pollIntervalMinutes);
+        Task<AmtrakPollingConfiguration> UpsertAsync(int pollIntervalSeconds);
     }
 }
