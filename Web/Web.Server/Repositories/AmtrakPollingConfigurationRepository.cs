@@ -23,14 +23,14 @@ namespace Web.Server.Repositories
                 .FirstOrDefaultAsync();
         }
 
-        public async Task<AmtrakPollingConfiguration> UpsertAsync(int pollIntervalMinutes)
+        public async Task<AmtrakPollingConfiguration> UpsertAsync(int pollIntervalSeconds)
         {
             var existing = await GetAsync();
             if (existing == null)
             {
                 existing = new AmtrakPollingConfiguration
                 {
-                    PollIntervalMinutes = pollIntervalMinutes,
+                    PollIntervalSeconds = pollIntervalSeconds,
                     CreatedAt = _timeProvider.UtcNow,
                     LastUpdate = _timeProvider.UtcNow
                 };
@@ -39,7 +39,7 @@ namespace Web.Server.Repositories
             }
             else
             {
-                existing.PollIntervalMinutes = pollIntervalMinutes;
+                existing.PollIntervalSeconds = pollIntervalSeconds;
                 existing.LastUpdate = _timeProvider.UtcNow;
             }
 

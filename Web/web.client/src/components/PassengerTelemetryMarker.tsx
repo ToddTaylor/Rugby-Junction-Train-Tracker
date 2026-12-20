@@ -3,6 +3,7 @@ import { Marker } from 'react-leaflet';
 import L from 'leaflet';
 import { PassengerMapPin } from '../types/PassengerMapPin';
 import { escapeHtml } from '../utils/escapeHtml';
+import { PassengerPosition, estimatePassengerPosition, formatReportAge } from '../utils/passengerPosition';
 
 const ICON_CACHE_BUSTER = import.meta.env.VITE_APP_VERSION
   ? `?v=${import.meta.env.VITE_APP_VERSION}`
@@ -12,10 +13,15 @@ type Props = {
   pin: PassengerMapPin;
   size: number;
   mapTheme: 'dark' | 'light';
+  /** The clock the position estimate is worked out for, in milliseconds. */
+  now: number;
 };
 
-const PassengerTelemetryMarker: React.FC<Props> = ({ pin, size, mapTheme }) => {
+const PassengerTelemetryMarker: React.FC<Props> = ({ pin, size, mapTheme, now }) => {
   const markerRef = useRef<L.Marker>(null);
+  const position = useMemo(() => estimatePassengerPosition(pin, now), [pin, now]);
+  // The popup reads the latest estimate when it opens or refreshes, without being bound again on every tick.
+  const positionRef = useRef<PassengerPosition>(position);
 
   // Inject the same dark-mode popup CSS used by TelemetryMarker so theming is consistent.
   useEffect(() => {
@@ -62,15 +68,21 @@ const PassengerTelemetryMarker: React.FC<Props> = ({ pin, size, mapTheme }) => {
 
     // Match the same plain-text + <br/> structure used by TelemetryMarker.
     // No inline background or text color — the injected CSS handles dark/light theming.
-    const popupContent = `
+    const popupContent = () => {
+      const current = positionRef.current;
+      const estimateLine = current.estimated
+        ? `<br/><em>Estimated position, last report ${escapeHtml(formatReportAge(current.reportAgeSeconds))} ago</em>`
+        : '';
+      return `
       <div>
         <strong>${escapeHtml(pin.provider)}</strong><br/>
         ${escapeHtml(pin.trainNum)} ${escapeHtml(pin.routeName)}<br/>
         ${escapeHtml(pin.heading)}<br/>
         ${escapeHtml(localTime)}<br/>
-        ${escapeHtml(pin.velocity)} MPH${pin.isStale ? `<br/><span style='color:${staleColor};font-weight:600;'>⚠ Stale data</span>` : ''}
+        ${escapeHtml(pin.velocity)} MPH${estimateLine}${pin.isStale ? `<br/><span style='color:${staleColor};font-weight:600;'>⚠ Stale data</span>` : ''}
       </div>
     `;
+    };
 
     marker.bindPopup(popupContent);
 
@@ -91,6 +103,15 @@ const PassengerTelemetryMarker: React.FC<Props> = ({ pin, size, mapTheme }) => {
     };
   }, [pin, mapTheme]);
 
+  // Refresh an open popup so its report age and estimate note keep up with the moving pin.
+  useEffect(() => {
+    positionRef.current = position;
+    const marker = markerRef.current;
+    if (marker?.isPopupOpen()) {
+      marker.getPopup()?.update();
+    }
+  }, [position]);
+
   // A new icon makes Leaflet replace the marker's DOM element, so it is built only when its inputs change.
   const moving = pin.velocity > 0;
   const icon = useMemo(() => createPassengerIcon(pin.heading, moving, size), [pin.heading, moving, size]);
@@ -98,7 +119,7 @@ const PassengerTelemetryMarker: React.FC<Props> = ({ pin, size, mapTheme }) => {
   return (
     <Marker
       ref={markerRef}
-      position={[pin.latitude, pin.longitude]}
+      position={[position.latitude, position.longitude]}
       icon={icon}
       pane="telemetryPane"
     />

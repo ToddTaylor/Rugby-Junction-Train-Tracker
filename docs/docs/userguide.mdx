@@ -144,6 +144,8 @@ The following table shows all combinations of map pins and what their meaning is
 
 When passenger train data is available, Amtrak trains appear as round icons with a light blue ring, turned to face the direction of travel. Click one to see the train number, route, heading, time of the last update, and speed.
 
+Amtrak trains report their location only every few minutes, and each report takes a few minutes more to reach the map. So the map doesn't leave the icon at the last reported spot: between reports it moves the icon along the track at the train's last reported speed. When the icon has been moved this way, its popup says **Estimated position** and how long ago the train last reported. The estimate stops at the train's next station, and no more than 10 minutes after the last report. A train whose report is 15 minutes old is taken off the map.
+
 ## Railroads
 
 The following railroads are currently supported by the Train Tracker. Additional railroads will be covered as money, time, and resources allow.

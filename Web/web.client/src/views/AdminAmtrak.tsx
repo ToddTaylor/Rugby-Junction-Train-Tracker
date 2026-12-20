@@ -7,16 +7,23 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import './AdminRailroads.css';
 import './AdminSkin.css';
 import { createAmtrakTrackedTrain, deleteAmtrakTrackedTrain, getAmtrakPollingConfiguration, getAmtrakTrackedTrains, updateAmtrakPollingConfiguration } from '../api/amtrak';
-import { AmtrakTrackedTrain } from '../types/Amtrak';
+import { AMTRAK_POLL_INTERVAL_LIMITS, AmtrakTrackedTrain } from '../types/Amtrak';
 import AdminPageHeader from '../components/admin/AdminPageHeader';
 import { adminClearButtonSx } from '../components/admin/adminSx';
+
+const { minSeconds, maxSeconds, defaultSeconds } = AMTRAK_POLL_INTERVAL_LIMITS;
+const POLL_INTERVAL_RANGE_ERROR = `Poll interval must be between ${minSeconds} and ${maxSeconds} seconds.`;
+
+function isPollIntervalInRange(seconds: number): boolean {
+  return Number.isInteger(seconds) && seconds >= minSeconds && seconds <= maxSeconds;
+}
 
 const AdminAmtrak: React.FC = () => {
   const [trackedTrains, setTrackedTrains] = useState<AmtrakTrackedTrain[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [newTrainNumber, setNewTrainNumber] = useState('');
-  const [pollIntervalMinutes, setPollIntervalMinutes] = useState(2);
+  const [pollIntervalSeconds, setPollIntervalSeconds] = useState<number>(defaultSeconds);
   const [searchTerm, setSearchTerm] = useState('');
   const [savingInterval, setSavingInterval] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -42,7 +49,7 @@ const AdminAmtrak: React.FC = () => {
     if (pollingResponse.errors.length > 0) {
       setError(prev => prev ? `${prev}; ${pollingResponse.errors.join(', ')}` : pollingResponse.errors.join(', '));
     } else if (pollingResponse.data) {
-      setPollIntervalMinutes(pollingResponse.data.pollIntervalMinutes);
+      setPollIntervalSeconds(pollingResponse.data.pollIntervalSeconds);
     }
 
     setLoading(false);
@@ -79,12 +86,12 @@ const AdminAmtrak: React.FC = () => {
       return;
     }
 
-    if (pollIntervalMinutes < 1 || pollIntervalMinutes > 30) {
-      setError('Poll interval must be between 1 and 30 minutes.');
+    if (!isPollIntervalInRange(pollIntervalSeconds)) {
+      setError(POLL_INTERVAL_RANGE_ERROR);
       return;
     }
 
-    const pollResponse = await updateAmtrakPollingConfiguration({ pollIntervalMinutes });
+    const pollResponse = await updateAmtrakPollingConfiguration({ pollIntervalSeconds });
     if (pollResponse.errors.length > 0) {
       setError(pollResponse.errors.join(', '));
       return;
@@ -137,13 +144,13 @@ const AdminAmtrak: React.FC = () => {
 
   async function handleSavePollingInterval() {
     setError(undefined);
-    if (pollIntervalMinutes < 1 || pollIntervalMinutes > 30) {
-      setError('Poll interval must be between 1 and 30 minutes.');
+    if (!isPollIntervalInRange(pollIntervalSeconds)) {
+      setError(POLL_INTERVAL_RANGE_ERROR);
       return;
     }
 
     setSavingInterval(true);
-    const response = await updateAmtrakPollingConfiguration({ pollIntervalMinutes });
+    const response = await updateAmtrakPollingConfiguration({ pollIntervalSeconds });
     setSavingInterval(false);
     if (response.errors.length > 0) {
       setError(response.errors.join(', '));
@@ -183,16 +190,16 @@ const AdminAmtrak: React.FC = () => {
 
         <div className="admin-amtrak-control-group">
           <TextField
-            label="Poll Interval Minutes"
+            label="Poll Interval Seconds"
             variant="outlined"
             size="small"
             type="number"
             className="admin-input"
             sx={{ width: 150 }}
             slotProps={{ inputLabel: { shrink: true } }}
-            inputProps={{ min: 1, max: 30 }}
-            value={pollIntervalMinutes}
-            onChange={(e) => setPollIntervalMinutes(Number(e.target.value))}
+            inputProps={{ min: minSeconds, max: maxSeconds }}
+            value={pollIntervalSeconds}
+            onChange={(e) => setPollIntervalSeconds(Number(e.target.value))}
           />
           <button className="btn-primary admin-amtrak-button" type="button" onClick={handleSavePollingInterval} disabled={savingInterval}>
             {savingInterval ? 'Saving...' : 'Save Interval'}
@@ -230,7 +237,11 @@ const AdminAmtrak: React.FC = () => {
           </Tooltip>
         </div>
       </div>
-      <p className="admin-amtrak-helper-text">Enter one or more train numbers separated by commas.</p>
+      <p className="admin-amtrak-helper-text">
+        Enter one or more train numbers separated by commas. Amtrak has no push feed, so the server polls each
+        train every {minSeconds}–{maxSeconds} seconds (default {defaultSeconds}). New positions arrive only every few
+        minutes, so the map moves each pin along the track between them.
+      </p>
 
       <div className="admin-table-container">
         <table className="admin-table">

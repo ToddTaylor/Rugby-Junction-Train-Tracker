@@ -78,20 +78,22 @@ namespace Web.Server.Services
             var entity = await _pollingConfigurationRepository.GetAsync();
             if (entity == null)
             {
-                entity = await _pollingConfigurationRepository.UpsertAsync(2);
+                entity = await _pollingConfigurationRepository.UpsertAsync(AmtrakPollingLimits.DefaultIntervalSeconds);
             }
 
             return MapPollingConfiguration(entity);
         }
 
-        public async Task<AmtrakPollingConfigurationDTO> UpdatePollingConfigurationAsync(int pollIntervalMinutes)
+        public async Task<AmtrakPollingConfigurationDTO> UpdatePollingConfigurationAsync(int pollIntervalSeconds)
         {
-            if (pollIntervalMinutes < 1 || pollIntervalMinutes > 30)
+            if (pollIntervalSeconds < AmtrakPollingLimits.MinIntervalSeconds || pollIntervalSeconds > AmtrakPollingLimits.MaxIntervalSeconds)
             {
-                throw new ArgumentOutOfRangeException(nameof(pollIntervalMinutes), "Poll interval must be between 1 and 30 minutes.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(pollIntervalSeconds),
+                    $"Poll interval must be between {AmtrakPollingLimits.MinIntervalSeconds} and {AmtrakPollingLimits.MaxIntervalSeconds} seconds.");
             }
 
-            var entity = await _pollingConfigurationRepository.UpsertAsync(pollIntervalMinutes);
+            var entity = await _pollingConfigurationRepository.UpsertAsync(pollIntervalSeconds);
             return MapPollingConfiguration(entity);
         }
 
@@ -122,7 +124,7 @@ namespace Web.Server.Services
             return new AmtrakPollingConfigurationDTO
             {
                 ID = entity.ID,
-                PollIntervalMinutes = entity.PollIntervalMinutes,
+                PollIntervalSeconds = entity.PollIntervalSeconds,
                 CreatedAt = entity.CreatedAt,
                 LastUpdate = entity.LastUpdate
             };

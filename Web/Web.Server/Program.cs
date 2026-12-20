@@ -223,6 +223,11 @@ try
         client.BaseAddress = new Uri(builder.Configuration["PassengerRailProviders:Amtrak:BaseUrl"] ?? "https://api.amtraker.com/");
         client.Timeout = TimeSpan.FromSeconds(15);
     });
+    builder.Services.AddSingleton<IPassengerRouteShapeStore, PassengerRouteShapeStore>();
+    builder.Services.AddHttpClient(AmtrakGtfsRefreshService.HttpClientName, client =>
+    {
+        client.Timeout = TimeSpan.FromMinutes(2);
+    });
 
     // Register telemetry rules - Order matters!
     builder.Services.AddScoped<ITelemetryRule, DpuAntiPingPongRule>();
@@ -240,6 +245,7 @@ try
     builder.Services.AddHostedService<RecordCleanupService>();
     builder.Services.AddHostedService<TelemetryConsumerService>();
     builder.Services.AddHostedService<PassengerRailPollingService>();
+    builder.Services.AddHostedService<AmtrakGtfsRefreshService>();
     builder.Services.AddHostedService<ServerHealthMonitorService>();
 
     var app = builder.Build();

@@ -103,7 +103,7 @@ namespace Web.Server.Controllers.v1
             var response = new MessageEnvelope<AmtrakPollingConfigurationDTO>(null!, []);
             try
             {
-                response.Data = await _configurationService.UpdatePollingConfigurationAsync(request.PollIntervalMinutes);
+                response.Data = await _configurationService.UpdatePollingConfigurationAsync(request.PollIntervalSeconds);
                 return Ok(response);
             }
             catch (ArgumentOutOfRangeException ex)

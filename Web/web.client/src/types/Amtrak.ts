@@ -8,7 +8,7 @@ export type AmtrakTrackedTrain = {
 
 export type AmtrakPollingConfiguration = {
   id: number;
-  pollIntervalMinutes: number;
+  pollIntervalSeconds: number;
   createdAt: string;
   lastUpdate: string;
 };
@@ -18,5 +18,11 @@ export type CreateAmtrakTrackedTrain = {
 };
 
 export type UpdateAmtrakPollingConfiguration = {
-  pollIntervalMinutes: number;
+  pollIntervalSeconds: number;
 };
+/** Must match AmtrakPollingLimits on the server. */
+export const AMTRAK_POLL_INTERVAL_LIMITS = {
+  minSeconds: 15,
+  maxSeconds: 1800,
+  defaultSeconds: 30,
+} as const;

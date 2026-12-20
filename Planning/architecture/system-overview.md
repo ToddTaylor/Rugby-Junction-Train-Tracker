@@ -71,6 +71,12 @@ Repositories under `Web/Web.Server/Repositories` own EF Core persistence logic. 
 - Remote reboot and restart apps: see `Planning/implementation/SERVER_REMOTE_COMMANDS_IMPLEMENTATION.md`. In short, `ServerCommandService` stores a `BeaconCommand`, the PC receives it in the response to its next check-in (`200 { command }`), reports `Started` before acting and the result after, and the server announces each step as `ServerCommandUpdated`. A beacon with a `BeaconDeviceKey` must send it in `X-Beacon-Key` on every check-in and report, or the request gets 401; commands are only handed to a PC that presents its key and reports `RemoteCommandsEnabled`.
 - The command and device key endpoints of `ServerHealthController` carry `[RequireHeaderAuthToken]`: they refuse a sign-in token sent in the `access_token` query string, which `AuthTokenMiddleware` otherwise accepts for SignalR.
 
+### Passenger Trains (Amtrak)
+- Amtrak has no public API and no push feed (no webhook or socket). `PassengerRailPollingService` polls Amtraker (`api.amtraker.com`, a community service that reads Amtrak's Track-a-Train data) once per tracked train number every `AmtrakPollingConfiguration.PollIntervalSeconds` (15–1800, default 30, set on the Amtrak admin page). Polls start one interval apart however long a poll takes. One request per train is cheaper than the all-trains response (over 1 MB) at the 25-train limit.
+- A passenger map pin's `UpdatedAt` is the train's GPS report time (Amtraker `lastValTS`), not Amtraker's fetch time (`updatedAt`), which can be minutes later. A report 15 minutes old is removed, and so is any pin of a tracked train number whose train ID the provider no longer lists. `PassengerMapPinService.UpsertAsync` neither saves nor sends `PassengerPinUpdate` when the poll returns the report the pin already holds.
+- `AmtrakGtfsRefreshService` downloads Amtrak's GTFS schedule (`PassengerRailProviders:Amtrak:GtfsUrl`) at startup and every 24 hours (1 hour after a failure, keeping the old data) into the singleton `IPassengerRouteShapeStore`. `PassengerRoutePathCalculator` matches a train to a track line by train number (falling back to route name, with the reported heading picking the direction), and `PassengerMapPinDTO.PathAhead` carries up to 25 miles of track ahead of the reported position, ending early at the train's next station (Amtraker `eventCode`). It is computed when the DTO is built, not stored; only Amtrak-provider pins get one.
+- The client (`utils/passengerPosition.ts`) moves each pin along `pathAhead` at the reported speed every 2 seconds, for at most 10 minutes after the report. Without a path it moves the pin in a straight line along the heading for at most 3 minutes. The popup shows "Estimated position" and the report's age. See `Planning/implementation/PASSENGER_TRAINS_IMPLEMENTATION.md`.
+
 ## Domain Concepts
 - `Beacon`: a fixed trackside detection point, in the state given by `Beacon.State` (two letters, such as WI).
 - `BeaconRailroad`: the relationship between a beacon and a subdivision or railroad context, including directional information.
@@ -132,5 +138,6 @@ When planning a change, identify:
 - `cd Web/web.client && npm run build`
 
 ## Related Notes
+- `PASSENGER_TRAINS_IMPLEMENTATION.md` documents Amtrak polling and how passenger pins are moved along the track between reports.
 - `TRACKED_PINS_IMPLEMENTATION.md` documents the tracked map pin persistence workflow across API, service, database, and frontend layers.
 - Repository memory currently contains known gotchas around map pin merge behavior and beacon label direction refresh. Capture similar invariants in repo docs when new bugs are fixed.

@@ -39,8 +39,10 @@ namespace Web.Server.Services
                 }
 
                 var rawHeading = ReadString(trainElement, "heading") ?? "Unknown";
-                var updatedAt = ParseDateTimeOffset(ReadString(trainElement, "updatedAt"))
-                    ?? ParseDateTimeOffset(ReadString(trainElement, "lastValTS"))
+                // lastValTS is when the train reported its GPS position. updatedAt is when Amtraker last
+                // fetched Amtrak's feed, which is often minutes later, so it is only a fallback.
+                var updatedAt = ParseDateTimeOffset(ReadString(trainElement, "lastValTS"))
+                    ?? ParseDateTimeOffset(ReadString(trainElement, "updatedAt"))
                     ?? DateTimeOffset.UtcNow;
 
                 snapshots.Add(new PassengerProviderTrainSnapshot
@@ -53,6 +55,7 @@ namespace Web.Server.Services
                     Latitude = ReadDouble(trainElement, "lat"),
                     Longitude = ReadDouble(trainElement, "lon"),
                     Velocity = (int)Math.Round(ReadDouble(trainElement, "velocity")),
+                    NextStationCode = NormalizeStationCode(ReadString(trainElement, "eventCode")),
                     UpdatedAtUtc = updatedAt.UtcDateTime
                 });
             }
@@ -111,6 +114,17 @@ namespace Web.Server.Services
         private static DateTimeOffset? ParseDateTimeOffset(string? value)
         {
             return DateTimeOffset.TryParse(value, out var parsed) ? parsed : null;
+        }
+
+        private static string? NormalizeStationCode(string? code)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                return null;
+            }
+
+            var trimmed = code.Trim().ToUpperInvariant();
+            return trimmed.Length <= 10 ? trimmed : null;
         }
 
         private static string NormalizeHeading(string heading)

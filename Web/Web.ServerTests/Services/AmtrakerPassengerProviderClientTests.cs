@@ -107,6 +107,75 @@ namespace Web.ServerTests.Services
 			Assert.AreEqual(0, snapshots.Count());
 		}
 
+		[TestMethod]
+		public async Task GetTrainsAsync_UsesGpsReportTime_AndNextStationCode()
+		{
+			// Amtraker's updatedAt is when it fetched Amtrak's feed; lastValTS is when the train reported its position.
+			var content = """
+				{
+				  "7": [
+					{
+					  "provider": "Amtrak",
+					  "routeName": "Empire Builder",
+					  "trainNum": "7",
+					  "trainID": "7-18",
+					  "heading": "NW",
+					  "lat": 47.7086,
+					  "lon": -121.3720,
+					  "velocity": 37.38,
+					  "eventCode": "evr",
+					  "updatedAt": "2026-12-20T11:53:20-05:00",
+					  "lastValTS": "2026-12-20T08:50:40-08:00"
+					}
+				  ]
+				}
+				""";
+
+			using var httpClient = new HttpClient(new StaticJsonHttpMessageHandler(content))
+			{
+				BaseAddress = new Uri("https://example.test/")
+			};
+
+			var client = new AmtrakerPassengerProviderClient(httpClient, new Mock<ILogger<AmtrakerPassengerProviderClient>>().Object);
+
+			var snapshot = (await client.GetTrainsAsync("7", CancellationToken.None)).Single();
+
+			Assert.AreEqual(new DateTime(2026, 12, 20, 16, 50, 40, DateTimeKind.Utc), snapshot.UpdatedAtUtc);
+			Assert.AreEqual(DateTimeKind.Utc, snapshot.UpdatedAtUtc.Kind);
+			Assert.AreEqual("EVR", snapshot.NextStationCode);
+			Assert.AreEqual(37, snapshot.Velocity);
+		}
+
+		[TestMethod]
+		public async Task GetTrainsAsync_FallsBackToUpdatedAt_WhenGpsReportTimeIsMissing()
+		{
+			var content = """
+				[
+				  {
+					"trainNum": "8",
+					"trainID": "8-A",
+					"heading": "E",
+					"lat": 43.1,
+					"lon": -88.1,
+					"velocity": 0,
+					"updatedAt": "2026-06-11T12:34:56Z"
+				  }
+				]
+				""";
+
+			using var httpClient = new HttpClient(new StaticJsonHttpMessageHandler(content))
+			{
+				BaseAddress = new Uri("https://example.test/")
+			};
+
+			var client = new AmtrakerPassengerProviderClient(httpClient, new Mock<ILogger<AmtrakerPassengerProviderClient>>().Object);
+
+			var snapshot = (await client.GetTrainsAsync("8", CancellationToken.None)).Single();
+
+			Assert.AreEqual(new DateTime(2026, 6, 11, 12, 34, 56, DateTimeKind.Utc), snapshot.UpdatedAtUtc);
+			Assert.IsNull(snapshot.NextStationCode);
+		}
+
 		private sealed class StaticJsonHttpMessageHandler(string json) : HttpMessageHandler
 		{
 			private readonly string _json = json;
