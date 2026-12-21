@@ -166,6 +166,38 @@ namespace Web.ServerTests.Services
         }
 
         [TestMethod]
+        public async Task GetMapPinsLatestAsync_UsesHistory_WhenANewerTrainPassedAParkedPin()
+        {
+            // A train parked at the beacon at 1:50, and another passed at 9:50 and has moved on.
+            var parked = new MapPin { ID = 1, BeaconID = 5, SubdivisionId = 2, Direction = "S", LastUpdate = new DateTime(2026, 12, 21, 7, 50, 0, DateTimeKind.Utc) };
+            var passed = new MapPinHistory { BeaconID = 5, SubdivisionId = 2, Direction = "N", LastUpdate = new DateTime(2026, 12, 21, 15, 50, 0, DateTimeKind.Utc) };
+            _mapPinRepositoryMock.Setup(r => r.GetLatestAsync()).ReturnsAsync(new List<MapPin> { parked });
+            _mapPinHistoryServiceMock.Setup(s => s.GetLatestPerBeaconAsync()).ReturnsAsync(new List<MapPinHistory> { passed });
+
+            var result = (await _service.GetMapPinsLatestAsync()).ToList();
+
+            Assert.AreEqual(1, result.Count);
+            Assert.AreEqual(passed.LastUpdate, result[0].LastUpdate);
+            Assert.AreEqual("N", result[0].Direction);
+        }
+
+        [TestMethod]
+        public async Task GetMapPinsLatestAsync_UsesTheMapPin_WhenItIsNewest()
+        {
+            var current = new MapPin { ID = 1, BeaconID = 5, SubdivisionId = 2, Direction = "S", LastUpdate = new DateTime(2026, 12, 21, 15, 50, 0, DateTimeKind.Utc) };
+            var older = new MapPinHistory { BeaconID = 5, SubdivisionId = 2, Direction = "N", LastUpdate = new DateTime(2026, 12, 21, 7, 50, 0, DateTimeKind.Utc) };
+            var otherBeacon = new MapPinHistory { BeaconID = 6, SubdivisionId = 2, Direction = "E", LastUpdate = new DateTime(2026, 12, 21, 8, 0, 0, DateTimeKind.Utc) };
+            _mapPinRepositoryMock.Setup(r => r.GetLatestAsync()).ReturnsAsync(new List<MapPin> { current });
+            _mapPinHistoryServiceMock.Setup(s => s.GetLatestPerBeaconAsync()).ReturnsAsync(new List<MapPinHistory> { older, otherBeacon });
+
+            var result = (await _service.GetMapPinsLatestAsync()).ToList();
+
+            Assert.AreEqual(2, result.Count);
+            Assert.AreSame(current, result.Single(p => p.BeaconID == 5));
+            Assert.AreEqual(otherBeacon.LastUpdate, result.Single(p => p.BeaconID == 6).LastUpdate);
+        }
+
+        [TestMethod]
         public async Task UpsertMapPin_MovesTrackedPinLocations_AndTellsTheirUsers()
         {
             // Arrange: no page is open to save a tracked train's new location, so the server must.

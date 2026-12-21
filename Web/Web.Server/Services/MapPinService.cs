@@ -133,17 +133,18 @@ namespace Web.Server.Services
                 }
             }
 
-            // Get latest from MapPinHistory table for beacons that don't have a current MapPin
+            // Get latest from MapPinHistory table. A map pin still at a beacon is not necessarily its last train:
+            // pins live for 12 hours, so a train parked at a beacon would otherwise hide every train that passed
+            // it later and has since moved on. The history entry is used whenever it is newer.
             var historyLatest = await _mapPinHistoryService.GetLatestPerBeaconAsync();
 
-            // Create a set of beacon+subdivision keys that already have MapPin entries
-            var existingKeys = new HashSet<string>(
-                mapPins.Select(mp => $"{mp.BeaconID}|{mp.SubdivisionId}")
-            );
+            var currentPinUpdates = mapPins
+                .GroupBy(mp => $"{mp.BeaconID}|{mp.SubdivisionId}")
+                .ToDictionary(g => g.Key, g => g.Max(mp => mp.LastUpdate));
 
-            // Add history entries for beacons that don't have a current MapPin
             var historyMapPins = historyLatest
-                .Where(h => !existingKeys.Contains($"{h.BeaconID}|{h.SubdivisionId}"))
+                .Where(h => !currentPinUpdates.TryGetValue($"{h.BeaconID}|{h.SubdivisionId}", out var pinUpdate)
+                    || h.LastUpdate > pinUpdate)
                 .Select(h =>
                 {
                     int? primaryAddressID = null;
@@ -174,10 +175,16 @@ namespace Web.Server.Services
                         BeaconRailroad = h.BeaconRailroad,
                         IsLocal = isLocal
                     };
-                });
+                })
+                .ToList();
+
+            // Drop the current pins that a newer history entry replaces, so each beacon reports one last train.
+            var supersededKeys = historyMapPins.Select(h => $"{h.BeaconID}|{h.SubdivisionId}").ToHashSet();
 
             // Concatenate and sort by Direction (northbound, southbound, etc.)
-            var allPins = mapPins.Concat(historyMapPins);
+            var allPins = mapPins
+                .Where(mp => !supersededKeys.Contains($"{mp.BeaconID}|{mp.SubdivisionId}"))
+                .Concat(historyMapPins);
 
             // Nulls last, then alphabetically
             var sortedPins = allPins.OrderBy(mp => mp.Direction == null ? 1 : 0)
