@@ -40,4 +40,42 @@ public class SoftEOTLogServiceTests
     {
         SoftEOTLogService.InvokeEachHandler<string>(null, "packet-1", _ => Assert.Fail("Nothing should be logged."));
     }
+
+    [TestMethod]
+    public void DeleteOldLogFiles_KeepsTheNewestLogForEachProgram_IncludingTrainSdrDecoders()
+    {
+        var directory = Directory.CreateTempSubdirectory("rj-logs-").FullName;
+        try
+        {
+            string Write(string name, int daysAgo)
+            {
+                var path = Path.Combine(directory, name);
+                File.WriteAllText(path, "");
+                File.SetLastWriteTime(path, DateTime.Now.AddDays(-daysAgo));
+                return path;
+            }
+
+            var oldDpu1 = Write("dpu1_20261219.log", 2);
+            var newDpu1 = Write("dpu1_20261221.log", 0);
+            var oldDpu = Write("dpu_20261220.log", 1);
+            var newDpu = Write("dpu_20261221.log", 0);
+            var oldHotEot = Write("hoteot_20261220.log", 1);
+            var newHotEot = Write("hoteot_20261221.log", 0);
+            var unknown = Write("other_20261221.log", 0);
+
+            SoftEOTLogService.DeleteOldLogFiles(directory);
+
+            Assert.IsTrue(File.Exists(newDpu1));
+            Assert.IsTrue(File.Exists(newDpu));
+            Assert.IsTrue(File.Exists(newHotEot));
+            Assert.IsFalse(File.Exists(oldDpu1));
+            Assert.IsFalse(File.Exists(oldDpu));
+            Assert.IsFalse(File.Exists(oldHotEot));
+            Assert.IsFalse(File.Exists(unknown));
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
 }
