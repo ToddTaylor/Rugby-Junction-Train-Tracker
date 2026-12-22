@@ -5,9 +5,13 @@ Builds a release of the ConsoleApp for the assets site.
 .DESCRIPTION
 Numbers the release from the VERSION file and the version published at the
 update location: the VERSION number itself if nothing newer is published yet,
-otherwise one more than the higher of the two. Writes the number to VERSION, runs
-the Services tests, and publishes the ConsoleApp as one exe that needs the .NET 10
-runtime. If any step fails, VERSION is restored.
+otherwise one more than the higher of the two. Runs the Services tests and
+publishes the ConsoleApp as one exe that needs the .NET 10 runtime, giving the
+number to the build.
+
+The script never changes VERSION, so a release leaves nothing to commit. The
+published version decides the next number; edit VERSION only to jump to a
+higher one, or use -Minor or -Major.
 
 The files to upload are written to ConsoleApp\bin\Release\upload:
 RugbyJunctionTrainTracker.exe, version.txt, Install.ps1, Install.cmd, and
@@ -60,7 +64,6 @@ else {
     else { [version]::new($current.Major, $current.Minor, $current.Build + 1) }
 }
 Write-Host "Building version $next"
-Set-Content -Path $versionFile -Value "$next"
 
 $staging = Join-Path ([IO.Path]::GetTempPath()) ('RJTT-publish-' + [guid]::NewGuid())
 try {
@@ -68,7 +71,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The Services tests failed.' }
 
     & dotnet publish (Join-Path $root 'ConsoleApp.csproj') -c Release -r win-x64 --self-contained false `
-        -p:PublishSingleFile=true -p:DebugType=embedded -o $staging
+        -p:PublishSingleFile=true -p:DebugType=embedded "-p:Version=$next" -o $staging
     if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 
     $built = & (Join-Path $staging $exeName) --version
@@ -80,10 +83,6 @@ try {
     Copy-Item (Join-Path $root 'deploy\*') $out
     $hash = (Get-FileHash -Algorithm SHA256 (Join-Path $out $exeName)).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText((Join-Path $out 'version.txt'), "version = $next`nsha256 = $hash`n")
-}
-catch {
-    Set-Content -Path $versionFile -Value "$local"
-    throw "$($_.Exception.Message) VERSION restored to $local."
 }
 finally {
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $staging
