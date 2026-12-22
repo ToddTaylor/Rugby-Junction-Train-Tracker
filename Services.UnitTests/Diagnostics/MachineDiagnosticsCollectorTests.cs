@@ -49,7 +49,7 @@ public class MachineDiagnosticsCollectorTests
 
         var report = CreateCollector(probe).Collect(CreateSettings(), CreateSubscriber("collector-logs"), Now);
 
-        report.Logs.Select(l => l.Prefix).Should().Equal("eot", "hot", "dpu1", "dpu2", "dpu3", "dpu4");
+        report.Logs.Select(l => l.Prefix).Should().Equal("eot", "hot", "dpu1", "dpu2", "dpu3", "dpu4", "dpu_");
         report.Logs.Single(l => l.Prefix == "eot").LastWriteAt.Should().Be(Now.AddMinutes(-12));
         report.Logs.Single(l => l.Prefix == "hot").LastWriteAt.Should().BeNull();
     }

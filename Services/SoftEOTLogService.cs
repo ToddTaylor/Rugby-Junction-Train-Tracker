@@ -16,9 +16,11 @@ namespace Services
         private const string FILE_NAME_PREFIX_DPU = "dpu";
 
         /// <summary>
-        /// Log file name prefixes written by SoftEOT (eot, hot) and the SoftDPU instances (dpu1 to dpu4).
+        /// Log file name prefixes written by SoftEOT (eot, hot), the SoftDPU instances (dpu1 to dpu4) and Train SDR's
+        /// decoders (dpu_ for all DPU channels; its hoteot_ log already starts with hot). Old logs are deleted at
+        /// startup except the newest for each prefix, so a decoder's log needs its prefix here to survive.
         /// </summary>
-        public static readonly IReadOnlyList<string> LogFilePrefixes = new[] { "eot", "hot", "dpu1", "dpu2", "dpu3", "dpu4" };
+        public static readonly IReadOnlyList<string> LogFilePrefixes = new[] { "eot", "hot", "dpu1", "dpu2", "dpu3", "dpu4", "dpu_" };
 
         public delegate void DpuPacketEventHandler(object? sender, DpuPacketEventArgs e);
         public delegate void HotEotPacketEventHandler(object? sender, HotEotPacketEventArgs e);
@@ -134,7 +136,7 @@ namespace Services
             }
         }
 
-        private static void DeleteOldLogFiles(String logDirectoryPath)
+        internal static void DeleteOldLogFiles(String logDirectoryPath)
         {
             if (string.IsNullOrEmpty(logDirectoryPath) || !Directory.Exists(logDirectoryPath))
             {
