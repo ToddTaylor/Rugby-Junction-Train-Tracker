@@ -103,8 +103,9 @@ try {
     $running = @(Get-Process -Name $ProcessName -ErrorAction SilentlyContinue)
     if ($running) {
         $running | Stop-Process -Force
+        # Wait for it to exit, so Windows lets go of its exe.
+        $running | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
         Write-Host "Stopped the running ConsoleApp."
-        Start-Sleep -Seconds 2
     }
 
     # Install. The account needs write access so the program can replace itself when it updates.
@@ -112,7 +113,15 @@ try {
     & icacls.exe $InstallDir /grant "${account}:(OI)(CI)M" /Q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Cannot give $account write access to $InstallDir." }
     $exe = Join-Path $InstallDir $ExeName
-    Copy-Item -Force $newExe $exe
+    # Windows can keep the old exe open for a few seconds after the program exits, for
+    # example while an antivirus scans it, so the copy is retried for up to 30 seconds.
+    for ($attempt = 1; ; $attempt++) {
+        try { Copy-Item -Force $newExe $exe; break }
+        catch [System.IO.IOException] {
+            if ($attempt -ge 15) { throw "Cannot replace $exe, which is still in use: $($_.Exception.Message)" }
+            Start-Sleep -Seconds 2
+        }
+    }
     Remove-Item -Force -ErrorAction SilentlyContinue "$exe.old", "$exe.new"
     Write-Host "Installed version $version in $InstallDir"
 
