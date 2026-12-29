@@ -173,36 +173,15 @@ namespace Web.Server.Services
             var historyMapPins = historyLatest
                 .Where(h => !currentPinUpdates.TryGetValue($"{h.BeaconID}|{h.SubdivisionId}", out var pinUpdate)
                     || h.LastUpdate > pinUpdate)
-                .Select(h =>
+                .Select(h => new MapPin
                 {
-                    int? primaryAddressID = null;
-                    if (!string.IsNullOrWhiteSpace(h.AddressesJson))
-                    {
-                        try
-                        {
-                            var addresses = System.Text.Json.JsonSerializer.Deserialize<List<dynamic>>(h.AddressesJson);
-                            if (addresses != null && addresses.Count > 0 && addresses[0].AddressID != null)
-                            {
-                                primaryAddressID = (int)addresses[0].AddressID;
-                            }
-                        }
-                        catch { /* ignore parse errors */ }
-                    }
-                    bool isLocal = false;
-                    if (primaryAddressID.HasValue && h.BeaconRailroad?.Subdivision != null)
-                    {
-                        isLocal = LocalTrainEvaluator.IsLocalTrain(primaryAddressID.Value, h.BeaconRailroad.Subdivision);
-                    }
-                    return new MapPin
-                    {
-                        BeaconID = h.BeaconID,
-                        SubdivisionId = h.SubdivisionId,
-                        CreatedRailroadID = h.CreatedRailroadID,
-                        Direction = h.Direction,
-                        LastUpdate = h.LastUpdate,
-                        BeaconRailroad = h.BeaconRailroad,
-                        IsLocal = isLocal
-                    };
+                    BeaconID = h.BeaconID,
+                    SubdivisionId = h.SubdivisionId,
+                    CreatedRailroadID = h.CreatedRailroadID,
+                    Direction = h.Direction,
+                    LastUpdate = h.LastUpdate,
+                    BeaconRailroad = h.BeaconRailroad,
+                    IsLocal = h.IsLocal
                 })
                 .ToList();
 
@@ -347,13 +326,21 @@ namespace Web.Server.Services
             var moved = await _userTrackedPinRepository.UpdateLocationByMapPinIdAsync(mapPin.ID, mapPin.BeaconID, mapPin.SubdivisionId)
                 ?? [];
 
+            await NotifyTrackedPinsAsync(moved, mapPin);
+        }
+
+        /// <summary>
+        /// Sends each tracked pin's current values to the user it belongs to.
+        /// </summary>
+        private async Task NotifyTrackedPinsAsync(IEnumerable<UserTrackedPin>? trackedPins, MapPin mapPin)
+        {
             var clients = _hubContext.Clients;
             if (clients == null)
             {
                 return;
             }
 
-            foreach (var trackedPin in moved)
+            foreach (var trackedPin in trackedPins ?? [])
             {
                 var userGroup = clients.Group(NotificationHub.GetUserGroup(trackedPin.UserId));
                 if (userGroup != null)
@@ -487,6 +474,7 @@ namespace Web.Server.Services
                 if (wasDeleted)
                 {
                     await NotifyMapPinRemovedAsync(duplicate.ID);
+                    await NotifyTrackedPinsAsync(await _userTrackedPinRepository.GetByMapPinIdAsync(upsertedMapPin.ID), upsertedMapPin);
                 }
                 else
                 {

@@ -1,4 +1,5 @@
-﻿using Web.Server.Data;
+﻿using Microsoft.EntityFrameworkCore;
+using Web.Server.Data;
 
 namespace Web.Server.Services
 {
@@ -43,26 +44,20 @@ namespace Web.Server.Services
 
         /// <summary>
         /// Deletes telemetry and map pins older than 12 hours, map pin history older than 48 hours, and tracked pins
-        /// that have expired.
+        /// and sign-in tokens that have expired.
         /// </summary>
         protected internal static async Task CleanUpOnceAsync(TelemetryDbContext dbContext, DateTime utcNow, CancellationToken cancellationToken)
         {
             var expirationTime12Hours = utcNow.AddHours(-12);
             var expirationTime48Hours = utcNow.AddHours(-48);
 
-            var oldRecords = dbContext.Telemetries.Where(t => t.LastUpdate < expirationTime12Hours);
-            dbContext.Telemetries.RemoveRange(oldRecords);
-
-            var oldMapPins = dbContext.MapPins.Where(mp => mp.LastUpdate < expirationTime12Hours);
-            dbContext.MapPins.RemoveRange(oldMapPins);
-
-            var oldMapPinHistories = dbContext.MapPinHistories.Where(mph => mph.LastUpdate < expirationTime48Hours);
-            dbContext.MapPinHistories.RemoveRange(oldMapPinHistories);
-
-            var expiredTrackedPins = dbContext.UserTrackedPins.Where(utp => utp.ExpiresUtc <= utcNow);
-            dbContext.UserTrackedPins.RemoveRange(expiredTrackedPins);
-
-            await dbContext.SaveChangesAsync(cancellationToken);
+            // Each table is cleaned by one DELETE, without loading the rows. Rows that belong to a deleted map pin
+            // (its addresses and tracked pins) are deleted by the database's cascades.
+            await dbContext.Telemetries.Where(t => t.LastUpdate < expirationTime12Hours).ExecuteDeleteAsync(cancellationToken);
+            await dbContext.MapPins.Where(mp => mp.LastUpdate < expirationTime12Hours).ExecuteDeleteAsync(cancellationToken);
+            await dbContext.MapPinHistories.Where(mph => mph.LastUpdate < expirationTime48Hours).ExecuteDeleteAsync(cancellationToken);
+            await dbContext.UserTrackedPins.Where(utp => utp.ExpiresUtc <= utcNow).ExecuteDeleteAsync(cancellationToken);
+            await dbContext.AuthTokens.Where(token => token.ExpiresUtc < utcNow).ExecuteDeleteAsync(cancellationToken);
         }
     }
 }

@@ -149,8 +149,12 @@ export function getTrackedMapPins(): TrackedPin[] {
     return getLocalTrackedPins();
 }
 
+// Counts the changes pushed by the server, so a refresh can tell that one arrived while it was waiting.
+let serverChanges = 0;
+
 // Fetches from API, syncs cache, and returns latest pins
-export async function refreshTrackedPinsFromApi(): Promise<TrackedPin[]> {
+export async function refreshTrackedPinsFromApi(retryIfOutdated = true): Promise<TrackedPin[]> {
+    const changesBefore = serverChanges;
     try {
         const headers = await getAuthHeader();
         const response = await fetch(`${API_BASE}?t=${Date.now()}`, { headers });
@@ -213,6 +217,10 @@ export async function refreshTrackedPinsFromApi(): Promise<TrackedPin[]> {
                     }
                     return trackedPin;
                 });
+                // The answer may be older than a change pushed meanwhile, and would undo it.
+                if (serverChanges !== changesBefore && retryIfOutdated) {
+                    return await refreshTrackedPinsFromApi(false);
+                }
                 saveLocalTrackedPins(pins);
                 return pins;
             }
@@ -369,9 +377,13 @@ export function applyTrackedPinAddedOrUpdatedFromServer(dto: TrackedPinServerDTO
 
     const currentPins = getLocalTrackedPins();
     const existing = currentPins.find(p => p.id === String(dto.mapPinId));
-    if (!existing) return currentPins;
 
-    const normalized = mapServerDtoToTrackedPin(dto, existing);
+    let normalized = mapServerDtoToTrackedPin(dto, existing);
+    const mapPin = window.mapPins?.find(mp => String(mp.id) === normalized.id);
+    if (mapPin) {
+        normalized = hydrateTrackedPinFromMapPin(normalized, mapPin);
+    }
+    serverChanges++;
     const next = currentPins.filter(p => p.id !== normalized.id);
     next.push(normalized);
     saveLocalTrackedPins(next);
@@ -381,6 +393,7 @@ export function applyTrackedPinAddedOrUpdatedFromServer(dto: TrackedPinServerDTO
 // Apply server-pushed remove without making additional API calls
 export function applyTrackedPinRemovedFromServer(mapPinId: number): TrackedPin[] {
     if (!mapPinId || Number.isNaN(mapPinId)) return getLocalTrackedPins();
+    serverChanges++;
     const filtered = getLocalTrackedPins().filter(p => p.mapPinId !== mapPinId && p.id !== String(mapPinId));
     saveLocalTrackedPins(filtered);
     return filtered;

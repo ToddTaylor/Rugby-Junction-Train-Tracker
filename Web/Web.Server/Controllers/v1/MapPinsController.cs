@@ -15,21 +15,18 @@ namespace Web.Server.Controllers.v1
     public class MapPinsController : ControllerBase
     {
         private readonly IMapPinService _mapPinsService;
-        private readonly IBeaconRailroadService _beaconRailroadService;
         private readonly IMapPinHistoryService _mapPinHistoryService;
         private readonly IUserService _userService;
         private readonly ILogger<MapPinsController> _logger;
         private readonly IMapper _mapper;
 
         public MapPinsController(
-            IBeaconRailroadService beaconRailroadService,
             IMapPinService mapPinsService,
             IMapPinHistoryService mapPinHistoryService,
             IUserService userService,
             ILogger<MapPinsController> logger,
             IMapper mapper)
         {
-            _beaconRailroadService = beaconRailroadService;
             _mapPinsService = mapPinsService;
             _mapPinHistoryService = mapPinHistoryService;
             _userService = userService;
@@ -47,16 +44,9 @@ namespace Web.Server.Controllers.v1
                 var mapPins = await _mapPinsService.GetMapPinsAsync(minutes);
                 var mapPinDTOs = _mapper.Map<IEnumerable<MapPinDTO>>(mapPins).ToList();
 
-                foreach (var mapPinDTO in mapPinDTOs)
+                if (!canViewSupportAddresses)
                 {
-                    var beaconRailroad = await _beaconRailroadService.GetByIdAsync(mapPinDTO.BeaconID, mapPinDTO.SubdivisionID.Value);
-                    mapPinDTO.Milepost = beaconRailroad.Milepost;
-                    mapPinDTO.Latitude = beaconRailroad.Latitude;
-                    mapPinDTO.Longitude = beaconRailroad.Longitude;
-                    mapPinDTO.Railroad = beaconRailroad.Subdivision.Railroad.Name;
-                    mapPinDTO.Subdivision = beaconRailroad.Subdivision.Name;
-
-                    if (!canViewSupportAddresses)
+                    foreach (var mapPinDTO in mapPinDTOs)
                     {
                         mapPinDTO.Addresses = null;
                     }

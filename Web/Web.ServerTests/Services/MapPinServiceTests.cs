@@ -186,7 +186,7 @@ namespace Web.ServerTests.Services
         {
             var current = new MapPin { ID = 1, BeaconID = 5, SubdivisionId = 2, Direction = "S", LastUpdate = new DateTime(2026, 12, 21, 15, 50, 0, DateTimeKind.Utc) };
             var older = new MapPinHistory { BeaconID = 5, SubdivisionId = 2, Direction = "N", LastUpdate = new DateTime(2026, 12, 21, 7, 50, 0, DateTimeKind.Utc) };
-            var otherBeacon = new MapPinHistory { BeaconID = 6, SubdivisionId = 2, Direction = "E", LastUpdate = new DateTime(2026, 12, 21, 8, 0, 0, DateTimeKind.Utc) };
+            var otherBeacon = new MapPinHistory { BeaconID = 6, SubdivisionId = 2, Direction = "E", IsLocal = true, LastUpdate = new DateTime(2026, 12, 21, 8, 0, 0, DateTimeKind.Utc) };
             _mapPinRepositoryMock.Setup(r => r.GetLatestAsync()).ReturnsAsync(new List<MapPin> { current });
             _mapPinHistoryServiceMock.Setup(s => s.GetLatestPerBeaconAsync()).ReturnsAsync(new List<MapPinHistory> { older, otherBeacon });
 
@@ -195,6 +195,7 @@ namespace Web.ServerTests.Services
             Assert.AreEqual(2, result.Count);
             Assert.AreSame(current, result.Single(p => p.BeaconID == 5));
             Assert.AreEqual(otherBeacon.LastUpdate, result.Single(p => p.BeaconID == 6).LastUpdate);
+            Assert.IsTrue(result.Single(p => p.BeaconID == 6).IsLocal);
         }
 
         [TestMethod]
@@ -4277,6 +4278,12 @@ namespace Web.ServerTests.Services
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
 
+            // A user tracks the pin that is merged away, so their tracked pin moves to the surviving one.
+            _userTrackedPinRepositoryMock.Setup(r => r.GetByMapPinIdAsync(newPinAfterInsert.ID))
+                .ReturnsAsync([new UserTrackedPin { ID = 1, UserId = 7, MapPinId = newPinAfterInsert.ID, Color = "#FF3366" }]);
+            var userClientProxyMock = new Mock<IClientProxy>();
+            _hubClientsMock.Setup(h => h.Group(NotificationHub.GetUserGroup(7))).Returns(userClientProxyMock.Object);
+
             // Act
             await _service.UpsertMapPin(telemetry);
 
@@ -4288,6 +4295,10 @@ namespace Web.ServerTests.Services
                     mp.Addresses.Any(a => a.AddressID == existingAddressID && a.Source == SourceEnum.HOT) &&
                     mp.Addresses.Any(a => a.AddressID == newAddressID && a.Source == SourceEnum.EOT)),
                 telemetry.LastUpdate), Times.Once);
+            userClientProxyMock.Verify(proxy => proxy.SendCoreAsync(
+                NotificationMethods.TrackedPinUpdated,
+                It.Is<object[]>(args => args.Length == 1 && ((UserTrackedPinDTO)args[0]).MapPinId == newPinAfterInsert.ID),
+                default), Times.Once);
             _clientProxyMock.Verify(proxy => proxy.SendCoreAsync(
                 NotificationMethods.MapPinRemoved,
                 It.Is<object[]>(args => args.Length == 1 && Convert.ToInt32(args[0]) == existingPin.ID),

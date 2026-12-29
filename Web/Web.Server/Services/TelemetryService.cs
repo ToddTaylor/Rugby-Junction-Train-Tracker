@@ -1,3 +1,4 @@
+using Web.Server.DTOs;
 using Web.Server.Entities;
 using Web.Server.Providers;
 using Web.Server.Repositories;
@@ -82,9 +83,14 @@ namespace Web.Server.Services
             return telemetry;
         }
 
-        public async Task<IEnumerable<Telemetry>> GetTelemetriesAsync()
+        public async Task<(List<Telemetry> Items, int TotalCount)> GetTelemetryPageAsync(TelemetryLogQuery query)
         {
-            return await _telemetryRepository.GetAllAsync();
+            return await _telemetryRepository.GetPageAsync(query);
+        }
+
+        public async Task<List<string>> GetTelemetryBeaconNamesAsync()
+        {
+            return await _telemetryRepository.GetBeaconNamesAsync();
         }
 
         public async Task<Telemetry?> GetTelemetryByIdAsync(int id)

@@ -4,60 +4,30 @@ import './Admin.css';
 import '../App.css';
 import './AdminSubdivisions.css';
 import './AdminTelemetryLog.css';
-import { DataGrid, GridColDef } from '@mui/x-data-grid';
+import { DataGrid, GridColDef, GridPaginationModel, GridSortModel } from '@mui/x-data-grid';
 import { Box, TextField, FormControl, InputLabel, Select, MenuItem, IconButton, Tooltip, Checkbox, ListItemText } from '@mui/material';
 import ClearIcon from '@mui/icons-material/Clear';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { Telemetry } from '../types/Telemetry';
+import { getTelemetryLogPage, TelemetryLogFilters, TelemetryLogPage } from '../api/telemetryLog';
 import { format, parseISO } from "date-fns";
 import AdminPageHeader from '../components/admin/AdminPageHeader';
 import './AdminSkin.css';
 import { adminClearButtonSx } from '../components/admin/adminSx';
 
+const NO_FILTERS: TelemetryLogFilters = { beaconNames: [], sources: [], addressIds: '', trainIds: '', pinIds: '' };
+
 function AdminTelemetryLog() {
-    const [telemetries, setTelemetries] = useState<Telemetry[]>([]);
-    const [addressIdFilter, setAddressIdFilter] = useState<string>('');
-        // Handler for clicking addressID hyperlink
-        const handleAddressIdClick = (addressID: string) => {
-            setBeaconNameFilter([]);
-            setAddressIdFilter('');
-            setTrainIdFilter('');
-            setPinIdFilter('');
-            setSourceFilter([]);
-            setAddressIdFilter(addressID);
-        };
-    const [trainIdFilter, setTrainIdFilter] = useState<string>('');
-        // Handler for clicking trainID hyperlink
-        const handleTrainIdClick = (trainID: string) => {
-            setBeaconNameFilter([]);
-            setAddressIdFilter('');
-            setTrainIdFilter('');
-            setPinIdFilter('');
-            setSourceFilter([]);
-            setTrainIdFilter(trainID);
-        };
-    const [pinIdFilter, setPinIdFilter] = useState<string>('');
-        // Handler for clicking mapPinID hyperlink
-        const handlePinIdClick = (mapPinID: string) => {
-            setBeaconNameFilter([]);
-            setAddressIdFilter('');
-            setTrainIdFilter('');
-            setPinIdFilter('');
-            setSourceFilter([]);
-            setPinIdFilter(mapPinID);
-        };
-    const [beaconNameFilter, setBeaconNameFilter] = useState<string[]>([]);
-        // Handler for clicking beaconName hyperlink
-        const handleBeaconNameClick = (beaconName: string) => {
-            setBeaconNameFilter([]);
-            setAddressIdFilter('');
-            setTrainIdFilter('');
-            setPinIdFilter('');
-            setSourceFilter([]);
-            setBeaconNameFilter([beaconName]);
-        };
-    const [sourceFilter, setSourceFilter] = useState<string[]>([]);
+    const [filters, setFilters] = useState<TelemetryLogFilters>(NO_FILTERS);
+    const [appliedFilters, setAppliedFilters] = useState<TelemetryLogFilters>(NO_FILTERS);
+    const [paginationModel, setPaginationModel] = useState<GridPaginationModel>({ page: 0, pageSize: 25 });
+    const [sortModel, setSortModel] = useState<GridSortModel>([]);
+    const [refreshCount, setRefreshCount] = useState(0);
+    const [log, setLog] = useState<TelemetryLogPage>({ rows: [], totalCount: 0, beaconNames: [] });
     const [isLoading, setIsLoading] = useState(false);
+
+    const changeFilter = (change: Partial<TelemetryLogFilters>) => setFilters(prev => ({ ...prev, ...change }));
+    // Clicking a value in the grid shows only the rows with that value, whatever was filtered before.
+    const showOnly = (filter: Partial<TelemetryLogFilters>) => setFilters({ ...NO_FILTERS, ...filter });
 
     const filterMenuProps = {
         PaperProps: {
@@ -87,68 +57,43 @@ function AdminTelemetryLog() {
         },
     };
 
-    const fetchTelemetries = async () => {
-        setIsLoading(true);
-        try {
-            const apiUrl = import.meta.env.VITE_API_URL + "/api/v1/Telemetries";
-            const response = await fetch(apiUrl, {
-                headers: {
-                    'X-Api-Key': import.meta.env.VITE_API_KEY,
-                    'Content-Type': 'application/json'
-                }
-            });
-            if (!response.ok) throw new Error('Failed to fetch telemetries');
-
-            const { data } = await response.json();
-            setTelemetries(data);
-        } catch (error) {
-            console.error('Error fetching telemetries:', error);
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    // Waits for a pause in typing, then goes back to the first page of the new result.
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setAppliedFilters(filters);
+            setPaginationModel(prev => prev.page === 0 ? prev : { ...prev, page: 0 });
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [filters]);
 
     useEffect(() => {
-        fetchTelemetries();
-    }, []);
-
-    const sortedData: Telemetry[] = telemetries
-        .sort((a, b) => new Date(b.lastUpdate).getTime() - new Date(a.lastUpdate).getTime())
-        .map((item) => ({
-            ...item,
-            id: item.id,
-        }));
-
-    // Get unique beacon names for dropdown
-    const beaconNames = Array.from(new Set(sortedData.map(row => row.beaconName).filter(Boolean))).sort();
-
-    // Filter rows by addressID, trainID, mapPinID, beaconName, and source (multi-select)
-    const filteredData = sortedData.filter(row => {
-        // Address ID filter
-        if (addressIdFilter.trim()) {
-            const addrTokens = addressIdFilter.split(',').map(v => v.trim()).filter(Boolean);
-            if (!addrTokens.includes(String(row.addressID))) return false;
-        }
-        // Train ID filter
-        if (trainIdFilter.trim()) {
-            const trainTokens = trainIdFilter.split(',').map(v => v.trim()).filter(Boolean);
-            if (!trainTokens.includes(String(row.trainID))) return false;
-        }
-        // Pin ID filter
-        if (pinIdFilter.trim()) {
-            const pinTokens = pinIdFilter.split(',').map(v => v.trim()).filter(Boolean);
-            if (!pinTokens.includes(String(row.mapPinID))) return false;
-        }
-        // Beacon Name filter (multi-select)
-        if (beaconNameFilter.length > 0) {
-            if (!beaconNameFilter.includes(row.beaconName)) return false;
-        }
-        // Source filter (multi-select)
-        if (sourceFilter.length > 0) {
-            if (!sourceFilter.includes(row.source)) return false;
-        }
-        return true;
-    });
+        const request = new AbortController();
+        const sort = sortModel[0];
+        setIsLoading(true);
+        getTelemetryLogPage({
+            filters: appliedFilters,
+            page: paginationModel.page,
+            pageSize: paginationModel.pageSize,
+            sort: sort?.sort ? { field: sort.field, descending: sort.sort === 'desc' } : undefined
+        }, request.signal)
+            .then(page => {
+                if (!request.signal.aborted) {
+                    setLog(page);
+                }
+            })
+            .catch(error => {
+                if (!request.signal.aborted) {
+                    console.error('Error fetching telemetries:', error);
+                }
+            })
+            .finally(() => {
+                if (!request.signal.aborted) {
+                    setIsLoading(false);
+                }
+            });
+        // A newer request replaces this one, so a slow answer never overwrites it.
+        return () => request.abort();
+    }, [appliedFilters, paginationModel, sortModel, refreshCount]);
 
     const columns: GridColDef[] = [
         {
@@ -164,7 +109,7 @@ function AdminTelemetryLog() {
                         style={{ color: 'var(--admin-accent)', textDecoration: 'underline', cursor: 'pointer' }}
                         onClick={e => {
                             e.preventDefault();
-                            handleBeaconNameClick(beaconName);
+                            showOnly({ beaconNames: [beaconName] });
                         }}
                     >
                         {beaconName}
@@ -186,7 +131,7 @@ function AdminTelemetryLog() {
                         style={{ color: 'var(--admin-accent)', textDecoration: 'underline', cursor: 'pointer' }}
                         onClick={e => {
                             e.preventDefault();
-                            handlePinIdClick(String(mapPinID));
+                            showOnly({ pinIds: String(mapPinID) });
                         }}
                     >
                         {mapPinID}
@@ -207,7 +152,7 @@ function AdminTelemetryLog() {
                         style={{ color: 'var(--admin-accent)', textDecoration: 'underline', cursor: 'pointer' }}
                         onClick={e => {
                             e.preventDefault();
-                            handleAddressIdClick(String(addressID));
+                            showOnly({ addressIds: String(addressID) });
                         }}
                     >
                         {addressID}
@@ -228,7 +173,7 @@ function AdminTelemetryLog() {
                         style={{ color: 'var(--admin-accent)', textDecoration: 'underline', cursor: 'pointer' }}
                         onClick={e => {
                             e.preventDefault();
-                            handleTrainIdClick(String(trainID));
+                            showOnly({ trainIds: String(trainID) });
                         }}
                     >
                         {trainID}
@@ -322,12 +267,12 @@ function AdminTelemetryLog() {
                         <Select
                             labelId="beacon-name-select-label"
                             multiple
-                            value={beaconNameFilter}
+                            value={filters.beaconNames}
                             label="Filter by Beacon Name"
                             MenuProps={filterMenuProps}
                             onChange={e => {
                                 const value = e.target.value;
-                                setBeaconNameFilter(typeof value === 'string' ? value.split(',') : value);
+                                changeFilter({ beaconNames: typeof value === 'string' ? value.split(',') : value });
                             }}
                             renderValue={(selected) =>
                                 selected.length === 0 ? <em>All</em> : selected.join(', ')
@@ -342,9 +287,9 @@ function AdminTelemetryLog() {
                             <MenuItem value="" disabled>
                                 <em>All</em>
                             </MenuItem>
-                            {beaconNames.map(name => (
+                            {log.beaconNames.map(name => (
                                 <MenuItem key={name} value={name}>
-                                    <Checkbox checked={beaconNameFilter.indexOf(name) > -1} />
+                                    <Checkbox checked={filters.beaconNames.indexOf(name) > -1} />
                                     <ListItemText primary={name} />
                                 </MenuItem>
                             ))}
@@ -365,12 +310,12 @@ function AdminTelemetryLog() {
                         <Select
                             labelId="source-select-label"
                             multiple
-                            value={sourceFilter}
+                            value={filters.sources}
                             label="Filter by Source"
                             MenuProps={filterMenuProps}
                             onChange={e => {
                                 const value = e.target.value;
-                                setSourceFilter(typeof value === 'string' ? value.split(',') : value);
+                                changeFilter({ sources: typeof value === 'string' ? value.split(',') : value });
                             }}
                             renderValue={(selected) =>
                                 selected.length === 0 ? <em>All</em> : selected.join(', ')
@@ -387,7 +332,7 @@ function AdminTelemetryLog() {
                             </MenuItem>
                             {['EOT', 'HOT', 'DPU'].map(source => (
                                 <MenuItem key={source} value={source}>
-                                    <Checkbox checked={sourceFilter.indexOf(source) > -1} />
+                                    <Checkbox checked={filters.sources.indexOf(source) > -1} />
                                     <ListItemText primary={source} />
                                 </MenuItem>
                             ))}
@@ -397,8 +342,8 @@ function AdminTelemetryLog() {
                         label="Filter by Address ID"
                         variant="outlined"
                         size="small"
-                        value={addressIdFilter}
-                        onChange={e => setAddressIdFilter(e.target.value)}
+                        value={filters.addressIds}
+                        onChange={e => changeFilter({ addressIds: e.target.value })}
                         slotProps={{ inputLabel: { shrink: true } }}
                         sx={{
                             backgroundColor: 'var(--admin-bg-surface-alt)',
@@ -418,8 +363,8 @@ function AdminTelemetryLog() {
                         label="Filter by Train ID"
                         variant="outlined"
                         size="small"
-                        value={trainIdFilter}
-                        onChange={e => setTrainIdFilter(e.target.value)}
+                        value={filters.trainIds}
+                        onChange={e => changeFilter({ trainIds: e.target.value })}
                         slotProps={{ inputLabel: { shrink: true } }}
                         sx={{
                             backgroundColor: 'var(--admin-bg-surface-alt)',
@@ -439,8 +384,8 @@ function AdminTelemetryLog() {
                         label="Filter by Pin ID"
                         variant="outlined"
                         size="small"
-                        value={pinIdFilter}
-                        onChange={e => setPinIdFilter(e.target.value)}
+                        value={filters.pinIds}
+                        onChange={e => changeFilter({ pinIds: e.target.value })}
                         slotProps={{ inputLabel: { shrink: true } }}
                         sx={{
                             backgroundColor: 'var(--admin-bg-surface-alt)',
@@ -459,13 +404,7 @@ function AdminTelemetryLog() {
                     <Tooltip title="Clear filters">
                         <IconButton
                             aria-label="clear filters"
-                            onClick={() => {
-                                setBeaconNameFilter([]);
-                                setAddressIdFilter('');
-                                setTrainIdFilter('');
-                                setPinIdFilter('');
-                                setSourceFilter([]);
-                            }}
+                            onClick={() => setFilters(NO_FILTERS)}
                             sx={{ ml: 1, ...adminClearButtonSx }}
                         >
                             <ClearIcon />
@@ -475,7 +414,7 @@ function AdminTelemetryLog() {
                         <span>
                             <IconButton
                                 aria-label="refresh data"
-                                onClick={fetchTelemetries}
+                                onClick={() => setRefreshCount(count => count + 1)}
                                 disabled={isLoading}
                                 sx={{ ...adminClearButtonSx, '&.Mui-disabled': { color: 'var(--admin-text-secondary)' } }}
                             >
@@ -486,12 +425,17 @@ function AdminTelemetryLog() {
                 </Box>
                 <DataGrid
                     autoHeight
-                    rows={filteredData}
+                    rows={log.rows}
+                    rowCount={log.totalCount}
+                    loading={isLoading}
+                    paginationMode="server"
+                    paginationModel={paginationModel}
+                    onPaginationModelChange={setPaginationModel}
+                    sortingMode="server"
+                    sortModel={sortModel}
+                    onSortModelChange={setSortModel}
                     columns={columns}
                     pageSizeOptions={[5, 10, 25]}
-                    initialState={{
-                        pagination: { paginationModel: { pageSize: 25, page: 0 } },
-                    }}
                     sortingOrder={['asc', 'desc', null]}
                     disableColumnMenu
                     slots={adminDataGridSlots}

@@ -26,15 +26,19 @@ namespace Web.Server.Controllers.v1
             _telemetryService = telemetryService;
         }
 
-        // GET: api/v1/Telemetries
+        /// <summary>
+        /// One page of the telemetry log, newest first unless sorted otherwise.
+        /// </summary>
         [HttpGet]
-        public async Task<ActionResult> GetTelemetries()
+        public async Task<ActionResult> GetTelemetries([FromQuery] TelemetryLogQuery query)
         {
-            var response = new MessageEnvelope<IEnumerable<TelemetryDTO>>(default!, new List<string>());
+            var response = new TelemetryLogResponse([], []);
             try
             {
-                var telemetries = await _telemetryService.GetTelemetriesAsync();
-                response.Data = _mapper.Map<IEnumerable<TelemetryDTO>>(telemetries);
+                var (items, totalCount) = await _telemetryService.GetTelemetryPageAsync(query);
+                response.Data = _mapper.Map<List<TelemetryDTO>>(items);
+                response.TotalCount = totalCount;
+                response.BeaconNames = await _telemetryService.GetTelemetryBeaconNamesAsync();
                 return Ok(response);
             }
             catch (Exception ex)

@@ -23,6 +23,7 @@ RugbyJunctionTrainTracker is a train telemetry and map-tracking application. It 
 ## Frontend Responsibilities
 - Fetch and display map, beacon, telemetry, and user-specific tracked pin data.
 - Maintain live updates through SignalR. `useSignalR` retries without limit, both when an open connection drops and when the first attempt fails. Messages sent while the connection was down are not replayed, so the map re-fetches train pins, beacons, passenger trains and tracked pins when it reconnects, and shows "Live updates paused. Reconnecting…" while it is down.
+- Tracked pin changes arrive over SignalR too. `useTrackedPinPolling` fetches the tracked pins once when the connection opens, every 5 minutes while it is open, and every 10 seconds only while it is down.
 - Reflect stale-state recovery and refresh behavior after device or tab wake. The wake refresh and the reconnect refresh are the same function in `RailMap`.
 - Draw beacons from the browser's cached list first, then always replace it with the server's list (`loadBeacons`). Statuses last pushed over SignalR are kept in localStorage and laid over either list, because the REST endpoint does not compute `telemetryStale`.
 - Keep map pin, beacon label, and tracked pin UI behavior aligned with server semantics.
@@ -43,6 +44,14 @@ Repositories under `Web/Web.Server/Repositories` own EF Core persistence logic. 
 
 ### Real-Time And Background Work
 `Web/Web.Server/Hubs/NotificationHub.cs` defines real-time push behavior. Hosted services registered in `Web/Web.Server/Program.cs` are part of the live system behavior and should be considered during planning.
+
+`RecordCleanupService` deletes telemetry and map pins not updated for 12 hours, history not updated for 48 hours, and expired tracked pins and sign-in tokens, with one `DELETE` per table. The database's cascades delete a map pin's addresses and tracked pins.
+
+### Telemetry Log
+`GET api/v1/Telemetries` always returns one page (`TelemetryLogQuery`: 25 rows unless asked, 100 at most). The database does the filtering and sorting, and the response adds `totalCount` and `beaconNames` (every beacon with telemetry) to the usual envelope.
+
+### Static Files
+`StaticFileCaching` sets the caching of the web client and user guide. Files in `/assets` and `/docs/assets` have a hash in their name and are kept by the browser for a year; pages and `/data` are checked for a new version each time. Those three folders are compressed. API responses never are, because they carry tokens.
 
 ### Authorization
 - `X-Api-Key` is compiled into the web client, so it is public. It identifies the client and proves nothing about who is calling.

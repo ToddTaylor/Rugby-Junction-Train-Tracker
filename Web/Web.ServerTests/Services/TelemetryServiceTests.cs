@@ -50,20 +50,6 @@ namespace Web.ServerTests.Services
         }
 
         [TestMethod]
-        public async Task GetTelemetriesAsync_ReturnsAllTelemetries()
-        {
-            // Arrange
-            var telemetries = new List<Telemetry> { new Telemetry { BeaconID = 1, AddressID = 1, Source = "HOT", CreatedAt = DateTime.UtcNow } };
-            _telemetryRepositoryMock.Setup(r => r.GetAllAsync()).ReturnsAsync(telemetries);
-
-            // Act
-            var result = await _service.GetTelemetriesAsync();
-
-            // Assert
-            Assert.AreEqual(telemetries, result);
-        }
-
-        [TestMethod]
         public async Task GetTelemetryByIdAsync_ReturnsTelemetry_WhenFound()
         {
             // Arrange

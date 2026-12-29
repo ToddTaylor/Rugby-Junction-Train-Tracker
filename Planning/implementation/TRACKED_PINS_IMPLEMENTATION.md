@@ -139,7 +139,7 @@ This implementation adds database persistence for tracked map pins, allowing use
 4. **Symbol Support**: Users can add custom symbols (e.g., train numbers)
 5. **Offline Support**: Falls back to localStorage if API unavailable
 6. **Optimistic Updates**: UI updates immediately while API persists in background
-7. **Cross-Device Sync**: Users see same tracked pins across all devices
+7. **Cross-Device Sync**: Users see same tracked pins across all devices. The server pushes `TrackedPinAdded`, `TrackedPinUpdated` and `TrackedPinRemoved` to all of the user's open pages, including when a merge moves a tracked pin to another map pin. Pages poll the API every 10 seconds only while SignalR is down, and every 5 minutes otherwise. A refresh whose answer was overtaken by a pushed change is fetched again
 8. **Audit Trail**: CreatedAt/LastUpdate timestamps for all records
 9. **Clean Cleanup**: `RecordCleanupService` deletes expired pins every hour
 
