@@ -30,7 +30,7 @@ namespace Services.ConsoleClient
               RugbyJunctionTrainTracker.exe --configure [options]
               RugbyJunctionTrainTracker.exe --version
 
-            With no options, checks for an update, then reads the SoftEOT and SoftDPU logs and sends
+            With no options, checks for an update, then reads the Train SDR and SoftEOT logs and sends
             telemetry. Press Ctrl+U while it runs to change the settings.
 
             --no-update                     Does not check for an update at startup.
@@ -39,7 +39,7 @@ namespace Services.ConsoleClient
               --settings-dir <folder>       Folder that holds the settings. Default: this account's
                                             %LOCALAPPDATA%\RugbyJunctionTrainTracker. An administrator
                                             sets up another account by giving that account's folder.
-              --log-dir <folder>            Folder of the SoftEOT and SoftDPU logs. It must exist.
+              --log-dir <folder>            Folder of the Train SDR and SoftEOT logs. It must exist.
               --beacon-id <subscriber>=<id> Beacon ID for the subscriber, for example RugbyJunctionAPI=12.
               --device-key <subscriber>[=<key>]
                                             Device key for the subscriber, from the Server Health page.

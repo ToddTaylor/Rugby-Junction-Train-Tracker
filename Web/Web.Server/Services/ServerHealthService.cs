@@ -121,8 +121,7 @@ namespace Web.Server.Services
             var beacon = await _beaconRepository.UpdateExpectedProgramCountsAsync(
                 beaconId,
                 expectations.ExpectedTrainSdrCount,
-                expectations.ExpectedSoftEotCount,
-                expectations.ExpectedSoftDpuCount);
+                expectations.ExpectedSoftEotCount);
             return beacon != null;
         }
 
@@ -383,7 +382,6 @@ namespace Web.Server.Services
                 RemoteViewUrl = beacon.RemoteViewUrl,
                 ExpectedTrainSdrCount = beacon.ExpectedTrainSdrCount,
                 ExpectedSoftEotCount = beacon.ExpectedSoftEotCount,
-                ExpectedSoftDpuCount = beacon.ExpectedSoftDpuCount,
                 ClearedAlerts = (state?.ClearedAlerts ?? [])
                     .Select(c => new ClearedServerAlertDTO
                     {

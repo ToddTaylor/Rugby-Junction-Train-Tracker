@@ -59,7 +59,7 @@ const StatusChip = ({ status }: { status: ServerStatus }) => (
   </span>
 );
 
-type ExpectationsForm = { trainSdr: string; softEot: string; softDpu: string };
+type ExpectationsForm = { trainSdr: string; softEot: string };
 
 type CommandConfirm = { server: ServerHealth; type: BeaconCommandType };
 
@@ -82,7 +82,7 @@ const AdminServerHealth = () => {
   // ?beacon=<id> opens that server's details, so other pages can link straight to it.
   const selectedId = Number(searchParams.get('beacon')) || null;
   const [editing, setEditing] = useState<ServerHealth | null>(null);
-  const [form, setForm] = useState<ExpectationsForm>({ trainSdr: '', softEot: '', softDpu: '' });
+  const [form, setForm] = useState<ExpectationsForm>({ trainSdr: '', softEot: '' });
   const [formError, setFormError] = useState<string>();
   const [now, setNow] = useState(() => new Date());
   const [muting, setMuting] = useState<ServerHealth | null>(null);
@@ -415,7 +415,6 @@ const AdminServerHealth = () => {
     setForm({
       trainSdr: toField(server.expectedTrainSdrCount),
       softEot: toField(server.expectedSoftEotCount),
-      softDpu: toField(server.expectedSoftDpuCount),
     });
     setFormError(undefined);
   };
@@ -426,8 +425,7 @@ const AdminServerHealth = () => {
 
     const trainSdr = parseExpectedCount(form.trainSdr);
     const softEot = parseExpectedCount(form.softEot);
-    const softDpu = parseExpectedCount(form.softDpu);
-    if (trainSdr === undefined || softEot === undefined || softDpu === undefined) {
+    if (trainSdr === undefined || softEot === undefined) {
       setFormError('Enter a whole number from 0 to 20, or leave the field blank to skip the check.');
       return;
     }
@@ -435,7 +433,6 @@ const AdminServerHealth = () => {
     const response = await updateServerExpectations(editing.beaconID, {
       expectedTrainSdrCount: trainSdr,
       expectedSoftEotCount: softEot,
-      expectedSoftDpuCount: softDpu,
     });
     if (response.errors.length > 0) {
       setFormError(response.errors.join(', '));
@@ -452,7 +449,7 @@ const AdminServerHealth = () => {
     <div className="admin-page admin-page--wide admin-server-health">
       <AdminPageHeader
         title="Server Health"
-        description="Whether each beacon PC is checking in and running Train SDR, SoftEOT and SoftDPU. Refreshes every minute and whenever a status changes."
+        description="Whether each beacon PC is checking in and running Train SDR and SoftEOT. Refreshes every minute and whenever a status changes."
         actions={(
           <>
             {notificationPermission === 'default' && (
@@ -755,7 +752,6 @@ const AdminServerHealth = () => {
               {([
                 ['trainSdr', 'Train SDR'],
                 ['softEot', 'SoftEOT'],
-                ['softDpu', 'SoftDPU'],
               ] as [keyof ExpectationsForm, string][]).map(([key, label]) => (
                 <div className="form-group" key={key}>
                   <label htmlFor={`expected-${key}`}>{label}</label>
@@ -881,7 +877,7 @@ const AdminServerHealth = () => {
               <>
                 <p className="server-subtext">
                   The PC picks this up at its next check-in, within {commandConfirm.server.diagnostics?.healthPingIntervalMinutes ?? 2} minutes,
-                  and restarts Windows 60 seconds later. Its startup tasks then open Train SDR, SoftEOT, SoftDPU and the ConsoleApp again.
+                  and restarts Windows 60 seconds later. Its startup tasks then open its radio programs and the ConsoleApp again.
                   The server shows Offline while it restarts. If the PC does not pick it up within 10 minutes, it is not carried out.
                 </p>
                 <p className="server-subtext">
@@ -890,7 +886,7 @@ const AdminServerHealth = () => {
               </>
             ) : (
               <p className="server-subtext">
-                The PC runs its restart apps command at its next check-in. It closes and reopens SoftEOT and SoftDPU without restarting Windows. Train SDR keeps running.
+                The PC runs its restart apps command at its next check-in. It closes and reopens the PC's radio programs without restarting Windows.
               </p>
             )}
             <form onSubmit={handleCommand}>

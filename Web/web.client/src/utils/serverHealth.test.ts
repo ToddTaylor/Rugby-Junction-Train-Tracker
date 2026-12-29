@@ -37,7 +37,6 @@ function server(beaconName: string, status: ServerHealth['status']): ServerHealt
     subdivisions: [],
     expectedTrainSdrCount: null,
     expectedSoftEotCount: null,
-    expectedSoftDpuCount: null,
     clearedAlerts: [],
     statusSince: null,
     alertsMuted: false,

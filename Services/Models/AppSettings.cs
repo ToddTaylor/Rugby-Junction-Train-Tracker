@@ -24,14 +24,13 @@ namespace Services.Models
         {
             new MonitoredProcess { Name = "Train SDR", ProcessName = "RugbyJunctionTrainSDR" },
             new MonitoredProcess { Name = "SoftEOT", ProcessName = "SoftEOT" },
-            new MonitoredProcess { Name = "SoftDPU", ProcessName = "SoftDPU" },
         };
 
         /// <summary>
         /// Names of programs that earlier versions monitored by default and that beacon PCs no longer run
-        /// (AirSpy SDR# and its Sharp Slicer windows, replaced by Rugby Junction Train SDR).
+        /// (AirSpy SDR#, its Sharp Slicer windows and SoftDPU, replaced by Rugby Junction Train SDR).
         /// </summary>
-        public static readonly IReadOnlyList<string> RetiredMonitoredProcessNames = ["SDR#", "SDR# slices"];
+        public static readonly IReadOnlyList<string> RetiredMonitoredProcessNames = ["SDR#", "SDR# slices", "SoftDPU"];
 
         /// <summary>
         /// Removes retired programs and adds each default monitored program whose Name is not in MonitoredProcesses.
@@ -62,8 +61,8 @@ namespace Services.Models
         public bool AllowRemoteCommands { get; set; }
 
         /// <summary>
-        /// Full path of a program (for example a compiled AutoIt script) that closes and reopens SoftEOT and SoftDPU.
-        /// Train SDR is not restarted; its own scheduled task keeps it running. Run for the "Restart apps" command; exit code 0 means it worked. Leave empty to offer reboot only.
+        /// Full path of a program (for example a compiled AutoIt script) that closes and reopens the PC's radio programs.
+        /// Run for the "Restart apps" command; exit code 0 means it worked. Leave empty to offer reboot only.
         /// </summary>
         public string? RestartAppsCommand { get; set; }
     }

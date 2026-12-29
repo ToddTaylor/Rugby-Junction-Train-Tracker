@@ -54,7 +54,6 @@ export interface ServerHealth {
   /** Rugby Junction Train SDR instances that should be running. */
   expectedTrainSdrCount: number | null;
   expectedSoftEotCount: number | null;
-  expectedSoftDpuCount: number | null;
   /** Problems the PC still reports that a support user cleared; they are not in reasons and do not count. */
   clearedAlerts: ClearedServerAlert[];
   /** When the server entered its current status. Null until the alert monitor has seen it. */
@@ -86,7 +85,6 @@ export interface ClearedServerAlert {
 export interface UpdateServerExpectations {
   expectedTrainSdrCount: number | null;
   expectedSoftEotCount: number | null;
-  expectedSoftDpuCount: number | null;
 }
 
 export interface MuteServerAlerts {

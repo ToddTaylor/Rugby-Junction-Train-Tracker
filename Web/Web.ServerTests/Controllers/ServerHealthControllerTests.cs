@@ -73,7 +73,7 @@ public class ServerHealthControllerTests
         var (controller, serviceMock) = CreateController(userId: 1, roleName: "Admin");
         serviceMock.Setup(s => s.CanManageBeaconAsync(It.IsAny<User>(), 1)).ReturnsAsync(true);
 
-        var result = await controller.UpdateExpectations(1, new UpdateServerExpectationsDTO { ExpectedSoftDpuCount = -1 });
+        var result = await controller.UpdateExpectations(1, new UpdateServerExpectationsDTO { ExpectedSoftEotCount = -1 });
 
         AssertStatus(StatusCodes.Status400BadRequest, result);
         serviceMock.Verify(s => s.UpdateExpectedProgramsAsync(It.IsAny<int>(), It.IsAny<UpdateServerExpectationsDTO>()), Times.Never);
@@ -83,7 +83,7 @@ public class ServerHealthControllerTests
     public async Task UpdateExpectations_Allowed_SavesCounts()
     {
         var (controller, serviceMock) = CreateController(userId: 1, roleName: "Admin");
-        var dto = new UpdateServerExpectationsDTO { ExpectedTrainSdrCount = 2, ExpectedSoftEotCount = 2, ExpectedSoftDpuCount = 4 };
+        var dto = new UpdateServerExpectationsDTO { ExpectedTrainSdrCount = 2, ExpectedSoftEotCount = 2 };
         serviceMock.Setup(s => s.CanManageBeaconAsync(It.IsAny<User>(), 1)).ReturnsAsync(true);
         serviceMock.Setup(s => s.UpdateExpectedProgramsAsync(1, dto)).ReturnsAsync(true);
 
