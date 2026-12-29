@@ -19,5 +19,10 @@ namespace Web.Server.Services
         /// daily train, which would otherwise stay on the map at its last position.
         /// </summary>
         Task DeleteMissingRunsAsync(string trainNum, IReadOnlyCollection<string> currentTrainIds);
+
+        /// <summary>
+        /// Removes the pins of a train number whose last report was made at or before the given UTC time.
+        /// </summary>
+        Task DeleteStaleAsync(string trainNum, DateTime reportedAtOrBeforeUtc);
     }
 }

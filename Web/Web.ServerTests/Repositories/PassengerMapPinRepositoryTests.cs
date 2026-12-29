@@ -63,6 +63,26 @@ public class PassengerMapPinRepositoryTests
     }
 
     [TestMethod]
+    public async Task DeleteStaleByTrainNumberAsync_DeletesOnlyOldReportsOfThatTrainNumber()
+    {
+        await using var context = await CreateSqliteContextAsync();
+        var repository = new PassengerMapPinRepository(context, TimeProviderAt(Now));
+        var old = Pin("7-1", "7");
+        old.UpdatedAt = Now.AddMinutes(-15);
+        var otherTrain = Pin("8-1", "8");
+        otherTrain.UpdatedAt = Now.AddMinutes(-15);
+        await repository.UpsertAsync(old);
+        await repository.UpsertAsync(Pin("7-19", "7"));
+        await repository.UpsertAsync(otherTrain);
+
+        var deleted = await repository.DeleteStaleByTrainNumberAsync("7", Now.AddMinutes(-15));
+
+        CollectionAssert.AreEqual(new[] { "7-1" }, deleted.ToArray());
+        context.ChangeTracker.Clear();
+        CollectionAssert.AreEquivalent(new[] { "7-19", "8-1" }, (await repository.GetAllAsync()).Select(p => p.TrainId).ToArray());
+    }
+
+    [TestMethod]
     public async Task UpsertAsync_StoresTheNextStationCode()
     {
         await using var context = await CreateSqliteContextAsync();

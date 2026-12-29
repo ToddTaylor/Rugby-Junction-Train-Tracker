@@ -56,6 +56,11 @@ namespace Web.Server.Repositories
 
         public async Task<UserTrackedPin> AddAsync(UserTrackedPin trackedPin)
         {
+            var replaced = await _context.UserTrackedPins
+                .Where(utp => utp.UserId == trackedPin.UserId && utp.MapPinId == trackedPin.MapPinId)
+                .ToListAsync();
+            _context.UserTrackedPins.RemoveRange(replaced);
+
             _context.UserTrackedPins.Add(trackedPin);
             await _context.SaveChangesAsync();
             return trackedPin;
@@ -129,66 +134,46 @@ namespace Web.Server.Repositories
 
         public async Task UpdateMapPinIdAsync(int oldMapPinId, int newMapPinId)
         {
-            var sourceTrackedPins = await _context.UserTrackedPins
-                .Where(utp => utp.MapPinId == oldMapPinId)
+            var trackedPins = await _context.UserTrackedPins
+                .Where(utp => utp.MapPinId == oldMapPinId || utp.MapPinId == newMapPinId)
                 .ToListAsync();
 
-            if (sourceTrackedPins.Count == 0)
+            if (!trackedPins.Any(utp => utp.MapPinId == oldMapPinId))
             {
                 return;
             }
 
-            var destinationPins = (await _context.UserTrackedPins
-                .Where(utp => utp.MapPinId == newMapPinId)
-                .ToListAsync())
-                .ToDictionary(utp => utp.UserId, utp => utp);
+            var now = DateTime.UtcNow;
 
-            var toDelete = new List<UserTrackedPin>();
-            var toMove = new List<UserTrackedPin>();
-            var destinationToUpdate = new Dictionary<int, UserTrackedPin>();
+            // An expired row must not decide the merged pin's symbol, or take the place of a row that is still active.
+            var expired = trackedPins.Where(utp => utp.ExpiresUtc <= now).ToList();
+            _context.UserTrackedPins.RemoveRange(expired);
 
-            foreach (var sourcePin in sourceTrackedPins)
+            // Older versions could store several rows for one user and map pin, so each side may hold more than one.
+            foreach (var userPins in trackedPins.Except(expired).GroupBy(utp => utp.UserId))
             {
-                if (destinationPins.TryGetValue(sourcePin.UserId, out var destinationPin))
+                var newestFirst = userPins.OrderByDescending(utp => utp.ExpiresUtc).ThenByDescending(utp => utp.ID).ToList();
+                var sourcePin = newestFirst.FirstOrDefault(utp => utp.MapPinId == oldMapPinId);
+                var destinationPin = newestFirst.FirstOrDefault(utp => utp.MapPinId == newMapPinId);
+                var keptPin = destinationPin ?? sourcePin!;
+
+                if (sourcePin != null)
                 {
                     // If both pins are tracked by the same user, keep a single tracking row
                     // and preserve the first-tracked symbol text.
                     if (!string.IsNullOrWhiteSpace(sourcePin.Symbol))
                     {
-                        destinationPin.Symbol = sourcePin.Symbol;
+                        keptPin.Symbol = sourcePin.Symbol;
                     }
 
-                    destinationPin.LastUpdate = DateTime.UtcNow;
-                    destinationToUpdate[destinationPin.ID] = destinationPin;
-                    toDelete.Add(sourcePin);
+                    keptPin.MapPinId = newMapPinId;
+                    keptPin.LastUpdate = now;
                 }
-                else
-                {
-                    sourcePin.MapPinId = newMapPinId;
-                    sourcePin.LastUpdate = DateTime.UtcNow;
-                    toMove.Add(sourcePin);
-                }
+
+                _context.UserTrackedPins.RemoveRange(newestFirst.Where(utp => utp != keptPin));
             }
 
-            if (toDelete.Count > 0)
-            {
-                _context.UserTrackedPins.RemoveRange(toDelete);
-            }
-
-            if (destinationToUpdate.Count > 0)
-            {
-                _context.UserTrackedPins.UpdateRange(destinationToUpdate.Values);
-            }
-
-            if (toMove.Count > 0)
-            {
-                _context.UserTrackedPins.UpdateRange(toMove);
-            }
-
-            if (toDelete.Count > 0 || toMove.Count > 0 || destinationToUpdate.Count > 0)
-            {
-                await _context.SaveChangesAsync();
-            }
+            await _context.SaveChangesAsync();
         }
     }
 }

@@ -58,6 +58,7 @@ namespace Web.Server.Repositories
             existing.PaymentMethod = contribution.PaymentMethod;
             existing.Description = contribution.Description;
             existing.BeaconID = contribution.BeaconID;
+            existing.ExemptionReason = contribution.ExemptionReason;
             existing.AccessGrant = contribution.AccessGrant;
             existing.AccessUntil = contribution.AccessUntil;
             existing.Notes = contribution.Notes;

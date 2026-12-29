@@ -20,6 +20,7 @@ Amtrak trains move at up to 79–125 mph, but their position reaches the map lat
 - `PassengerTelemetryMarkers` re-renders every 2 seconds while any train is moving. The popup is built when opened and refreshed each tick.
 
 ## Edge cases
+- When a request to Amtraker fails after its retries, the train's pins stay on the map until their last report is 15 minutes old (`DeleteStaleAsync`). Only a successful response that lists no trains removes them at once.
 - Trains not in Amtrak's GTFS (San Joaquins, VIA, Brightline) get no path and use the straight-line estimate.
 - The browser clock is trusted; a clock that is minutes off shifts the estimate until the 10-minute cap.
 - The estimate does not slow for stations it does not know about; the next report corrects it.
