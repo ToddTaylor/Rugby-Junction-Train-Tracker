@@ -50,7 +50,7 @@ namespace Services
 
         private static void ProcessTelemetryLogFiles(AppSettings appSettings)
         {
-            var lastPositions = new Dictionary<string, long>();
+            var reader = new LogTailReader();
             string? lastDirectory = null;
 
             while (true)
@@ -66,12 +66,12 @@ namespace Services
                         continue;
                     }
 
-                    // If directory changed, clear the lastPositions dictionary to start fresh
+                    // If directory changed, start fresh
                     // This ensures we don't skip files when switching to a new directory
                     if (lastDirectory != logDirectoryPath)
                     {
                         lastDirectory = logDirectoryPath;
-                        lastPositions.Clear();
+                        reader.Reset();
                         Console.WriteLine($"Log directory changed to: {logDirectoryPath}");
                     }
 
@@ -85,7 +85,10 @@ namespace Services
                         continue;
                     }
 
-                    ProcessLogFiles(lastPositions, todaysLogFilePaths);
+                    foreach (var logFilePath in todaysLogFilePaths)
+                    {
+                        ProcessLogFile(reader, logFilePath);
+                    }
                 }
                 catch (IOException ex)
                 {
@@ -181,37 +184,17 @@ namespace Services
             }
         }
 
-        private static void ProcessLogFiles(Dictionary<string, long> lastPositions, string[] logFilePaths)
-        {
-            foreach (var logFilePath in logFilePaths)
-            {
-                long lastPosition = lastPositions.ContainsKey(logFilePath) ? lastPositions[logFilePath] : 0;
-                ProcessLogFile(lastPositions, logFilePath, lastPosition);
-            }
-        }
-
-        private static void ProcessLogFile(Dictionary<string, long> lastPositions, string logFilePath, long lastPosition)
+        private static void ProcessLogFile(LogTailReader reader, string logFilePath)
         {
             try
             {
-                using (var fileStream = new FileStream(logFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                reader.ReadNewLines(logFilePath, line =>
                 {
-                    fileStream.Seek(lastPosition, SeekOrigin.Begin);
-
-                    using (var reader = new StreamReader(fileStream))
+                    if (!string.IsNullOrWhiteSpace(line) && !IsHeaderRow(line))
                     {
-                        string? line;
-                        while ((line = reader.ReadLine()) != null)
-                        {
-                            if (!string.IsNullOrWhiteSpace(line) && !IsHeaderRow(line))
-                            {
-                                ProcessLogLine(line, logFilePath);
-                            }
-                        }
-                        // Update last position after reading all lines, while stream is still open
-                        lastPositions[logFilePath] = fileStream.Position;
+                        ProcessLogLine(line, logFilePath);
                     }
-                }
+                });
             }
             catch (FileNotFoundException ex)
             {

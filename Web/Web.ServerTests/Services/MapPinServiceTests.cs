@@ -426,6 +426,8 @@ namespace Web.ServerTests.Services
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
 
+            ExpectSources(expectedMapPinObjects, telemetry);
+
             // Act
             await _service.UpsertMapPin(telemetry);
 
@@ -530,6 +532,8 @@ namespace Web.ServerTests.Services
                     .Returns(Task.CompletedTask);
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
+
+            ExpectSources(expectedMapPinObjects, telemetry);
 
             // Act
             await _service.UpsertMapPin(telemetry);
@@ -670,6 +674,8 @@ namespace Web.ServerTests.Services
                     .Returns(Task.CompletedTask);
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
+
+            ExpectSources(toMapPinObjects, telemetry);
 
             // Act
             await _service.UpsertMapPin(telemetry);
@@ -819,6 +825,8 @@ namespace Web.ServerTests.Services
                     .Returns(Task.CompletedTask);
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
+
+            ExpectSources(expectedMapPinObjects, telemetry);
 
             // Act
             await _service.UpsertMapPin(telemetry);
@@ -1141,6 +1149,8 @@ namespace Web.ServerTests.Services
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
 
+            ExpectSources(expectedMapPinObjects, telemetry);
+
             // Act
             await _service.UpsertMapPin(telemetry);
 
@@ -1437,6 +1447,8 @@ namespace Web.ServerTests.Services
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
 
+            ExpectSources(expectedMapPinObjects, telemetry);
+
             // Act
             await _service.UpsertMapPin(telemetry);
 
@@ -1553,6 +1565,8 @@ namespace Web.ServerTests.Services
                     .Returns(Task.CompletedTask);
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
+
+            ExpectSources(expectedMapPinObjects, telemetry);
 
             // Act
             await _service.UpsertMapPin(telemetry);
@@ -1714,6 +1728,8 @@ namespace Web.ServerTests.Services
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
 
+            ExpectSources(toMapPinObjects, telemetry);
+
             // Act
             await _service.UpsertMapPin(telemetry);
 
@@ -1866,6 +1882,8 @@ namespace Web.ServerTests.Services
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
 
+            ExpectSources(expectedMapPinObjects, telemetry);
+
             // Act
             await _service.UpsertMapPin(telemetry);
 
@@ -2005,6 +2023,8 @@ namespace Web.ServerTests.Services
                     .Returns(Task.CompletedTask);
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
+
+            ExpectSources(expectedMapPinObjects, telemetry);
 
             // Act
             await _service.UpsertMapPin(telemetry);
@@ -2836,6 +2856,8 @@ namespace Web.ServerTests.Services
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
 
+            ExpectSources(toMapPinObjects, telemetry);
+
             // Act
             await _service.UpsertMapPin(telemetry);
 
@@ -3385,6 +3407,8 @@ namespace Web.ServerTests.Services
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
 
+            ExpectSources(toMapPinObjects, telemetry);
+
             // Act
             await _service.UpsertMapPin(telemetry);
 
@@ -3742,6 +3766,8 @@ namespace Web.ServerTests.Services
                     .Returns(Task.CompletedTask);
             _hubContextMock.Setup(h => h.Clients).Returns(_hubClientsMock.Object);
             _hubClientsMock.Setup(h => h.All).Returns(_clientProxyMock.Object);
+
+            ExpectSources(toMapPinObjects, telemetry);
 
             // Act
             await _service.UpsertMapPin(telemetry);
@@ -4266,6 +4292,75 @@ namespace Web.ServerTests.Services
                 NotificationMethods.MapPinRemoved,
                 It.Is<object[]>(args => args.Length == 1 && Convert.ToInt32(args[0]) == existingPin.ID),
                 default), Times.Once);
+        }
+
+        /// <summary>
+        /// Adds the source fields every map pin message carries: the types of its addresses, and as the active one
+        /// the type of the reading that caused the message.
+        /// </summary>
+        private static void ExpectSources(object[] messageArguments, Telemetry heard)
+        {
+            var mapPin = (MapPinDTO)messageArguments[0];
+            mapPin.AddressSourceTypes = mapPin.Addresses!.Select(a => a.Source).Distinct().Order().ToList();
+            mapPin.HasDpu = mapPin.Addresses!.Any(a => a.Source == SourceEnum.DPU);
+            mapPin.ActiveSourceType = heard.Source;
+        }
+
+        [TestMethod]
+        public async Task UpsertMapPin_ViewersGetTheSourceTypesButNoAddresses()
+        {
+            var beacon = TestData.CN_Sussex_WI(_timeProviderMock.Object.UtcNow);
+            var telemetry = new Telemetry
+            {
+                BeaconID = beacon.BeaconID,
+                Beacon = new Beacon { ID = beacon.BeaconID, Name = beacon.Beacon.Name, BeaconRailroads = [beacon] },
+                AddressID = 22222,
+                Source = SourceEnum.EOT,
+                CreatedAt = _timeProviderMock.Object.UtcNow,
+                LastUpdate = _timeProviderMock.Object.UtcNow
+            };
+            _mapPinRepositoryMock.Setup(r => r.UpsertAsync(It.IsAny<MapPin>(), It.IsAny<DateTime>()))
+                .ReturnsAsync((MapPin mapPin, DateTime _) =>
+                {
+                    mapPin.BeaconRailroad = beacon;
+                    return mapPin;
+                });
+
+            await _service.UpsertMapPin(telemetry);
+
+            _viewerClientProxyMock.Verify(proxy => proxy.SendCoreAsync(
+                NotificationMethods.MapPinUpdate,
+                It.Is<object[]>(args =>
+                    ((MapPinDTO)args[0]).Addresses == null &&
+                    ((MapPinDTO)args[0]).AddressSourceTypes.SequenceEqual(new[] { "EOT" }) &&
+                    ((MapPinDTO)args[0]).ActiveSourceType == "EOT"),
+                default), Times.Once);
+        }
+
+        [TestMethod]
+        [DataRow(true, 1, DisplayName = "Deleted: every open page is told")]
+        [DataRow(false, 0, DisplayName = "Not found: nothing is sent")]
+        public async Task DeleteMapPin_TellsOpenPages(bool found, int expectedMessages)
+        {
+            _mapPinRepositoryMock.Setup(r => r.DeleteAsync(42)).ReturnsAsync(found);
+
+            Assert.AreEqual(found, await _service.DeleteMapPinAsync(42));
+
+            foreach (var method in new[] { NotificationMethods.MapPinRemoved, NotificationMethods.TrackedPinRemoved })
+            {
+                _clientProxyMock.Verify(proxy => proxy.SendCoreAsync(
+                    method, It.Is<object[]>(args => Convert.ToInt32(args[0]) == 42), default), Times.Exactly(expectedMessages));
+            }
+        }
+
+        [TestMethod]
+        public async Task DeleteMapPin_WhenOpenPagesCannotBeTold_StillReportsTheDelete()
+        {
+            _mapPinRepositoryMock.Setup(r => r.DeleteAsync(42)).ReturnsAsync(true);
+            _clientProxyMock.Setup(proxy => proxy.SendCoreAsync(It.IsAny<string>(), It.IsAny<object[]>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("no connection"));
+
+            Assert.IsTrue(await _service.DeleteMapPinAsync(42));
         }
 
         /// <summary>

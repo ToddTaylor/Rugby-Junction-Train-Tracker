@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { openDB } from 'idb';
+import { openRailwaysDB } from '../api/db';
 
 interface CachedRailways {
   version: string;
@@ -7,6 +7,44 @@ interface CachedRailways {
   timestamp: number;
 }
 
+const STORE_NAME = 'geojson';
+const RAILWAYS_KEY = 'railways';
+const RAILWAYS_VERSION = '2026-10-15-ntad-wi';
+
+/** The cached tracks, or null when there are none for this version or the browser's storage cannot be used. */
+async function readCachedRailways(): Promise<GeoJSON.GeoJsonObject | null> {
+  try {
+    const db = await openRailwaysDB();
+    try {
+      const cached = (await db.get(STORE_NAME, RAILWAYS_KEY)) as CachedRailways | undefined;
+      return cached?.version === RAILWAYS_VERSION && cached.data ? cached.data : null;
+    } finally {
+      db.close();
+    }
+  } catch (error) {
+    console.warn('Could not read cached railways data:', error);
+    return null;
+  }
+}
+
+async function cacheRailways(data: GeoJSON.GeoJsonObject): Promise<void> {
+  try {
+    const db = await openRailwaysDB();
+    try {
+      const payload: CachedRailways = { version: RAILWAYS_VERSION, data, timestamp: Date.now() };
+      await db.put(STORE_NAME, payload, RAILWAYS_KEY);
+    } finally {
+      db.close();
+    }
+  } catch (error) {
+    console.warn('Failed to cache railways data in IndexedDB:', error);
+  }
+}
+
+/**
+ * Loads the railroad tracks: from the browser's cache, otherwise from the server. The cache only speeds up the next
+ * page load, so the tracks still load when the browser blocks it.
+ */
 export function useRailways() {
   const [trackData, setTracksData] = useState<GeoJSON.GeoJsonObject | null>(null);
   const [trackDataLoaded, setTrackDataLoaded] = useState(false);
@@ -16,61 +54,48 @@ export function useRailways() {
     let aborted = false;
     let worker: Worker | null = null;
 
+    const finish = (data: GeoJSON.GeoJsonObject | null) => {
+      if (data) {
+        setTracksData(data);
+      }
+      setTrackDataLoaded(data !== null);
+      setTrackDataLoading(false);
+      worker?.terminate();
+    };
+
     const fetchRailways = async () => {
       setTrackDataLoading(true);
-      const STORE_NAME = 'geojson';
-      const DB_VERSION = 2;
-      const RAILWAYS_VERSION = '2026-10-15-ntad-wi';
-      const db = await openDB('railways-db', DB_VERSION, {
-        upgrade(db) {
-          if (!db.objectStoreNames.contains('geojson')) {
-            db.createObjectStore('geojson');
-          }
-          if (!db.objectStoreNames.contains('beacons')) {
-            db.createObjectStore('beacons');
-          }
-        }
-      });
-      // idb's get<T> generic parameter represents the key type constraint, not the value type.
-      // Retrieve then assert the value shape.
-      const cached = (await db.get(STORE_NAME, 'railways')) as CachedRailways | undefined;
-      if (cached && cached.version === RAILWAYS_VERSION && cached.data) {
-        setTracksData(cached.data);
-        setTrackDataLoaded(true);
-        setTrackDataLoading(false);
+      const cached = await readCachedRailways();
+      if (aborted) return;
+      if (cached) {
+        finish(cached);
         return;
       }
 
-      worker = new Worker(new URL('../workers/railwaysWorker.js', import.meta.url), { type: 'module' });
-      worker.onmessage = async (e: MessageEvent<any>) => {
+      worker = new Worker(new URL('../workers/railwaysWorker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (e: MessageEvent<any>) => {
         if (aborted) return;
         const { success, data, error } = e.data || {};
         if (!success || !data) {
           console.error('Railways worker failed:', error);
-          setTrackDataLoaded(false);
-          setTrackDataLoading(false);
-          worker?.terminate();
+          finish(null);
           return;
         }
-        try {
-          const payload: CachedRailways = {
-            version: RAILWAYS_VERSION,
-            data,
-            timestamp: Date.now()
-          };
-          await db.put(STORE_NAME, payload, 'railways');
-        } catch (e) {
-          console.warn('Failed to cache railways data in IndexedDB:', e);
-        }
-        setTracksData(data as GeoJSON.GeoJsonObject);
-        setTrackDataLoaded(true);
-        setTrackDataLoading(false);
-        worker?.terminate();
+        finish(data as GeoJSON.GeoJsonObject);
+        void cacheRailways(data as GeoJSON.GeoJsonObject);
+      };
+      worker.onerror = event => {
+        if (aborted) return;
+        console.error('Railways worker failed:', event.message);
+        finish(null);
       };
       worker.postMessage({});
     };
 
-    fetchRailways();
+    fetchRailways().catch(error => {
+      console.error('Could not load railways data:', error);
+      if (!aborted) finish(null);
+    });
 
     return () => {
       aborted = true;

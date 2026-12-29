@@ -74,6 +74,7 @@ To cut off a user for any other reason, an Admin clears Active on Details, as be
 
 ## Data rules
 - Dates are calendar days stored as UTC midnight. The client sends `yyyy-mm-dd` and reads the day from the text (`formatDay`) so no time zone moves it.
+- "Today" is the calendar day in Central time (`ContributionService.Today`), so access lasts through midnight Central on its last day.
 - `ContributionService` clears fields that do not apply to the kind, such as a payment method on hardware. Only host finders and beacon hosts keep a beacon, and they keep no description: the beacon says where the host is.
 - Beacons are named with their state, such as "WI - Owen" (`BeaconState.Label`). `Beacon.State` is a required two-letter abbreviation; the migration that added it gave every existing beacon WI.
 - Deleting a user sets `UserID` to null and keeps the row under `ContributorName`, which is copied from the user on every save. Deleting a beacon or the recorder clears `BeaconID` or `RecordedByUserID` the same way.

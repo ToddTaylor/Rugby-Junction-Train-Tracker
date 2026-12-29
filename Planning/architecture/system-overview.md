@@ -108,6 +108,8 @@ Repositories under `Web/Web.Server/Repositories` own EF Core persistence logic. 
 - On the map, a tracked train is placed by its live map pin (same ID). The tracked pin's saved beacon is used only when that map pin is not loaded, as after a page load once the train has not been heard for 15 minutes.
 - A tracked train not heard for `TRACKED_TRAIN_HIDE_AFTER_MINUTES` (60) is left off the beacon labels until it is heard again; tracking continues until it expires. The last-heard time is the live map pin's `lastUpdate`, or `UserTrackedPinDTO.MapPinLastUpdate` when the pin is not loaded.
 - `MapPinService` keeps every `UserTrackedPin.BeaconID` and `SubdivisionID` equal to its map pin's location and sends `TrackedPinUpdated` to the user when it changes. A page does not need to be open for the saved location to follow the train.
+- Viewers get map pins without addresses. `MapPinSourceSummary` gives them the source types instead (`AddressSourceTypes`, `HasDpu`, `ActiveSourceType`), in both `GET api/v1/MapPins` and `MapPinUpdate`; the map uses them for the device label and to remove EOT and DPU-only pins after half the usual time.
+- Deleting a map pin, by a merge or by an Admin or Custodian, sends `MapPinRemoved` and `TrackedPinRemoved` to every open page.
 
 ## Planning Checklist For Future Features
 When planning a change, identify:
