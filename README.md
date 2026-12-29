@@ -10,7 +10,6 @@ Rugby Junction Train Tracker is a freight train tracking application built to fi
 - `Web/Web.Server`: ASP.NET Core backend API + SignalR + EF Core + hosted background services.
 - `Services`: shared telemetry/deserialization/throttling/resilience library.
 - `ConsoleApp`: desktop telemetry client.
-- `Services.Models`: shared models/configuration.
 - `Web/Web.ServerTests`: server unit and service tests.
 - `Web/Web.Server.IntegrationTests`: backend API/auth/integration tests.
 - `Services.UnitTests`: shared services tests.
