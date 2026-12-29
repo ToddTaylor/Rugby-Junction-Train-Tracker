@@ -37,7 +37,6 @@ namespace Web.Server.DTOs
 
         public int? ExpectedTrainSdrCount { get; set; }
         public int? ExpectedSoftEotCount { get; set; }
-        public int? ExpectedSoftDpuCount { get; set; }
 
         /// <summary>
         /// Problems the PC still reports that a support user cleared, so they are not in Reasons and do not count.
@@ -150,7 +149,6 @@ namespace Web.Server.DTOs
     {
         public int? ExpectedTrainSdrCount { get; set; }
         public int? ExpectedSoftEotCount { get; set; }
-        public int? ExpectedSoftDpuCount { get; set; }
     }
 
     public class ClearedServerAlertDTO

@@ -116,20 +116,20 @@ public class BeaconServerStatusEvaluatorTests
     public void ExpectedProgramMissingFromReport_IsReportedNotRunning()
     {
         var diagnostics = Healthy();
-        diagnostics.Programs.RemoveAll(p => p.Name == "SoftDPU");
+        diagnostics.Programs.RemoveAll(p => p.Name == "SoftEOT");
 
         var result = Evaluate(Expecting(), diagnostics);
 
-        CollectionAssert.AreEqual(new[] { "SoftDPU is not running" }, result.Reasons.ToArray());
+        CollectionAssert.AreEqual(new[] { "SoftEOT is not running" }, result.Reasons.ToArray());
     }
 
     [TestMethod]
     public void ExpectedCountNotSet_SkipsCountCheck()
     {
         var diagnostics = Healthy();
-        diagnostics.Programs.Single(p => p.Name == "SoftDPU").Running = 0;
+        diagnostics.Programs.Single(p => p.Name == "SoftEOT").Running = 0;
         var beacon = Expecting();
-        beacon.ExpectedSoftDpuCount = null;
+        beacon.ExpectedSoftEotCount = null;
 
         var result = Evaluate(beacon, diagnostics);
 
@@ -140,24 +140,24 @@ public class BeaconServerStatusEvaluatorTests
     public void HungInstance_IsDegraded_EvenWithoutExpectedCount()
     {
         var diagnostics = Healthy();
-        diagnostics.Programs.Single(p => p.Name == "SoftDPU").NotResponding = 1;
+        diagnostics.Programs.Single(p => p.Name == "SoftEOT").NotResponding = 1;
         var beacon = Expecting();
-        beacon.ExpectedSoftDpuCount = null;
+        beacon.ExpectedSoftEotCount = null;
 
         var result = Evaluate(beacon, diagnostics);
 
-        CollectionAssert.AreEqual(new[] { "SoftDPU is not responding" }, result.Reasons.ToArray());
+        CollectionAssert.AreEqual(new[] { "SoftEOT is not responding" }, result.Reasons.ToArray());
     }
 
     [TestMethod]
     public void SeveralHungInstances_ReportsCount()
     {
         var diagnostics = Healthy();
-        diagnostics.Programs.Single(p => p.Name == "SoftDPU").NotResponding = 2;
+        diagnostics.Programs.Single(p => p.Name == "SoftEOT").NotResponding = 2;
 
         var result = Evaluate(Expecting(), diagnostics);
 
-        CollectionAssert.AreEqual(new[] { "2 SoftDPU instances are not responding" }, result.Reasons.ToArray());
+        CollectionAssert.AreEqual(new[] { "2 SoftEOT instances are not responding" }, result.Reasons.ToArray());
     }
 
     // ── Logs ────────────────────────────────────────────────────────────────
@@ -165,9 +165,9 @@ public class BeaconServerStatusEvaluatorTests
     [TestMethod]
     public void QuietLogs_DoNotMarkServerDegraded()
     {
-        // SoftDPU only writes when it decodes a train, so a healthy instance on a quiet line leaves its log alone for hours.
+        // Train SDR only writes when it decodes a train, so a healthy instance on a quiet line leaves its log alone for hours.
         var diagnostics = Healthy();
-        diagnostics.Logs.Single(l => l.Prefix == "dpu1").LastWriteAt = Now.AddHours(-14);
+        diagnostics.Logs.Single(l => l.Prefix == "dpu_").LastWriteAt = Now.AddHours(-14);
         diagnostics.Logs.Single(l => l.Prefix == "hot").LastWriteAt = Now.AddHours(-35);
 
         var result = Evaluate(Expecting(), diagnostics);
@@ -280,11 +280,21 @@ public class BeaconServerStatusEvaluatorTests
     }
 
     [TestMethod]
-    public void ExpectedPrograms_AreTrainSdrSoftEotAndSoftDpu()
+    public void ExpectedPrograms_AreTrainSdrAndSoftEot()
     {
         CollectionAssert.AreEqual(
-            new[] { "Train SDR", "SoftEOT", "SoftDPU" },
+            new[] { "Train SDR", "SoftEOT" },
             BeaconServerStatusEvaluator.GetExpectedPrograms(Expecting()).Select(p => p.Name).ToArray());
+    }
+
+    [TestMethod]
+    public void RetiredProgramInReport_IsIgnored()
+    {
+        // A ConsoleApp that has not updated yet still reports SoftDPU.
+        var diagnostics = Healthy();
+        diagnostics.Programs.Add(new DiagnosticsProgramStatus { Name = "SoftDPU", Running = 0, NotResponding = 1 });
+
+        Assert.AreEqual(ServerStatus.Online, Evaluate(Expecting(), diagnostics).Status);
     }
 
     // ── Cleared problems ────────────────────────────────────────────────────
@@ -364,13 +374,12 @@ public class BeaconServerStatusEvaluatorTests
     private static ClearedServerAlert Cleared(string reason, DateTime clearedAt) =>
         new() { Reason = reason, ClearedAt = clearedAt, ClearedBy = "Todd Taylor" };
 
-    private static Beacon Expecting(int trainSdr = 1, int softEot = 1, int softDpu = 2) => new()
+    private static Beacon Expecting(int trainSdr = 1, int softEot = 1) => new()
     {
         ID = 1,
         Name = "Rugby Junction",
         ExpectedTrainSdrCount = trainSdr,
         ExpectedSoftEotCount = softEot,
-        ExpectedSoftDpuCount = softDpu,
     };
 
     private static BeaconDiagnostics Healthy(DateTime? receivedAt = null) => new()
@@ -385,14 +394,12 @@ public class BeaconServerStatusEvaluatorTests
         [
             new DiagnosticsProgramStatus { Name = "Train SDR", Running = 1 },
             new DiagnosticsProgramStatus { Name = "SoftEOT", Running = 1 },
-            new DiagnosticsProgramStatus { Name = "SoftDPU", Running = 2 },
         ],
         Logs =
         [
             new DiagnosticsLogFileStatus { Prefix = "eot", LastWriteAt = Now.AddMinutes(-12) },
             new DiagnosticsLogFileStatus { Prefix = "hot", LastWriteAt = Now.AddMinutes(-30) },
-            new DiagnosticsLogFileStatus { Prefix = "dpu1", LastWriteAt = Now.AddMinutes(-3) },
-            new DiagnosticsLogFileStatus { Prefix = "dpu2", LastWriteAt = Now.AddMinutes(-25) },
+            new DiagnosticsLogFileStatus { Prefix = "dpu_", LastWriteAt = Now.AddMinutes(-3) },
         ],
     };
 }

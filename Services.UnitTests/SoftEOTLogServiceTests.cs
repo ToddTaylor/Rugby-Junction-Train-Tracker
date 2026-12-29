@@ -55,8 +55,7 @@ public class SoftEOTLogServiceTests
                 return path;
             }
 
-            var oldDpu1 = Write("dpu1_20261219.log", 2);
-            var newDpu1 = Write("dpu1_20261221.log", 0);
+            var retiredSoftDpu = Write("dpu1_20261221.log", 0);
             var oldDpu = Write("dpu_20261220.log", 1);
             var newDpu = Write("dpu_20261221.log", 0);
             var oldHotEot = Write("hoteot_20261220.log", 1);
@@ -65,10 +64,9 @@ public class SoftEOTLogServiceTests
 
             SoftEOTLogService.DeleteOldLogFiles(directory);
 
-            Assert.IsTrue(File.Exists(newDpu1));
             Assert.IsTrue(File.Exists(newDpu));
             Assert.IsTrue(File.Exists(newHotEot));
-            Assert.IsFalse(File.Exists(oldDpu1));
+            Assert.IsFalse(File.Exists(retiredSoftDpu));
             Assert.IsFalse(File.Exists(oldDpu));
             Assert.IsFalse(File.Exists(oldHotEot));
             Assert.IsFalse(File.Exists(unknown));

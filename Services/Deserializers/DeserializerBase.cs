@@ -5,7 +5,7 @@ namespace Services.Deserializers
 {
     public class DeserializerBase
     {
-        // SoftEOT and SoftDPU write the same format whatever the PC's regional settings. Parsing with the
+        // Train SDR and SoftEOT write the same format whatever the PC's regional settings. Parsing with the
         // current culture read "/" and ":" as that culture's separators and "89.5" as 895 where the decimal
         // separator is a comma, so the invariant culture is used throughout.
 

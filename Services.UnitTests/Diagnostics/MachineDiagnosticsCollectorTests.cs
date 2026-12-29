@@ -14,16 +14,14 @@ public class MachineDiagnosticsCollectorTests
     {
         var probe = new FakeSystemProbe();
         probe.Processes["RugbyJunctionTrainSDR"] = [true];
-        probe.Processes["SoftEOT"] = [true];
-        probe.Processes["SoftDPU"] = [true, false, true, true];
+        probe.Processes["SoftEOT"] = [true, false, true, true];
 
         var report = CreateCollector(probe).Collect(CreateSettings(), CreateSubscriber("collector-programs"), Now);
 
         report.Programs.Should().BeEquivalentTo(new[]
         {
             new ProgramStatus { Name = "Train SDR", Running = 1, NotResponding = 0 },
-            new ProgramStatus { Name = "SoftEOT", Running = 1, NotResponding = 0 },
-            new ProgramStatus { Name = "SoftDPU", Running = 4, NotResponding = 1 },
+            new ProgramStatus { Name = "SoftEOT", Running = 4, NotResponding = 1 },
         });
     }
 
@@ -45,13 +43,14 @@ public class MachineDiagnosticsCollectorTests
     {
         var probe = new FakeSystemProbe();
         probe.LogWrites["eot"] = Now.AddMinutes(-12);
-        probe.LogWrites["dpu1"] = Now.AddMinutes(-3);
+        probe.LogWrites["dpu_"] = Now.AddMinutes(-3);
 
         var report = CreateCollector(probe).Collect(CreateSettings(), CreateSubscriber("collector-logs"), Now);
 
-        report.Logs.Select(l => l.Prefix).Should().Equal("eot", "hot", "dpu1", "dpu2", "dpu3", "dpu4", "dpu_");
+        report.Logs.Select(l => l.Prefix).Should().Equal("eot", "hot", "dpu_");
         report.Logs.Single(l => l.Prefix == "eot").LastWriteAt.Should().Be(Now.AddMinutes(-12));
         report.Logs.Single(l => l.Prefix == "hot").LastWriteAt.Should().BeNull();
+        report.Logs.Single(l => l.Prefix == "dpu_").LastWriteAt.Should().Be(Now.AddMinutes(-3));
     }
 
     [TestMethod]

@@ -4,7 +4,7 @@ using Services.Deserializers;
 namespace Services.UnitTests.Deserializers;
 
 /// <summary>
-/// SoftEOT and SoftDPU write the same format whatever the PC's regional settings, so a beacon PC set to a
+/// Train SDR and SoftEOT write the same format whatever the PC's regional settings, so a beacon PC set to a
 /// culture with other date or decimal separators must read the logs the same way.
 /// </summary>
 [TestClass]

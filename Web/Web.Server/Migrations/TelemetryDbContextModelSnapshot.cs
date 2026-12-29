@@ -137,9 +137,6 @@ namespace Web.Server.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int?>("ExpectedSoftDpuCount")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int?>("ExpectedSoftEotCount")
                         .HasColumnType("INTEGER");
 

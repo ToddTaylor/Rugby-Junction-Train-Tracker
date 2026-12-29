@@ -54,11 +54,6 @@ namespace Web.Server.Entities
         public int? ExpectedSoftEotCount { get; set; }
 
         /// <summary>
-        /// Number of SoftDPU instances that should be running on this beacon PC. Null means the count is not checked.
-        /// </summary>
-        public int? ExpectedSoftDpuCount { get; set; }
-
-        /// <summary>
         /// Web page with a read-only view of the beacon PC's desktop, such as a VDO.Ninja view link. Only Admins and the
         /// beacon's Custodians may see it. Null when the beacon has none.
         /// </summary>
@@ -80,7 +75,6 @@ namespace Web.Server.Entities
                    Name == other.Name &&
                    ExpectedTrainSdrCount == other.ExpectedTrainSdrCount &&
                    ExpectedSoftEotCount == other.ExpectedSoftEotCount &&
-                   ExpectedSoftDpuCount == other.ExpectedSoftDpuCount &&
                    RemoteViewUrl == other.RemoteViewUrl &&
                    EqualityComparer<User>.Default.Equals(Owner, other.Owner) &&
                    EqualityComparer<ICollection<BeaconRailroad>>.Default.Equals(BeaconRailroads, other.BeaconRailroads) &&

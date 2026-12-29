@@ -8,9 +8,9 @@ namespace Services.UnitTests.Models;
 public class AppSettingsTests
 {
     [TestMethod]
-    public void UpdateMonitoredProcesses_SettingsSavedWithSdrSharp_RemovesSdrSharpAddsTrainSdrAndKeepsOtherEntries()
+    public void UpdateMonitoredProcesses_SettingsSavedWithRetiredPrograms_RemovesThemAddsTrainSdrAndKeepsOtherEntries()
     {
-        // Settings saved by a ConsoleApp that monitored AirSpy SDR#, with SoftEOT changed by hand.
+        // Settings saved by a ConsoleApp that monitored AirSpy SDR# and SoftDPU, with SoftEOT changed by hand.
         const string savedJson = """
             {
               "LogDirectoryPath": "C:\\TrainTracker\\Logs",
@@ -26,7 +26,7 @@ public class AppSettingsTests
 
         settings.UpdateMonitoredProcesses();
 
-        settings.MonitoredProcesses.Select(p => p.Name).Should().Equal("SoftEOT", "SoftDPU", "Train SDR");
+        settings.MonitoredProcesses.Select(p => p.Name).Should().Equal("SoftEOT", "Train SDR");
         settings.MonitoredProcesses.Single(p => p.Name == "SoftEOT").ProcessName.Should().Be("SoftEOT_Custom");
         settings.MonitoredProcesses.Single(p => p.Name == "Train SDR").ProcessName.Should().Be("RugbyJunctionTrainSDR");
     }
@@ -44,8 +44,9 @@ public class AppSettingsTests
     }
 
     [TestMethod]
-    public void DefaultMonitoredProcesses_DoNotIncludeSdrSharp()
+    public void DefaultMonitoredProcesses_DoNotIncludeRetiredPrograms()
     {
-        AppSettings.DefaultMonitoredProcesses().Should().NotContain(p => p.ProcessName.StartsWith("SDRSharp"));
+        AppSettings.DefaultMonitoredProcesses().Should().NotContain(p =>
+            p.ProcessName.StartsWith("SDRSharp") || AppSettings.RetiredMonitoredProcessNames.Contains(p.Name));
     }
 }

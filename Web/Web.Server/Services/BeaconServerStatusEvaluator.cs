@@ -7,7 +7,7 @@ namespace Web.Server.Services
     /// <summary>
     /// Decides whether a beacon PC is Online, Degraded or Offline from its last check-in and its latest
     /// diagnostics report, and lists the problems in plain language. Log file ages are reported but never
-    /// mark a PC Degraded: SoftEOT and SoftDPU only write when they decode a train, so a quiet line leaves
+    /// mark a PC Degraded: Train SDR and SoftEOT only write when they decode a train, so a quiet line leaves
     /// a healthy program's log untouched for hours. Problems a support user cleared are left out of the status
     /// while they last; a cleared startup task failure comes back when the task runs again and fails.
     /// </summary>
@@ -19,7 +19,6 @@ namespace Web.Server.Services
         /// </summary>
         public const string TrainSdr = "Train SDR";
         public const string SoftEot = "SoftEOT";
-        public const string SoftDpu = "SoftDPU";
 
         /// <summary>
         /// Telemetry sends are reported as failing when failures were seen and nothing succeeded for this long.
@@ -73,7 +72,6 @@ namespace Web.Server.Services
         [
             (TrainSdr, beacon.ExpectedTrainSdrCount),
             (SoftEot, beacon.ExpectedSoftEotCount),
-            (SoftDpu, beacon.ExpectedSoftDpuCount),
         ];
 
         public static Result Evaluate(

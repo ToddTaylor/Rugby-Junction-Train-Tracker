@@ -140,7 +140,7 @@ public class ServerHealthServiceTests
             LastUpdate = Now.AddMinutes(-1),
             HealthPingIntervalMinutes = 2,
             Hostname = "RJ-SDR01",
-            Programs = [new DiagnosticsProgramStatus { Name = "SoftEOT", Running = 1 }],
+            Programs = [new DiagnosticsProgramStatus { Name = "SoftEOT", Running = 1 }, new DiagnosticsProgramStatus { Name = "SoftDPU", Running = 4 }],
         };
         var (service, _, _) = CreateService([beacon], [diagnostics]);
 
@@ -158,9 +158,9 @@ public class ServerHealthServiceTests
         var softEot = row.Programs.Single(p => p.Name == "SoftEOT");
         Assert.AreEqual(2, softEot.Expected);
         Assert.AreEqual(1, softEot.Running);
-        Assert.AreEqual(0, row.Programs.Single(p => p.Name == "SoftDPU").Running);
         Assert.IsNull(row.Programs.Single(p => p.Name == "Train SDR").Running, "Train SDR missing from the report is unknown, not 0");
         Assert.IsFalse(row.Programs.Any(p => p.Name.StartsWith("SDR#")), "SDR# is no longer tracked");
+        Assert.IsFalse(row.Programs.Any(p => p.Name == "SoftDPU"), "SoftDPU is no longer tracked");
     }
 
     [TestMethod]
@@ -205,14 +205,13 @@ public class ServerHealthServiceTests
     {
         var (service, beaconRepositoryMock, _) = CreateService([], []);
         beaconRepositoryMock
-            .Setup(r => r.UpdateExpectedProgramCountsAsync(3, 1, 2, 4))
+            .Setup(r => r.UpdateExpectedProgramCountsAsync(3, 1, 2))
             .ReturnsAsync((Beacon?)null);
 
         var updated = await service.UpdateExpectedProgramsAsync(3, new UpdateServerExpectationsDTO
         {
             ExpectedTrainSdrCount = 1,
             ExpectedSoftEotCount = 2,
-            ExpectedSoftDpuCount = 4,
         });
 
         Assert.IsFalse(updated);
