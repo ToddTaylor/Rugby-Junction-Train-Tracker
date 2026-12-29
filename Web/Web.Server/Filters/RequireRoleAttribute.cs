@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Web.Server.DTOs;
 using Web.Server.Entities;
+using Web.Server.Middleware;
 using Web.Server.Services;
 
 namespace Web.Server.Filters
@@ -38,14 +39,14 @@ namespace Web.Server.Filters
             var httpContext = context.HttpContext;
 
             // AuthTokenMiddleware sets UserId only for a valid token of an active user.
-            if (!httpContext.Items.TryGetValue("UserId", out var userIdObj) || userIdObj is not int userId)
+            if (!httpContext.Items.TryGetValue("UserId", out var userIdObj) || userIdObj is not int)
             {
                 context.Result = Refuse(StatusCodes.Status401Unauthorized, "Sign in to do this.");
                 return;
             }
 
             var userService = httpContext.RequestServices.GetRequiredService<IUserService>();
-            var user = await userService.GetUserByIdAsync(userId);
+            var user = await httpContext.GetSignedInUserAsync(userService);
 
             if (user == null || !Roles.Any(role => ServerSupportUsers.HasRole(user, role)))
             {

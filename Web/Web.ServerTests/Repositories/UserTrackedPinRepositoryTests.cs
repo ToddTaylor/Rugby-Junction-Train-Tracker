@@ -1,4 +1,6 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Web.Server.Data;
 using Web.Server.Entities;
 using Web.Server.Repositories;
@@ -104,6 +106,99 @@ namespace Web.ServerTests.Repositories
 
             var stored = await context.UserTrackedPins.SingleAsync();
             Assert.AreEqual((1, 200, "ACTIVE"), (stored.ID, stored.MapPinId, stored.Symbol));
+        }
+
+        /// <summary>
+        /// Stores a competing row just before the first save, as a second request would.
+        /// </summary>
+        private sealed class CompetingRequest(Action storeRow) : SaveChangesInterceptor
+        {
+            private bool _done;
+
+            public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+                DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            {
+                if (!_done)
+                {
+                    _done = true;
+                    storeRow();
+                }
+
+                return base.SavingChangesAsync(eventData, result, cancellationToken);
+            }
+        }
+
+        private static async Task<SqliteConnection> CreateSqliteDatabaseAsync(params UserTrackedPin[] pins)
+        {
+            // Foreign keys are off so the tests need no users, beacons or map pins.
+            var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=False");
+            await connection.OpenAsync();
+            await using var context = CreateSqliteContext(connection);
+            await context.Database.EnsureCreatedAsync();
+            context.UserTrackedPins.AddRange(pins);
+            await context.SaveChangesAsync();
+            return connection;
+        }
+
+        private static TelemetryDbContext CreateSqliteContext(SqliteConnection connection, params IInterceptor[] interceptors) =>
+            new(new DbContextOptionsBuilder<TelemetryDbContext>().UseSqlite(connection).AddInterceptors(interceptors).Options);
+
+        private static void Store(SqliteConnection connection, UserTrackedPin pin)
+        {
+            using var context = CreateSqliteContext(connection);
+            context.UserTrackedPins.Add(pin);
+            context.SaveChanges();
+        }
+
+        [TestMethod]
+        public async Task AddAsync_WithTheUniqueIndex_ReplacesTheExistingRow()
+        {
+            await using var connection = await CreateSqliteDatabaseAsync(TrackedPin(1, mapPinId: 100, "OLD", expiresInHours: -1));
+            await using var context = CreateSqliteContext(connection);
+
+            await new UserTrackedPinRepository(context).AddAsync(TrackedPin(0, mapPinId: 100, "NEW", expiresInHours: 12));
+
+            Assert.AreEqual("NEW", (await context.UserTrackedPins.AsNoTracking().SingleAsync()).Symbol);
+        }
+
+        [TestMethod]
+        public async Task AddAsync_WhenAnotherRequestAddsTheSamePinFirst_KeepsOneRow()
+        {
+            await using var connection = await CreateSqliteDatabaseAsync();
+            await using var context = CreateSqliteContext(connection,
+                new CompetingRequest(() => Store(connection, TrackedPin(50, mapPinId: 100, "OTHER", expiresInHours: 12))));
+
+            var added = await new UserTrackedPinRepository(context).AddAsync(TrackedPin(0, mapPinId: 100, "MINE", expiresInHours: 12));
+
+            var stored = await context.UserTrackedPins.AsNoTracking().SingleAsync();
+            Assert.AreEqual((added.ID, "MINE"), (stored.ID, stored.Symbol));
+        }
+
+        [TestMethod]
+        public async Task UpdateMapPinIdAsync_WithTheUniqueIndex_MovesTheActiveRowOverAnExpiredOne()
+        {
+            await using var connection = await CreateSqliteDatabaseAsync(
+                TrackedPin(1, mapPinId: 100, "ACTIVE", expiresInHours: 5),
+                TrackedPin(2, mapPinId: 200, "EXPIRED", expiresInHours: -1));
+            await using var context = CreateSqliteContext(connection);
+
+            await new UserTrackedPinRepository(context).UpdateMapPinIdAsync(100, 200);
+
+            var stored = await context.UserTrackedPins.AsNoTracking().SingleAsync();
+            Assert.AreEqual((1, 200, "ACTIVE"), (stored.ID, stored.MapPinId, stored.Symbol));
+        }
+
+        [TestMethod]
+        public async Task UpdateMapPinIdAsync_WhenTheUserTracksTheDestinationMeanwhile_KeepsOneRow()
+        {
+            await using var connection = await CreateSqliteDatabaseAsync(TrackedPin(1, mapPinId: 100, "SOURCE", expiresInHours: 5));
+            await using var context = CreateSqliteContext(connection,
+                new CompetingRequest(() => Store(connection, TrackedPin(50, mapPinId: 200, "OTHER", expiresInHours: 12))));
+
+            await new UserTrackedPinRepository(context).UpdateMapPinIdAsync(100, 200);
+
+            var stored = await context.UserTrackedPins.AsNoTracking().SingleAsync();
+            Assert.AreEqual((50, 200, "SOURCE"), (stored.ID, stored.MapPinId, stored.Symbol));
         }
 
         [TestMethod]

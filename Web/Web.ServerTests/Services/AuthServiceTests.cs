@@ -14,7 +14,8 @@ public class AuthServiceTests
 {
     private class TestTimeProvider : ITimeProvider
     {
-        public DateTime UtcNow { get; set; } = DateTime.UtcNow;
+        // Whole seconds, because the database keeps no more than milliseconds.
+        public DateTime UtcNow { get; set; } = DateTime.UnixEpoch.AddSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
     }
 
     private readonly TestTimeProvider _time = new();
@@ -240,6 +241,78 @@ public class AuthServiceTests
 
         Assert.IsFalse(success);
         CollectionAssert.AreEqual(new[] { AuthService.InvalidCodeError }, errors);
+    }
+
+    [TestMethod]
+    [DataRow(4, false, DisplayName = "Seen 4 minutes ago: not written")]
+    [DataRow(5, true, DisplayName = "Seen 5 minutes ago: written")]
+    [DataRow(null, true, DisplayName = "Never seen: written")]
+    public async Task ValidateToken_WritesLastActiveOnlyWhenItIsOutOfDate(int? minutesAgo, bool expectWrite)
+    {
+        var before = minutesAgo == null ? (DateTime?)null : _time.UtcNow.AddMinutes(-minutesAgo.Value);
+        await using var db = await CreateSignedInDatabaseAsync(lastActive: before);
+
+        var user = await CreateService(db).ValidateAndRefreshTokenAsync("token");
+
+        Assert.AreEqual("Admin", user?.UserRoles.Single().Role.RoleName);
+        db.ChangeTracker.Clear();
+        var stored = await db.Users.SingleAsync();
+        Assert.AreEqual(expectWrite ? _time.UtcNow : before, stored.LastActive);
+        Assert.IsNull(stored.LastLogin, "LastLogin is refreshed at most once an hour.");
+    }
+
+    [TestMethod]
+    public async Task ValidateToken_AnHourAfterTheLastRefresh_UpdatesLastLogin()
+    {
+        await using var db = await CreateSignedInDatabaseAsync(lastActive: _time.UtcNow, refreshedMinutesAgo: 61);
+
+        await CreateService(db).ValidateAndRefreshTokenAsync("token");
+
+        db.ChangeTracker.Clear();
+        Assert.AreEqual(_time.UtcNow, (await db.Users.SingleAsync()).LastLogin);
+        Assert.AreEqual(_time.UtcNow, (await db.AuthTokens.SingleAsync()).LastRefreshed);
+    }
+
+    [TestMethod]
+    [DataRow(false, 60, DisplayName = "Inactive user")]
+    [DataRow(true, -1, DisplayName = "Expired token")]
+    public async Task ValidateToken_NoLongerGood_IsRefusedAndDeleted(bool active, int expiresInMinutes)
+    {
+        await using var db = await CreateSignedInDatabaseAsync(_time.UtcNow, active: active, expiresInMinutes: expiresInMinutes);
+
+        Assert.IsNull(await CreateService(db).ValidateAndRefreshTokenAsync("token"));
+        Assert.AreEqual(0, await db.AuthTokens.CountAsync());
+    }
+
+    private AuthService CreateService(Server.Data.TelemetryDbContext db) =>
+        new(_time, new NullLogger<AuthService>(), new UserRepository(db, _time), db, _emailService.Object, _contributionService.Object);
+
+    /// <summary>
+    /// A database with one Admin who holds the sign-in token "token".
+    /// </summary>
+    private async Task<Server.Data.TelemetryDbContext> CreateSignedInDatabaseAsync(
+        DateTime? lastActive, int refreshedMinutesAgo = 0, bool active = true, int expiresInMinutes = 60)
+    {
+        var db = new Server.Data.TelemetryDbContext(new DbContextOptionsBuilder<Server.Data.TelemetryDbContext>()
+            .UseSqlite("Data Source=:memory:")
+            .Options);
+        await db.Database.OpenConnectionAsync();
+        await db.Database.EnsureCreatedAsync();
+
+        var user = new User { FirstName = "Test", LastName = "User", Email = _email, IsActive = active, LastActive = lastActive };
+        user.UserRoles = [new UserRole { User = user, Role = new Role { RoleName = "Admin" }, AssignedAt = _time.UtcNow }];
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        db.AuthTokens.Add(new AuthToken
+        {
+            Token = "token",
+            UserId = user.ID,
+            ExpiresUtc = _time.UtcNow.AddMinutes(expiresInMinutes),
+            LastRefreshed = _time.UtcNow.AddMinutes(-refreshedMinutesAgo),
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        return db;
     }
 
     /// <summary>
