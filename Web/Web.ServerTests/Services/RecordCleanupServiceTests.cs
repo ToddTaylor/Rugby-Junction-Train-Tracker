@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -13,28 +12,35 @@ namespace Web.ServerTests.Services
     {
         private static readonly DateTime Now = new(2026, 11, 16, 12, 0, 0, DateTimeKind.Utc);
 
-        private static TelemetryDbContext CreateInMemoryDbContext()
-        {
-            var options = new DbContextOptionsBuilder<TelemetryDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
-            return new TelemetryDbContext(options);
-        }
-
         [TestMethod]
         public async Task CleanUpOnce_RemovesOnlyRecordsPastTheirRetention()
         {
-            using var dbContext = CreateInMemoryDbContext();
+            using var database = new SqliteTestDatabase();
+            await database.AddBeaconsAsync("Rugby Junction");
+            var dbContext = database.Context;
             dbContext.Telemetries.AddRange(
                 new Telemetry { ID = 1, BeaconID = 1, AddressID = 1, Source = "EOT", CreatedAt = Now.AddHours(-13), LastUpdate = Now.AddHours(-13) },
                 new Telemetry { ID = 2, BeaconID = 1, AddressID = 1, Source = "EOT", CreatedAt = Now.AddHours(-11), LastUpdate = Now.AddHours(-11) });
             dbContext.MapPins.AddRange(
-                new MapPin { ID = 1, BeaconID = 1, SubdivisionId = 1, CreatedAt = Now.AddHours(-13), LastUpdate = Now.AddHours(-13) },
-                new MapPin { ID = 2, BeaconID = 1, SubdivisionId = 1, CreatedAt = Now.AddHours(-11), LastUpdate = Now.AddHours(-11) });
+                new MapPin
+                {
+                    ID = 1, BeaconID = 1, SubdivisionId = 1, CreatedRailroadID = 1, CreatedAt = Now.AddHours(-13), LastUpdate = Now.AddHours(-13),
+                    Addresses = [new Address { AddressID = 1, Source = "EOT" }]
+                },
+                new MapPin
+                {
+                    ID = 2, BeaconID = 1, SubdivisionId = 1, CreatedRailroadID = 1, CreatedAt = Now.AddHours(-11), LastUpdate = Now.AddHours(-11),
+                    Addresses = [new Address { AddressID = 2, Source = "EOT" }]
+                });
             dbContext.MapPinHistories.AddRange(
                 new MapPinHistory { ID = 1, BeaconID = 1, SubdivisionId = 1, AddressesJson = "[]", CreatedAt = Now.AddHours(-49), LastUpdate = Now.AddHours(-49) },
                 new MapPinHistory { ID = 2, BeaconID = 1, SubdivisionId = 1, AddressesJson = "[]", CreatedAt = Now.AddHours(-47), LastUpdate = Now.AddHours(-47) });
+            dbContext.Users.Add(new User { ID = 2, FirstName = "Second", LastName = "User", Email = "second@example.com" });
+            dbContext.AuthTokens.AddRange(
+                new AuthToken { ID = 1, UserId = 1, Token = "expired", ExpiresUtc = Now.AddMinutes(-1) },
+                new AuthToken { ID = 2, UserId = 1, Token = "valid", ExpiresUtc = Now.AddMinutes(1) });
             dbContext.UserTrackedPins.AddRange(
+                new UserTrackedPin { ID = 3, UserId = 1, MapPinId = 1, Color = "#FF3366", ExpiresUtc = Now.AddMinutes(1) },
                 new UserTrackedPin { ID = 1, UserId = 1, MapPinId = 2, Color = "#FF3366", ExpiresUtc = Now.AddMinutes(-1) },
                 new UserTrackedPin { ID = 2, UserId = 2, MapPinId = 2, Color = "#FF3366", ExpiresUtc = Now.AddMinutes(1) });
             await dbContext.SaveChangesAsync();
@@ -44,7 +50,9 @@ namespace Web.ServerTests.Services
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.Telemetries.Select(t => t.ID).ToArray());
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.MapPins.Select(p => p.ID).ToArray());
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.MapPinHistories.Select(h => h.ID).ToArray());
-            CollectionAssert.AreEqual(new[] { 2 }, dbContext.UserTrackedPins.Select(p => p.ID).ToArray());
+            CollectionAssert.AreEqual(new[] { 2 }, dbContext.UserTrackedPins.Select(p => p.ID).ToArray(), "Tracked pins go with their map pin.");
+            CollectionAssert.AreEqual(new[] { 2 }, dbContext.Set<Address>().Select(a => a.AddressID).ToArray(), "Addresses go with their map pin.");
+            CollectionAssert.AreEqual(new[] { 2 }, dbContext.AuthTokens.Select(t => t.ID).ToArray());
         }
 
         [TestMethod]

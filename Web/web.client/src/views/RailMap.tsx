@@ -12,6 +12,7 @@ import { LatLngTuple, Map as LeafletMap } from 'leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useSignalR } from '../hooks/useSignalR';
+import { useTrackedPinPolling } from '../hooks/useTrackedPinPolling';
 import { Beacon, BeaconSubdivision } from '../types/Beacon';
 import { MapPin } from '../types/MapPin';
 import BeaconMarkers from '../components/BeaconMarkers';
@@ -240,14 +241,6 @@ const RailMap: React.FC = () => {
             setTrackedPinsState(getTrackedMapPins());
         }, 5000); // Refresh cache view every 5 seconds
         
-        // Also refresh from API every 10 seconds to ensure sync across devices
-        const apiInterval = setInterval(() => {
-            refreshTrackedPinsFromApi().then(setTrackedPinsState).catch(() => {
-                // fallback to local
-                setTrackedPinsState(getTrackedMapPins());
-            });
-        }, 10000);
-
         // Listen for storage events (changes in other tabs/windows) - update from cache
         const handleStorageChange = () => {
             setTrackedPinsState(getTrackedMapPins()); // immediate update from cache
@@ -265,7 +258,6 @@ const RailMap: React.FC = () => {
         
         return () => {
             clearInterval(interval);
-            clearInterval(apiInterval);
             window.removeEventListener('storage', handleStorageChange);
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
@@ -399,6 +391,7 @@ const RailMap: React.FC = () => {
             }));
         }
     });
+    useTrackedPinPolling(liveStatus, setTrackedPinsState);
 
     // Refresh on wake or when the tab becomes visible again after being hidden long enough to be stale
     useStaleRefresh(refreshLiveData, {

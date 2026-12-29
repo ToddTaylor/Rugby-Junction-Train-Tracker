@@ -131,7 +131,10 @@ namespace Web.Server.Mappers
 
             config.NewConfig<Telemetry, MapPin>();
 
+            // The database returns ExpiresUtc without a time zone. Sent that way, browsers read it as their local time
+            // and keep the tracked pin for hours after it has expired.
             config.NewConfig<UserTrackedPin, UserTrackedPinDTO>()
+                .Map(dest => dest.ExpiresUtc, src => DateTime.SpecifyKind(src.ExpiresUtc, DateTimeKind.Utc))
                 .Map(dest => dest.MapPinLastUpdate, src => src.MapPin != null ? src.MapPin.LastUpdate : (DateTime?)null);
             config.NewConfig<UserTrackedPinDTO, UserTrackedPin>()
                 .Ignore(dest => dest.MapPin!);

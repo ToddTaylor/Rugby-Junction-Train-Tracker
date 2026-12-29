@@ -163,5 +163,40 @@ namespace Web.ServerTests.Services
 
             Assert.IsTrue(result[0].IsLocal);
         }
+
+        [TestMethod]
+        public async Task GetHistoryByBeaconIdAsync_LoadsEachBeaconRailroadOnce()
+        {
+            var beaconRailroad = MakeBeaconRailroad(MakeSubdivision(""));
+            _repositoryMock.Setup(r => r.GetByBeaconIdAsync(1, null, null)).ReturnsAsync(new List<MapPinHistory>
+            {
+                new() { ID = 1, BeaconID = 1, SubdivisionId = 1, AddressesJson = AddressesJson(1) },
+                new() { ID = 2, BeaconID = 1, SubdivisionId = 1, AddressesJson = AddressesJson(2) },
+            });
+            _beaconRailroadServiceMock.Setup(s => s.GetByIdAsync(1, 1)).ReturnsAsync(beaconRailroad);
+
+            var result = (await _service.GetHistoryByBeaconIdAsync(1)).ToList();
+
+            Assert.IsTrue(result.All(h => h.BeaconRailroad == beaconRailroad));
+            _beaconRailroadServiceMock.Verify(s => s.GetByIdAsync(1, 1), Times.Once);
+        }
+
+        [TestMethod]
+        public async Task GetLatestPerBeaconAsync_FillsInTheBeaconRailroadAndIsLocal()
+        {
+            var beaconRailroad = MakeBeaconRailroad(MakeSubdivision("29353"));
+            _repositoryMock.Setup(r => r.GetLatestPerBeaconAsync()).ReturnsAsync(new List<MapPinHistory>
+            {
+                new() { ID = 1, BeaconID = 1, SubdivisionId = 1, AddressesJson = AddressesJson(29353) },
+                new() { ID = 2, BeaconID = 9, SubdivisionId = 1, AddressesJson = AddressesJson(29353) },
+            });
+            _beaconRailroadServiceMock.Setup(s => s.GetAllAsync(true)).ReturnsAsync([beaconRailroad]);
+
+            var result = (await _service.GetLatestPerBeaconAsync()).ToList();
+
+            Assert.AreSame(beaconRailroad, result[0].BeaconRailroad);
+            Assert.IsTrue(result[0].IsLocal);
+            Assert.IsNull(result[1].BeaconRailroad, "Its beacon is no longer on the subdivision.");
+        }
     }
 }

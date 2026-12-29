@@ -219,5 +219,18 @@ namespace Web.ServerTests.Mappers
             Assert.AreEqual(lastHeard, withMapPin.MapPinLastUpdate);
             Assert.IsNull(withoutMapPin.MapPinLastUpdate);
         }
+
+        [TestMethod]
+        public void UserTrackedPinMapping_MarksTheExpiryAsUtc()
+        {
+            var config = new TypeAdapterConfig();
+            config.Scan(typeof(MapsterProfile).Assembly);
+            var asReadFromTheDatabase = new DateTime(2026, 12, 29, 10, 0, 0, DateTimeKind.Unspecified);
+
+            var dto = new UserTrackedPin { MapPinId = 1, ExpiresUtc = asReadFromTheDatabase }.Adapt<UserTrackedPinDTO>(config);
+
+            Assert.AreEqual(asReadFromTheDatabase, dto.ExpiresUtc);
+            Assert.AreEqual(DateTimeKind.Utc, dto.ExpiresUtc.Kind);
+        }
     }
 }

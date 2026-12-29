@@ -6,6 +6,7 @@ import { MapPin } from '../types/MapPin';
 import { format, parseISO } from "date-fns";
 import { getTrackedMapPins, TrackedPin, updateTrackedPinSymbol, refreshTrackedPinsFromApi, applyTrackedPinAddedOrUpdatedFromServer, applyTrackedPinRemovedFromServer } from '../services/trackedPins';
 import { useSignalR } from '../hooks/useSignalR';
+import { useTrackedPinPolling } from '../hooks/useTrackedPinPolling';
 import { removeMapPin, updateMapPins } from '../utils/updateHelpers';
 import { sameTrackedPins } from '../utils/trackingDisplay';
 
@@ -41,7 +42,7 @@ function MapPinsLog() {
     }, [fetchMapPins]);
 
     // SignalR real-time updates
-    useSignalR({
+    const { status: liveStatus } = useSignalR({
         // Updates sent while the connection was down are not replayed, so fetch the list again.
         Reconnected: fetchMapPins,
         MapPinUpdate: (mapPin: MapPin) => {
@@ -63,6 +64,7 @@ function MapPinsLog() {
             setTrackedPins(updated);
         }
     });
+    useTrackedPinPolling(liveStatus, setTrackedPins);
 
     // Track changes to tracked pins
     useEffect(() => {
@@ -108,21 +110,11 @@ function MapPinsLog() {
         // page set the state directly, and changes made elsewhere arrive through SignalR or the storage event.
         const interval = setInterval(updateTrackedPins, 5000);
 
-        // Also refresh from API every 10 seconds to ensure sync across devices
-        const apiInterval = setInterval(() => {
-            refreshTrackedPinsFromApi().then(pins => {
-                if (!disposed) {
-                    setTrackedPins(pins);
-                }
-            }).catch(() => updateTrackedPins());
-        }, 10000);
-        
         return () => {
             disposed = true;
             window.removeEventListener('storage', handleStorageChange);
             document.removeEventListener('visibilitychange', handleVisibilityChange);
             clearInterval(interval);
-            clearInterval(apiInterval);
         };
     }, [setTrackedPins]);
 

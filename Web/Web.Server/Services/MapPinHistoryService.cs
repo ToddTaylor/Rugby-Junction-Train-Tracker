@@ -42,10 +42,18 @@ namespace Web.Server.Services
         {
             var histories = await _repository.GetByBeaconIdAsync(beaconId, subdivisionId, limit);
 
-            // Populate BeaconRailroad data for each history record
+            // The records of one beacon share a few beacon railroads, so each is loaded once.
+            var beaconRailroads = new Dictionary<(int BeaconID, int SubdivisionID), BeaconRailroad?>();
+
             foreach (var history in histories)
             {
-                history.BeaconRailroad = await _beaconRailroadService.GetByIdAsync(history.BeaconID, history.SubdivisionId);
+                var key = (history.BeaconID, history.SubdivisionId);
+                if (!beaconRailroads.TryGetValue(key, out var beaconRailroad))
+                {
+                    beaconRailroads[key] = beaconRailroad = await _beaconRailroadService.GetByIdAsync(history.BeaconID, history.SubdivisionId);
+                }
+
+                history.BeaconRailroad = beaconRailroad;
 
                 // IsLocal is persisted at the time telemetry last touched this record, so it goes stale
                 // as soon as a subdivision's local-train list changes. Recompute it from the subdivision's
@@ -83,10 +91,14 @@ namespace Web.Server.Services
         {
             var histories = await _repository.GetLatestPerBeaconAsync();
 
-            // Populate BeaconRailroad data for each history record
+            // There is a record for nearly every beacon railroad, so they are all loaded in one query.
+            var beaconRailroads = (await _beaconRailroadService.GetAllAsync(includeDisabled: true))
+                .ToDictionary(br => (br.BeaconID, br.SubdivisionID));
+
             foreach (var history in histories)
             {
-                history.BeaconRailroad = await _beaconRailroadService.GetByIdAsync(history.BeaconID, history.SubdivisionId);
+                history.BeaconRailroad = beaconRailroads.GetValueOrDefault((history.BeaconID, history.SubdivisionId));
+                history.IsLocal = RecalculateIsLocal(history);
             }
 
             return histories;

@@ -15,6 +15,7 @@ using Web.Server.Data;
 using Web.Server.Enums;
 using Web.Server.Hubs;
 using Web.Server.Mappers;
+using Web.Server.Middleware;
 using Web.Server.Providers;
 using Web.Server.Repositories;
 using Web.Server.Services;
@@ -82,13 +83,13 @@ try
             options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
             options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         });
-    // Compresses the static map data under /data (see the UseWhen below). The rail-lines GeoJSON shrinks to about a fifth of its size.
+    // Compresses the map data, scripts and styles (see the UseWhen below). The rail-lines GeoJSON shrinks to about a fifth of its size.
     builder.Services.AddResponseCompression(options =>
     {
         options.EnableForHttps = true;
         options.Providers.Add<BrotliCompressionProvider>();
         options.Providers.Add<GzipCompressionProvider>();
-        options.MimeTypes = ["application/json"];
+        options.MimeTypes = ["application/json", "text/javascript", "application/javascript", "text/css", "image/svg+xml"];
     });
     builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = System.IO.Compression.CompressionLevel.Optimal);
     builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = System.IO.Compression.CompressionLevel.Optimal);
@@ -277,8 +278,8 @@ try
 
     app.UseDefaultFiles();
 
-    // Only the public map data is compressed, so API responses that carry tokens are never exposed to compression side channels.
-    app.UseWhen(context => context.Request.Path.StartsWithSegments("/data"), data => data.UseResponseCompression());
+    // Only public files are compressed, so API responses that carry tokens are never exposed to compression side channels.
+    app.UseWhen(context => StaticFileCaching.IsCompressed(context.Request.Path), files => files.UseResponseCompression());
 
     // Enable .geojson file serving
     var provider = new FileExtensionContentTypeProvider();
@@ -286,7 +287,8 @@ try
 
     app.UseStaticFiles(new StaticFileOptions
     {
-        ContentTypeProvider = provider
+        ContentTypeProvider = provider,
+        OnPrepareResponse = StaticFileCaching.Apply
     });
 
     // Route after static files so the /docs fallback below cannot claim user guide files before they are served.
@@ -314,8 +316,9 @@ try
     app.MapControllers();
     app.MapHub<NotificationHub>("/hubs/notificationhub");
     // Unknown user guide URLs get the Docusaurus 404 page instead of the React app.
-    app.MapFallbackToFile("/docs/{**path}", "docs/404.html");
-    app.MapFallbackToFile("/index.html");
+    var pageOptions = new StaticFileOptions { OnPrepareResponse = StaticFileCaching.Apply };
+    app.MapFallbackToFile("/docs/{**path}", "docs/404.html", pageOptions);
+    app.MapFallbackToFile("/index.html", pageOptions);
 
     if (app.Environment.IsDevelopment())
     {
