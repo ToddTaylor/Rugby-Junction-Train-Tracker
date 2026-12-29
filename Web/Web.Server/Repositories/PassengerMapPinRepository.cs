@@ -113,6 +113,20 @@ namespace Web.Server.Repositories
                 .Where(p => p.TrainNum == trainNum && !keepTrainIds.Contains(p.TrainId))
                 .ToListAsync();
 
+            return await DeleteAsync(entities);
+        }
+
+        public async Task<IReadOnlyList<string>> DeleteStaleByTrainNumberAsync(string trainNum, DateTime reportedAtOrBeforeUtc)
+        {
+            var entities = await _context.PassengerMapPins
+                .Where(p => p.TrainNum == trainNum && p.UpdatedAt <= reportedAtOrBeforeUtc)
+                .ToListAsync();
+
+            return await DeleteAsync(entities);
+        }
+
+        private async Task<IReadOnlyList<string>> DeleteAsync(List<PassengerMapPin> entities)
+        {
             if (entities.Count == 0)
             {
                 return [];

@@ -51,6 +51,61 @@ namespace Web.ServerTests.Repositories
             Assert.AreEqual((12, 1), (stored[2].BeaconID!.Value, stored[2].SubdivisionID!.Value), "Another map pin's tracked pin must not move.");
         }
 
+        private static UserTrackedPin TrackedPin(int id, int mapPinId, string symbol, int expiresInHours)
+        {
+            var pin = TrackedPin(id, userId: 1, mapPinId, beaconId: 7, subdivisionId: 4);
+            pin.Symbol = symbol;
+            pin.ExpiresUtc = DateTime.UtcNow.AddHours(expiresInHours);
+            return pin;
+        }
+
+        [TestMethod]
+        public async Task AddAsync_ReplacesTheUsersExistingRowsForTheMapPin()
+        {
+            await using var context = CreateContext();
+            context.UserTrackedPins.AddRange(
+                TrackedPin(1, mapPinId: 100, "OLD", expiresInHours: -1),
+                TrackedPin(2, userId: 2, mapPinId: 100, beaconId: 7, subdivisionId: 4),
+                TrackedPin(3, mapPinId: 200, "OTHER", expiresInHours: 12));
+            await context.SaveChangesAsync();
+
+            await new UserTrackedPinRepository(context).AddAsync(TrackedPin(4, mapPinId: 100, "NEW", expiresInHours: 12));
+
+            CollectionAssert.AreEquivalent(new[] { 2, 3, 4 }, context.UserTrackedPins.Select(p => p.ID).ToArray());
+        }
+
+        [TestMethod]
+        public async Task UpdateMapPinIdAsync_KeepsOneRow_WhenTheUserHasDuplicatesOnBothMapPins()
+        {
+            await using var context = CreateContext();
+            context.UserTrackedPins.AddRange(
+                TrackedPin(1, mapPinId: 100, "FIRST", expiresInHours: 5),
+                TrackedPin(2, mapPinId: 100, "SECOND", expiresInHours: 6),
+                TrackedPin(3, mapPinId: 200, "THIRD", expiresInHours: 7),
+                TrackedPin(4, mapPinId: 200, "FOURTH", expiresInHours: 8));
+            await context.SaveChangesAsync();
+
+            await new UserTrackedPinRepository(context).UpdateMapPinIdAsync(100, 200);
+
+            var stored = await context.UserTrackedPins.SingleAsync();
+            Assert.AreEqual((4, 200, "SECOND"), (stored.ID, stored.MapPinId, stored.Symbol));
+        }
+
+        [TestMethod]
+        public async Task UpdateMapPinIdAsync_MovesTheActiveRow_WhenTheDestinationRowHasExpired()
+        {
+            await using var context = CreateContext();
+            context.UserTrackedPins.AddRange(
+                TrackedPin(1, mapPinId: 100, "ACTIVE", expiresInHours: 5),
+                TrackedPin(2, mapPinId: 200, "EXPIRED", expiresInHours: -1));
+            await context.SaveChangesAsync();
+
+            await new UserTrackedPinRepository(context).UpdateMapPinIdAsync(100, 200);
+
+            var stored = await context.UserTrackedPins.SingleAsync();
+            Assert.AreEqual((1, 200, "ACTIVE"), (stored.ID, stored.MapPinId, stored.Symbol));
+        }
+
         [TestMethod]
         public async Task UpdateLocationByMapPinIdAsync_ReturnsNothing_WhenLocationIsUnchanged()
         {

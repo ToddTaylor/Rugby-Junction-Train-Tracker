@@ -45,6 +45,33 @@ public class UsersControllerTests
     }
 
     [TestMethod]
+    public async Task Update_NewEmailAddress_UpdatesUser()
+    {
+        var controller = CreateController(targetRole: "Custodian");
+        var update = ExistingUser("Custodian");
+        update.Email = "changed@example.com";
+
+        var result = await controller.PutUser(TargetId, update);
+
+        AssertStatus(StatusCodes.Status200OK, result);
+        _userService.Verify(s => s.UpdateUserAsync(TargetId, It.IsAny<User>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task Update_EmailOfAnotherUser_IsRefused()
+    {
+        var controller = CreateController(targetRole: "Custodian");
+        _userService.Setup(s => s.GetUserByEmailAsync("taken@example.com")).ReturnsAsync(UserWith(TargetId + 1, "Viewer"));
+        var update = ExistingUser("Custodian");
+        update.Email = "taken@example.com";
+
+        var result = await controller.PutUser(TargetId, update);
+
+        AssertStatus(StatusCodes.Status400BadRequest, result);
+        _userService.Verify(s => s.UpdateUserAsync(It.IsAny<int>(), It.IsAny<User>()), Times.Never);
+    }
+
+    [TestMethod]
     public async Task Update_UnknownUser_IsNotFound()
     {
         var controller = CreateController(targetRole: null);

@@ -91,6 +91,25 @@ public class ContributionRepositoryTests
     }
 
     [TestMethod]
+    public async Task Update_SavesTheExemptionReason()
+    {
+        await using var context = await CreateSqliteContextAsync();
+        var repository = new ContributionRepository(context, TimeProviderAt(Now));
+        var exemption = NewContribution(userId: 2, beaconId: null);
+        exemption.Kind = ContributionKind.Exemption;
+        exemption.ExemptionReason = ContributionExemptionReason.Minor;
+        var added = await repository.AddAsync(exemption);
+        context.ChangeTracker.Clear();
+
+        added.ExemptionReason = ContributionExemptionReason.UnableToContribute;
+        await repository.UpdateAsync(added);
+        context.ChangeTracker.Clear();
+
+        var stored = await repository.GetByIdAsync(added.ID);
+        Assert.AreEqual(ContributionExemptionReason.UnableToContribute, stored!.ExemptionReason);
+    }
+
+    [TestMethod]
     public async Task GetAll_IsNewestFirst()
     {
         await using var context = await CreateSqliteContextAsync();

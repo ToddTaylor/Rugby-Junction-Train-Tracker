@@ -33,7 +33,8 @@ This implementation adds database persistence for tracked map pins, allowing use
   - `GetByIdAsync(int id)`: Retrieve a specific tracked pin
   - `GetByUserIdAsync(int userId)`: Get all valid (non-expired) pins for a user
   - `GetByUserAndMapPinAsync(int userId, int mapPinId)`: Get specific user-pin combination
-  - `AddAsync()`: Insert new tracked pin
+  - `AddAsync()`: Insert new tracked pin, replacing any row (expired or not) the user already has for that map pin
+  - `UpdateMapPinIdAsync(int oldMapPinId, int newMapPinId)`: Move tracking when two map pins merge; a user who tracked both keeps one row, and expired rows on either pin are deleted
   - `UpdateAsync()`: Update existing tracked pin
   - `DeleteAsync()`: Remove by ID
   - `DeleteByUserAndMapPinAsync()`: Remove user's tracking of specific pin
@@ -139,7 +140,7 @@ This implementation adds database persistence for tracked map pins, allowing use
 6. **Optimistic Updates**: UI updates immediately while API persists in background
 7. **Cross-Device Sync**: Users see same tracked pins across all devices
 8. **Audit Trail**: CreatedAt/LastUpdate timestamps for all records
-9. **Clean Cleanup**: Expired pins can be cleaned up via `CleanupExpiredAsync()`
+9. **Clean Cleanup**: `RecordCleanupService` deletes expired pins every hour
 
 ## API Response Format
 
@@ -194,10 +195,9 @@ Request:
 
 ## Future Enhancements
 
-1. Add automatic cleanup scheduled task for expired pins
-2. Add batch operations (add/remove multiple pins)
-3. Add tracking history/audit log
-4. Add pin expiration extension endpoint
+1. Add batch operations (add/remove multiple pins)
+2. Add tracking history/audit log
+3. Add pin expiration extension endpoint
 5. Add pin sharing between users
 6. Add configurable expiration times
 7. Add analytics on tracking patterns

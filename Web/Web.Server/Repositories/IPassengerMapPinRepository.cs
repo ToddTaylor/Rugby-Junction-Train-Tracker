@@ -14,5 +14,8 @@ namespace Web.Server.Repositories
 
         /// <summary>Deletes the pins of a train number whose train ID is not in <paramref name="keepTrainIds"/>, and returns their train IDs.</summary>
         Task<IReadOnlyList<string>> DeleteByTrainNumberExceptAsync(string trainNum, IReadOnlyCollection<string> keepTrainIds);
+
+        /// <summary>Deletes the pins of a train number last reported at or before the given UTC time, and returns their train IDs.</summary>
+        Task<IReadOnlyList<string>> DeleteStaleByTrainNumberAsync(string trainNum, DateTime reportedAtOrBeforeUtc);
     }
 }

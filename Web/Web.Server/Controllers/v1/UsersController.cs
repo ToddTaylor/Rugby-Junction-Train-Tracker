@@ -187,9 +187,9 @@ namespace Web.Server.Controllers.v1
                 }
 
                 var existingUser = await _userService.GetUserByEmailAsync(updateUser.Email);
-                if (existingUser == null)
+                if (existingUser != null && existingUser.ID != id)
                 {
-                    response.Errors.Add("No user with this email exists.");
+                    response.Errors.Add("A user with this email already exists.");
                     return BadRequest(response);
                 }
 

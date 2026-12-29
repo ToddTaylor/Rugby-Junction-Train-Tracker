@@ -14,10 +14,12 @@ namespace Web.Server.BackgroundServices
     {
         private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromSeconds(AmtrakPollingLimits.DefaultIntervalSeconds);
         private static readonly TimeSpan MinimumDelay = TimeSpan.FromSeconds(1);
-        private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5)];
 
         /// <summary>A report whose GPS time is at least this old is taken off the map.</summary>
         public static readonly TimeSpan StaleThreshold = TimeSpan.FromMinutes(15);
+
+        /// <summary>The waits before each retry of a failed request.</summary>
+        protected virtual IReadOnlyList<TimeSpan> RetryDelays { get; } = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5)];
 
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<PassengerRailPollingService> _logger;
@@ -68,7 +70,10 @@ namespace Web.Server.BackgroundServices
             return remaining < MinimumDelay ? MinimumDelay : remaining;
         }
 
-        private async Task<TimeSpan> PollOnceAsync(CancellationToken stoppingToken)
+        /// <summary>
+        /// Polls every tracked train once and returns the configured interval.
+        /// </summary>
+        protected async Task<TimeSpan> PollOnceAsync(CancellationToken stoppingToken)
         {
             using var scope = _scopeFactory.CreateScope();
             var configRepository = scope.ServiceProvider.GetRequiredService<IAmtrakPollingConfigurationRepository>();
@@ -95,6 +100,14 @@ namespace Web.Server.BackgroundServices
             foreach (var trackedTrain in trackedTrains)
             {
                 var snapshots = await FetchWithRetryAsync(providerClient, trackedTrain.TrainNumber, stoppingToken);
+                if (snapshots == null)
+                {
+                    // The provider could not be reached, which says nothing about the train. Its pin stays until
+                    // the last report is too old to show.
+                    await passengerMapPinService.DeleteStaleAsync(trackedTrain.TrainNumber, DateTime.UtcNow - StaleThreshold);
+                    continue;
+                }
+
                 if (!snapshots.Any())
                 {
                     await passengerMapPinService.DeleteByTrainNumberAsync(trackedTrain.TrainNumber);
@@ -135,7 +148,10 @@ namespace Web.Server.BackgroundServices
             return interval;
         }
 
-        private async Task<IEnumerable<PassengerProviderTrainSnapshot>> FetchWithRetryAsync(IPassengerRailProviderClient providerClient, string trainNumber, CancellationToken stoppingToken)
+        /// <summary>
+        /// The provider's reports for the train, empty when it lists none, or null when every attempt failed.
+        /// </summary>
+        private async Task<IEnumerable<PassengerProviderTrainSnapshot>?> FetchWithRetryAsync(IPassengerRailProviderClient providerClient, string trainNumber, CancellationToken stoppingToken)
         {
             for (var attempt = 0; ; attempt++)
             {
@@ -149,10 +165,10 @@ namespace Web.Server.BackgroundServices
                 }
                 catch (Exception ex)
                 {
-                    if (attempt >= RetryDelays.Length)
+                    if (attempt >= RetryDelays.Count)
                     {
                         _logger.LogWarning(ex, "Amtraker request failed for train {TrainNumber} after retries.", trainNumber);
-                        return [];
+                        return null;
                     }
 
                     _logger.LogWarning(ex, "Amtraker request failed for train {TrainNumber}; retrying in {DelaySeconds} seconds.", trainNumber, RetryDelays[attempt].TotalSeconds);

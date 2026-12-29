@@ -70,6 +70,14 @@ namespace Web.Server.Services
             }
         }
 
+        public async Task DeleteStaleAsync(string trainNum, DateTime reportedAtOrBeforeUtc)
+        {
+            foreach (var trainId in await _repository.DeleteStaleByTrainNumberAsync(trainNum, reportedAtOrBeforeUtc))
+            {
+                await _hubContext.Clients.All.SendAsync(NotificationMethods.PassengerPinRemoved, new { trainId });
+            }
+        }
+
         private static bool IsSameReport(PassengerMapPin existing, PassengerMapPin incoming)
         {
             return existing.UpdatedAt == incoming.UpdatedAt

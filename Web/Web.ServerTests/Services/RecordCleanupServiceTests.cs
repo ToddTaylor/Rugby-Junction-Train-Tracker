@@ -34,6 +34,9 @@ namespace Web.ServerTests.Services
             dbContext.MapPinHistories.AddRange(
                 new MapPinHistory { ID = 1, BeaconID = 1, SubdivisionId = 1, AddressesJson = "[]", CreatedAt = Now.AddHours(-49), LastUpdate = Now.AddHours(-49) },
                 new MapPinHistory { ID = 2, BeaconID = 1, SubdivisionId = 1, AddressesJson = "[]", CreatedAt = Now.AddHours(-47), LastUpdate = Now.AddHours(-47) });
+            dbContext.UserTrackedPins.AddRange(
+                new UserTrackedPin { ID = 1, UserId = 1, MapPinId = 2, Color = "#FF3366", ExpiresUtc = Now.AddMinutes(-1) },
+                new UserTrackedPin { ID = 2, UserId = 2, MapPinId = 2, Color = "#FF3366", ExpiresUtc = Now.AddMinutes(1) });
             await dbContext.SaveChangesAsync();
 
             await TestableRecordCleanupService.CleanUpOnce(dbContext, Now);
@@ -41,6 +44,7 @@ namespace Web.ServerTests.Services
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.Telemetries.Select(t => t.ID).ToArray());
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.MapPins.Select(p => p.ID).ToArray());
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.MapPinHistories.Select(h => h.ID).ToArray());
+            CollectionAssert.AreEqual(new[] { 2 }, dbContext.UserTrackedPins.Select(p => p.ID).ToArray());
         }
 
         [TestMethod]
