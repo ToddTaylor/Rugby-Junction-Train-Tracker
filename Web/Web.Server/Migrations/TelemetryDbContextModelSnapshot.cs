@@ -124,6 +124,9 @@ namespace Web.Server.Migrations
 
                     b.HasKey("ID");
 
+                    b.HasIndex("Token")
+                        .IsUnique();
+
                     b.ToTable("AuthTokens");
                 });
 
@@ -592,7 +595,11 @@ namespace Web.Server.Migrations
 
                     b.HasKey("ID");
 
+                    b.HasIndex("OriginalMapPinID");
+
                     b.HasIndex("ShareCode");
+
+                    b.HasIndex("BeaconID", "SubdivisionId", "LastUpdate");
 
                     b.ToTable("MapPinHistories");
                 });
@@ -811,7 +818,13 @@ namespace Web.Server.Migrations
 
                     b.HasIndex("BeaconID");
 
+                    b.HasIndex("LastUpdate");
+
+                    b.HasIndex("AddressID", "CreatedAt");
+
                     b.HasIndex("MapPinID", "CreatedAt");
+
+                    b.HasIndex("TrainID", "CreatedAt");
 
                     b.ToTable("Telemetries");
                 });
@@ -917,7 +930,8 @@ namespace Web.Server.Migrations
 
                     b.HasIndex("MapPinId");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "MapPinId")
+                        .IsUnique();
 
                     b.ToTable("UserTrackedPins");
                 });

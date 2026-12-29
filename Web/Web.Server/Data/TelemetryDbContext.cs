@@ -260,6 +260,17 @@ namespace Web.Server.Data
             modelBuilder.Entity<MapPinHistory>()
                 .HasIndex(mph => mph.ShareCode);
 
+            modelBuilder.Entity<MapPinHistory>()
+                .HasIndex(mph => mph.OriginalMapPinID);
+
+            modelBuilder.Entity<MapPinHistory>()
+                .HasIndex(mph => new { mph.BeaconID, mph.SubdivisionId, mph.LastUpdate });
+
+            // Every signed-in request looks its token up.
+            modelBuilder.Entity<AuthToken>()
+                .HasIndex(t => t.Token)
+                .IsUnique();
+
             modelBuilder.Entity<AmtrakTrackedTrain>()
                 .HasIndex(t => t.TrainNumber)
                 .IsUnique();
@@ -285,6 +296,17 @@ namespace Web.Server.Data
             modelBuilder.Entity<Telemetry>()
                 .HasIndex(t => new { t.MapPinID, t.CreatedAt });
 
+            // The anti-ping-pong and speed rules look up an address's or a train's recent readings for every packet.
+            modelBuilder.Entity<Telemetry>()
+                .HasIndex(t => new { t.AddressID, t.CreatedAt });
+
+            modelBuilder.Entity<Telemetry>()
+                .HasIndex(t => new { t.TrainID, t.CreatedAt });
+
+            // Used by the hourly cleanup and the newest-first telemetry log.
+            modelBuilder.Entity<Telemetry>()
+                .HasIndex(t => t.LastUpdate);
+
             modelBuilder.Entity<UserRole>()
                 .HasOne(ur => ur.User)
                 .WithMany(u => u.UserRoles)
@@ -294,6 +316,10 @@ namespace Web.Server.Data
                 .HasOne(ur => ur.Role)
                 .WithMany(r => r.UserRoles)
                 .HasForeignKey(ur => ur.RoleId);
+
+            modelBuilder.Entity<UserTrackedPin>()
+                .HasIndex(utp => new { utp.UserId, utp.MapPinId })
+                .IsUnique();
 
             modelBuilder.Entity<UserTrackedPin>()
                 .HasOne(utp => utp.User)

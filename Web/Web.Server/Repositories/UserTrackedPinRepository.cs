@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Web.Server.Data;
 using Web.Server.Entities;
@@ -6,6 +7,13 @@ namespace Web.Server.Repositories
 {
     public class UserTrackedPinRepository : IUserTrackedPinRepository
     {
+        /// <summary>
+        /// SQLite's extended error code for a broken unique index (SQLITE_CONSTRAINT_UNIQUE).
+        /// </summary>
+        private const int SqliteUniqueConstraintError = 2067;
+
+        private const int MaxSaveAttempts = 3;
+
         private readonly TelemetryDbContext _context;
 
         public UserTrackedPinRepository(TelemetryDbContext context)
@@ -56,6 +64,12 @@ namespace Web.Server.Repositories
 
         public async Task<UserTrackedPin> AddAsync(UserTrackedPin trackedPin)
         {
+            await RetryOnConflictAsync(() => ReplaceAsync(trackedPin));
+            return trackedPin;
+        }
+
+        private async Task ReplaceAsync(UserTrackedPin trackedPin)
+        {
             var replaced = await _context.UserTrackedPins
                 .Where(utp => utp.UserId == trackedPin.UserId && utp.MapPinId == trackedPin.MapPinId)
                 .ToListAsync();
@@ -63,7 +77,6 @@ namespace Web.Server.Repositories
 
             _context.UserTrackedPins.Add(trackedPin);
             await _context.SaveChangesAsync();
-            return trackedPin;
         }
 
         public async Task UpdateAsync(UserTrackedPin trackedPin)
@@ -132,7 +145,37 @@ namespace Web.Server.Repositories
             return moved;
         }
 
-        public async Task UpdateMapPinIdAsync(int oldMapPinId, int newMapPinId)
+        public Task UpdateMapPinIdAsync(int oldMapPinId, int newMapPinId) =>
+            RetryOnConflictAsync(() => MergeAsync(oldMapPinId, newMapPinId));
+
+        /// <summary>
+        /// Runs a change again, from freshly read rows, when another request changed the same user's row for the same
+        /// map pin between the read and the save. A user has one row per map pin, enforced by a unique index.
+        /// </summary>
+        private async Task RetryOnConflictAsync(Func<Task> change)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    await change();
+                    return;
+                }
+                catch (DbUpdateException ex) when (attempt < MaxSaveAttempts && IsConflict(ex))
+                {
+                    foreach (var entry in _context.ChangeTracker.Entries<UserTrackedPin>().ToList())
+                    {
+                        entry.State = EntityState.Detached;
+                    }
+                }
+            }
+        }
+
+        private static bool IsConflict(DbUpdateException ex) =>
+            ex is DbUpdateConcurrencyException
+            || ex.InnerException is SqliteException { SqliteExtendedErrorCode: SqliteUniqueConstraintError };
+
+        private async Task MergeAsync(int oldMapPinId, int newMapPinId)
         {
             var trackedPins = await _context.UserTrackedPins
                 .Where(utp => utp.MapPinId == oldMapPinId || utp.MapPinId == newMapPinId)

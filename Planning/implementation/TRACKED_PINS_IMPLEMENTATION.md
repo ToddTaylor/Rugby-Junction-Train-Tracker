@@ -77,6 +77,7 @@ This implementation adds database persistence for tracked map pins, allowing use
 #### 9. Database Migration
 - **File**: `Web.Server/Migrations/[timestamp]_AddUserTrackedPins.cs`
 - Creates `UserTrackedPins` table with appropriate indexes and constraints
+- `AddSignInAndTelemetryIndexes` makes (`UserId`, `MapPinId`) unique, after deleting all but the longest-lasting duplicate row. `AddAsync` and `UpdateMapPinIdAsync` retry from fresh rows when another request stores the same pair first
 
 ### Frontend Changes
 

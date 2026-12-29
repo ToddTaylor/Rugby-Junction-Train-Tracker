@@ -5,6 +5,7 @@ using Web.Server.DTOs;
 using Web.Server.Enums;
 using Web.Server.Filters;
 using Web.Server.Entities;
+using Web.Server.Middleware;
 using Web.Server.Services;
 
 namespace Web.Server.Controllers.v1
@@ -300,12 +301,7 @@ namespace Web.Server.Controllers.v1
 
         private async Task<User?> GetCurrentUserAsync()
         {
-            if (!HttpContext.Items.TryGetValue("UserId", out var userIdObj) || userIdObj is not int userId)
-            {
-                return null;
-            }
-
-            return await _userService.GetUserByIdAsync(userId);
+            return await HttpContext.GetSignedInUserAsync(_userService);
         }
     }
 }

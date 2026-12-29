@@ -56,8 +56,7 @@ public class HeaderAuthTokenTests
         var context = CreateHttpContext(reason);
         context.Response.Body = new MemoryStream();
         context.Request.Headers["X-Auth-Token"] = Token;
-        var authService = new Mock<IAuthService>();
-        authService.Setup(s => s.ValidateAndRefreshTokenAsync(Token)).ReturnsAsync((true, 7));
+        var authService = CreateAuthService();
         var nextCalled = false;
 
         await new AuthTokenMiddleware(_ => { nextCalled = true; return Task.CompletedTask; }).InvokeAsync(context, authService.Object);
@@ -70,6 +69,30 @@ public class HeaderAuthTokenTests
         StringAssert.Contains(body, "\"accessLapsed\":true");
         StringAssert.Contains(body, $"\"accessLapseReason\":\"{reason}\"");
         StringAssert.Contains(body, AuthService.LapseError(reason));
+    }
+
+    [TestMethod]
+    public async Task Middleware_InvalidToken_IsUnauthorized()
+    {
+        var context = CreateHttpContext();
+        context.Request.Headers["X-Auth-Token"] = "unknown-token";
+
+        await RunMiddlewareAsync(context);
+
+        Assert.AreEqual(StatusCodes.Status401Unauthorized, context.Response.StatusCode);
+        Assert.IsFalse(context.Items.ContainsKey("UserId"));
+    }
+
+    [TestMethod]
+    public async Task Middleware_KeepsTheUser_SoTheRequestDoesNotLoadThemAgain()
+    {
+        var context = CreateHttpContext();
+        context.Request.Headers["X-Auth-Token"] = Token;
+
+        await RunMiddlewareAsync(context);
+
+        var userService = new Mock<IUserService>(MockBehavior.Strict);
+        Assert.AreEqual(7, (await context.GetSignedInUserAsync(userService.Object))?.ID);
     }
 
     [TestMethod]
@@ -94,22 +117,25 @@ public class HeaderAuthTokenTests
 
     private static async Task RunMiddlewareAsync(HttpContext context)
     {
-        var authService = new Mock<IAuthService>();
-        authService.Setup(s => s.ValidateAndRefreshTokenAsync(Token)).ReturnsAsync((true, 7));
+        var authService = CreateAuthService();
 
         var middleware = new AuthTokenMiddleware(_ => Task.CompletedTask);
         await middleware.InvokeAsync(context, authService.Object);
     }
 
+    private static Mock<IAuthService> CreateAuthService()
+    {
+        var authService = new Mock<IAuthService>();
+        authService.Setup(s => s.ValidateAndRefreshTokenAsync(Token)).ReturnsAsync(new User { ID = 7, IsActive = true, UserRoles = [] });
+        return authService;
+    }
+
     private static DefaultHttpContext CreateHttpContext(AccessLapseReason? lapse = null)
     {
-        var userService = new Mock<IUserService>();
-        userService.Setup(s => s.GetUserByIdAsync(7)).ReturnsAsync(new User { ID = 7, IsActive = true, UserRoles = [] });
         var contributionService = new Mock<IContributionService>();
         contributionService.Setup(s => s.GetAccessLapseAsync(It.IsAny<User>())).ReturnsAsync(lapse);
 
         var services = new ServiceCollection();
-        services.AddSingleton(userService.Object);
         services.AddSingleton(contributionService.Object);
 
         return new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };

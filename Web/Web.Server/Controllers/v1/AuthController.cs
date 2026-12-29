@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Web.Server.DTOs;
+using Web.Server.Middleware;
 using Web.Server.Services;
 
 namespace Web.Server.Controllers.v1;
@@ -30,12 +31,12 @@ public class AuthController : ControllerBase
     [HttpGet("session")]
     public async Task<IActionResult> GetSession()
     {
-        if (HttpContext.Items["UserId"] is not int userId)
+        if (HttpContext.Items["UserId"] is not int)
         {
             return Ok(new { authenticated = false, accessEnding = (AccessEndingDTO?)null });
         }
 
-        var user = await _userService.GetUserByIdAsync(userId);
+        var user = await HttpContext.GetSignedInUserAsync(_userService);
         var accessEnding = user == null ? null : await _contributionService.GetAccessEndingAsync(user);
         return Ok(new { authenticated = true, accessEnding });
     }

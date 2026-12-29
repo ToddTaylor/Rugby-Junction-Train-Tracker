@@ -53,6 +53,10 @@ public class AuthService : IAuthService
     private static readonly ConcurrentDictionary<string, List<DateTime>> _sendHistory = new(StringComparer.OrdinalIgnoreCase);
     // Refresh LastLogin at most once per hour per user
     private static readonly TimeSpan LastLoginRefreshInterval = TimeSpan.FromHours(1);
+    /// <summary>
+    /// How out of date a user's LastActive may get before a request updates it.
+    /// </summary>
+    public static readonly TimeSpan LastActiveRefreshInterval = TimeSpan.FromMinutes(5);
 
     public const int CodeLength = 6;
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(10);
@@ -320,19 +324,19 @@ public class AuthService : IAuthService
         return true;
     }
 
-    public async Task<(bool IsValid, int? UserId)> ValidateAndRefreshTokenAsync(string token)
+    public async Task<Entities.User?> ValidateAndRefreshTokenAsync(string token)
     {
         if (string.IsNullOrWhiteSpace(token))
-            return (false, null);
+            return null;
         var authToken = await _db.AuthTokens.FirstOrDefaultAsync(t => t.Token == token);
         if (authToken == null)
-            return (false, null);
+            return null;
         var now = _timeProvider.UtcNow;
         if (now > authToken.ExpiresUtc)
         {
             _db.AuthTokens.Remove(authToken);
             await _db.SaveChangesAsync();
-            return (false, null);
+            return null;
         }
 
         // Always check if user is active
@@ -342,20 +346,27 @@ public class AuthService : IAuthService
             // Invalidate token if user is inactive or missing
             _db.AuthTokens.Remove(authToken);
             await _db.SaveChangesAsync();
-            return (false, null);
+            return null;
         }
 
-        // Always update LastActive on any token validation (app open/access)
-        user.LastActive = now;
-        // Only update LastLogin if it's been more than the refresh interval since last update
-        if (now - authToken.LastRefreshed > LastLoginRefreshInterval)
+        // This runs on every signed-in request, so the activity times are written only once they are out of date.
+        var lastActiveIsStale = user.LastActive == null || now - user.LastActive >= LastActiveRefreshInterval;
+        var lastLoginIsStale = now - authToken.LastRefreshed > LastLoginRefreshInterval;
+        if (lastActiveIsStale)
+        {
+            user.LastActive = now;
+        }
+        if (lastLoginIsStale)
         {
             user.LastLogin = now;
             authToken.LastRefreshed = now;
         }
-        await _userRepository.UpdateAsync(user);
-        await _db.SaveChangesAsync();
-        return (true, authToken.UserId);
+        if (lastActiveIsStale || lastLoginIsStale)
+        {
+            // The repository loads users from this same context, so this saves the user as well as the token.
+            await _db.SaveChangesAsync();
+        }
+        return user;
     }
 
     private static string GenerateNumericCode(int length)

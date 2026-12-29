@@ -27,54 +27,33 @@ public class AuthTokenMiddleware
 
         if (!string.IsNullOrWhiteSpace(token))
         {
-            var (isValid, userId) = await authService.ValidateAndRefreshTokenAsync(token);
-            if (isValid && userId.HasValue)
-            {
-                // Fetch user and check IsActive
-                var userService = (IUserService)context.RequestServices.GetService(typeof(IUserService));
-                if (userService != null)
-                {
-                    var user = await userService.GetUserByIdAsync(userId.Value);
-                    if (user == null)
-                    {
-                        await authService.InvalidateTokenAsync(token);
-                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                        await context.Response.CompleteAsync();
-                        return;
-                    }
-                    if (!user.IsActive)
-                    {
-                        await authService.InvalidateTokenAsync(token);
-                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                        await context.Response.CompleteAsync();
-                        return;
-                    }
-
-                    // A lapsed user is signed out at once, and told why so the sign-in page can explain it.
-                    var contributionService = context.RequestServices.GetService(typeof(IContributionService)) as IContributionService;
-                    var lapse = contributionService == null ? null : await contributionService.GetAccessLapseAsync(user);
-                    if (lapse.HasValue)
-                    {
-                        await authService.InvalidateTokenAsync(token);
-                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                        await context.Response.WriteAsJsonAsync(new
-                        {
-                            errors = new List<string> { AuthService.LapseError(lapse.Value) },
-                            accessLapsed = true,
-                            accessLapseReason = lapse.Value,
-                        });
-                        return;
-                    }
-                }
-                context.Items["UserId"] = userId.Value;
-                context.Items[TokenFromQueryItemKey] = tokenFromQuery;
-            }
-            else
+            var user = await authService.ValidateAndRefreshTokenAsync(token);
+            if (user == null)
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 await context.Response.CompleteAsync();
                 return;
             }
+
+            // A lapsed user is signed out at once, and told why so the sign-in page can explain it.
+            var contributionService = context.RequestServices.GetService(typeof(IContributionService)) as IContributionService;
+            var lapse = contributionService == null ? null : await contributionService.GetAccessLapseAsync(user);
+            if (lapse.HasValue)
+            {
+                await authService.InvalidateTokenAsync(token);
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    errors = new List<string> { AuthService.LapseError(lapse.Value) },
+                    accessLapsed = true,
+                    accessLapseReason = lapse.Value,
+                });
+                return;
+            }
+
+            context.Items["UserId"] = user.ID;
+            context.Items[SignedInUser.ItemKey] = user;
+            context.Items[TokenFromQueryItemKey] = tokenFromQuery;
         }
 
         await _next(context);
