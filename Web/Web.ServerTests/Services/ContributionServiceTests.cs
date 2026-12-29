@@ -318,6 +318,23 @@ public class ContributionServiceTests
         Assert.IsNull(await CreateService().GetAccessLapseAsync(UserWithRole("User", 5)));
     }
 
+    [TestMethod]
+    [DataRow("2026-12-16T05:59:59Z", false, DisplayName = "Winter: 11:59 PM on the last day")]
+    [DataRow("2026-12-16T06:00:00Z", true, DisplayName = "Winter: midnight after the last day")]
+    [DataRow("2026-07-16T04:59:59Z", false, DisplayName = "Summer: 11:59 PM on the last day")]
+    [DataRow("2026-07-16T05:00:00Z", true, DisplayName = "Summer: midnight after the last day")]
+    public async Task IsAccessLapsed_AccessLastsUntilMidnightCentralTime(string utcNow, bool expected)
+    {
+        var now = DateTimeOffset.Parse(utcNow, System.Globalization.CultureInfo.InvariantCulture).UtcDateTime;
+        var lastDay = new DateTime(2026, now.Month, 15, 0, 0, 0, DateTimeKind.Utc);
+        _repository.Setup(r => r.GetByUserIdAsync(5)).ReturnsAsync(
+            [Money(25, lastDay.AddYears(-1), ContributionAccessGrant.UntilDate, lastDay)]);
+
+        var lapse = await CreateService(now).GetAccessLapseAsync(UserWithRole("User", 5));
+
+        Assert.AreEqual(expected, lapse.HasValue);
+    }
+
     // ---- Heads-up before access ends ----
 
     [TestMethod]
@@ -799,14 +816,14 @@ public class ContributionServiceTests
 
     // ---- Helpers ----
 
-    private ContributionService CreateService()
+    private ContributionService CreateService(DateTime? utcNow = null)
     {
         _userRepository.Setup(r => r.GetByIdAsync(7))
             .ReturnsAsync(new User { ID = 7, FirstName = "Sue", LastName = "Baker", Email = "sue@example.com", UserRoles = [] });
         _beaconRepository.Setup(r => r.GetByIdAsync(3)).ReturnsAsync(BeaconWith("Slinger", enabled: true));
 
         var time = new Mock<ITimeProvider>();
-        time.Setup(t => t.UtcNow).Returns(Today.AddHours(15));
+        time.Setup(t => t.UtcNow).Returns(utcNow ?? Today.AddHours(15));
 
         return new ContributionService(_repository.Object, _userRepository.Object, _beaconRepository.Object, time.Object);
     }

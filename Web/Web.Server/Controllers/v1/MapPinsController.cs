@@ -56,16 +56,6 @@ namespace Web.Server.Controllers.v1
                     mapPinDTO.Railroad = beaconRailroad.Subdivision.Railroad.Name;
                     mapPinDTO.Subdivision = beaconRailroad.Subdivision.Name;
 
-                        // Compute source metadata before filtering addresses
-                        mapPinDTO.AddressSourceTypes = mapPinDTO.Addresses?
-                            .Select(a => a.Source?.Trim().ToUpperInvariant())
-                            .Where(source => !string.IsNullOrWhiteSpace(source))
-                            .Distinct()
-                            .OrderBy(source => source)
-                            .Cast<string>()
-                            .ToList() ?? [];
-                        mapPinDTO.HasDpu = mapPinDTO.AddressSourceTypes.Contains("DPU");
-
                     if (!canViewSupportAddresses)
                     {
                         mapPinDTO.Addresses = null;
@@ -156,13 +146,7 @@ namespace Web.Server.Controllers.v1
                     }
 
                         // Compute source metadata before filtering addresses
-                        dto.AddressSourceTypes = dto.Addresses?
-                            .Select(a => a.Source?.Trim().ToUpperInvariant())
-                            .Where(source => !string.IsNullOrWhiteSpace(source))
-                            .Distinct()
-                            .OrderBy(source => source)
-                            .Cast<string>()
-                            .ToList() ?? [];
+                        dto.AddressSourceTypes = MapPinSourceSummary.DistinctTypes(dto.Addresses?.Select(a => a.Source) ?? []);
                         dto.HasDpu = dto.AddressSourceTypes.Contains("DPU");
 
                     if (!canViewSupportAddresses)

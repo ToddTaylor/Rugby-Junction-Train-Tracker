@@ -65,7 +65,8 @@ namespace Web.Server.Mappers
                         AddressID = a.AddressID,
                         IsActive = a.LastUpdate == src.Addresses.Max(x => x.LastUpdate)
                     }).ToList()
-                    : new List<AddressDTO>());
+                    : new List<AddressDTO>())
+                .AfterMapping((src, dest) => MapPinSourceSummary.Apply(dest));
 
             config.NewConfig<MapPin, MapPinLatestDTO>()
                 .Map(dest => dest.SubdivisionID, src => src.SubdivisionId)

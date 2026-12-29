@@ -45,6 +45,11 @@
         /// </summary>
         public List<string> AddressSourceTypes { get; set; } = [];
 
+        /// <summary>
+        /// Source type of the address heard most recently, visible to all users. The map removes some pins sooner by it.
+        /// </summary>
+        public string? ActiveSourceType { get; set; }
+
         public override bool Equals(object? obj)
         {
             return Equals(obj as MapPinDTO);
@@ -71,6 +76,7 @@
                    ((Addresses == null && other.Addresses == null) ||
                     (Addresses != null && other.Addresses != null && Addresses.SequenceEqual(other.Addresses))) && // Custom comparer that works.
                        HasDpu == other.HasDpu &&
+                       ActiveSourceType == other.ActiveSourceType &&
                        AddressSourceTypes.SequenceEqual(other.AddressSourceTypes);
         }
 
@@ -94,6 +100,7 @@
             hash.Add(SubdivisionID);
             hash.Add(Addresses);
             hash.Add(HasDpu);
+            hash.Add(ActiveSourceType);
             hash.Add(AddressSourceTypes);
             return hash.ToHashCode();
         }

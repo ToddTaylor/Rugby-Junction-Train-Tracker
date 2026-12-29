@@ -214,9 +214,9 @@ namespace Web.Server.Services
         /// <summary>
         /// <see cref="Summarize"/>, except that an exempt user's status is Exempt with no end date.
         /// </summary>
-        public static ContributionSummaryDTO SummarizeForUser(User user, IEnumerable<Contribution> contributions, DateTime todayUtc)
+        public static ContributionSummaryDTO SummarizeForUser(User user, IEnumerable<Contribution> contributions, DateTime currentDay)
         {
-            var summary = Summarize(contributions, todayUtc);
+            var summary = Summarize(contributions, currentDay);
             if (IsExempt(user))
             {
                 summary.Status = ContributionAccessStatus.Exempt;
@@ -236,10 +236,10 @@ namespace Web.Server.Services
         /// has ended counts as access until the day it ended. An exemption counts like any other grant; when the status
         /// comes from one, <c>ExemptionReason</c> says why the user is exempt.
         /// </summary>
-        public static ContributionSummaryDTO Summarize(IEnumerable<Contribution> contributions, DateTime todayUtc)
+        public static ContributionSummaryDTO Summarize(IEnumerable<Contribution> contributions, DateTime currentDay)
         {
             var list = contributions.ToList();
-            var today = todayUtc.Date;
+            var today = currentDay.Date;
 
             var summary = new ContributionSummaryDTO
             {
@@ -521,7 +521,18 @@ namespace Web.Server.Services
         /// </summary>
         public static DateTime MinorReviewDue(DateTime grantedOn) => grantedOn.Date.AddYears(1);
 
-        private DateTime Today() => _timeProvider.UtcNow.Date;
+        /// <summary>
+        /// The current calendar day in Central time, where the tracker and its users are. Access lasts through the
+        /// end of its last day there; by the UTC day it would end at 6 or 7 PM.
+        /// </summary>
+        private DateTime Today() => TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.SpecifyKind(_timeProvider.UtcNow, DateTimeKind.Utc), CentralTime).Date;
+
+        // Windows without ICU knows the zone only by its Windows name.
+        private static readonly TimeZoneInfo CentralTime =
+            TimeZoneInfo.TryFindSystemTimeZoneById("America/Chicago", out var zone)
+                ? zone
+                : TimeZoneInfo.FindSystemTimeZoneById("Central Standard Time");
 
         /// <summary>
         /// The calendar day of <paramref name="value"/> as UTC midnight. The client sends plain dates such as

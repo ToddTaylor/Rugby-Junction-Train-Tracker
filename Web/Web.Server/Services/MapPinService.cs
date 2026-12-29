@@ -98,7 +98,35 @@ namespace Web.Server.Services
 
         public async Task<bool> DeleteMapPinAsync(int id)
         {
-            return await _mapPinRepository.DeleteAsync(id);
+            var wasDeleted = await _mapPinRepository.DeleteAsync(id);
+            if (wasDeleted)
+            {
+                try
+                {
+                    await NotifyMapPinRemovedAsync(id);
+                }
+                catch (Exception ex)
+                {
+                    // The map pin is gone either way, so the caller must not be told that the delete failed.
+                    _logger.LogError(ex, "Map pin {MapPinId} was deleted, but open pages could not be told.", id);
+                }
+            }
+
+            return wasDeleted;
+        }
+
+        /// <summary>
+        /// Tells every open page to drop a deleted map pin and any tracking label for it. Its tracked pins were
+        /// deleted with it.
+        /// </summary>
+        private async Task NotifyMapPinRemovedAsync(int mapPinId)
+        {
+            var allClients = _hubContext.Clients?.All;
+            if (allClients != null)
+            {
+                await allClients.SendCoreAsync(NotificationMethods.MapPinRemoved, [mapPinId], default);
+                await allClients.SendCoreAsync(NotificationMethods.TrackedPinRemoved, [mapPinId], default);
+            }
         }
 
         public async Task<IEnumerable<MapPin>> GetMapPinsAsync(int? minutes)
@@ -458,19 +486,7 @@ namespace Web.Server.Services
                 var wasDeleted = await _mapPinRepository.DeleteAsync(duplicate.ID);
                 if (wasDeleted)
                 {
-                    // Notify clients to remove the deleted map pin from live state.
-                    var allMapPinClients = _hubContext.Clients?.All;
-                    if (allMapPinClients != null)
-                    {
-                        await allMapPinClients.SendCoreAsync(NotificationMethods.MapPinRemoved, [duplicate.ID], default);
-                    }
-
-                    // Notify clients to remove any stale tracking labels for the deleted pin.
-                    var allClients = _hubContext.Clients?.All;
-                    if (allClients != null)
-                    {
-                        await allClients.SendCoreAsync(NotificationMethods.TrackedPinRemoved, [duplicate.ID], default);
-                    }
+                    await NotifyMapPinRemovedAsync(duplicate.ID);
                 }
                 else
                 {
@@ -546,7 +562,10 @@ namespace Web.Server.Services
                 Railroad = source.Railroad,
                 Subdivision = source.Subdivision,
                 SubdivisionID = source.SubdivisionID,
-                Addresses = null
+                Addresses = null,
+                HasDpu = source.HasDpu,
+                AddressSourceTypes = source.AddressSourceTypes,
+                ActiveSourceType = source.ActiveSourceType
             };
         }
 

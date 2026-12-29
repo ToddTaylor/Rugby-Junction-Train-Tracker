@@ -6,6 +6,8 @@ export type MapPin = {
     addresses?: Address[];
     hasDpu?: boolean;
     addressSourceTypes?: string[];
+    /** Source type of the address heard most recently. */
+    activeSourceType?: string | null;
     beaconID: string;
     beaconName: string;
     latitude: number;
