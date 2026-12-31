@@ -43,19 +43,21 @@ namespace Web.Server.Services
         }
 
         /// <summary>
-        /// Deletes telemetry and map pins older than 12 hours, map pin history older than 48 hours, and tracked pins
-        /// and sign-in tokens that have expired.
+        /// Deletes telemetry and map pins older than 12 hours, map pin history older than 48 hours, map pin merge
+        /// records older than 30 days, and tracked pins and sign-in tokens that have expired.
         /// </summary>
         protected internal static async Task CleanUpOnceAsync(TelemetryDbContext dbContext, DateTime utcNow, CancellationToken cancellationToken)
         {
             var expirationTime12Hours = utcNow.AddHours(-12);
             var expirationTime48Hours = utcNow.AddHours(-48);
+            var expirationTime30Days = utcNow.AddDays(-30);
 
             // Each table is cleaned by one DELETE, without loading the rows. Rows that belong to a deleted map pin
             // (its addresses and tracked pins) are deleted by the database's cascades.
             await dbContext.Telemetries.Where(t => t.LastUpdate < expirationTime12Hours).ExecuteDeleteAsync(cancellationToken);
             await dbContext.MapPins.Where(mp => mp.LastUpdate < expirationTime12Hours).ExecuteDeleteAsync(cancellationToken);
             await dbContext.MapPinHistories.Where(mph => mph.LastUpdate < expirationTime48Hours).ExecuteDeleteAsync(cancellationToken);
+            await dbContext.MapPinMerges.Where(m => m.CreatedAt < expirationTime30Days).ExecuteDeleteAsync(cancellationToken);
             await dbContext.UserTrackedPins.Where(utp => utp.ExpiresUtc <= utcNow).ExecuteDeleteAsync(cancellationToken);
             await dbContext.AuthTokens.Where(token => token.ExpiresUtc < utcNow).ExecuteDeleteAsync(cancellationToken);
         }

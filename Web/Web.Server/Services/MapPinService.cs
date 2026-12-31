@@ -61,6 +61,7 @@ namespace Web.Server.Services
         private readonly ITelemetryRuleEngine _telemetryRuleEngine;
         private readonly ISubdivisionTrackageRightRepository _trackageRightRepository;
         private readonly IUserTrackedPinRepository _userTrackedPinRepository;
+        private readonly IMapPinMergeService _mapPinMergeService;
         private readonly ILogger<MapPinService> _logger;
         private readonly Dictionary<string, Web.Server.Services.Processors.IMapPinProcessor> _processorMap;
 
@@ -76,6 +77,7 @@ namespace Web.Server.Services
             ITelemetryRuleEngine telemetryRuleEngine,
             ISubdivisionTrackageRightRepository trackageRightRepository,
             IUserTrackedPinRepository userTrackedPinRepository,
+            IMapPinMergeService mapPinMergeService,
             ILogger<MapPinService> logger,
             IConfiguration configuration,
             Dictionary<string, Web.Server.Services.Processors.IMapPinProcessor> processorMap)
@@ -91,6 +93,7 @@ namespace Web.Server.Services
             _telemetryRuleEngine = telemetryRuleEngine;
             _trackageRightRepository = trackageRightRepository;
             _userTrackedPinRepository = userTrackedPinRepository;
+            _mapPinMergeService = mapPinMergeService;
             _logger = logger;
             _processorMap = processorMap;
             _stationaryDirectionNullThresholdHours = configuration.GetValue<int>("ApplicationSettings:StationaryDirectionNullThresholdHours", 6);
@@ -274,18 +277,20 @@ namespace Web.Server.Services
 
             var upsertedMapPin = await _mapPinRepository.UpsertAsync(mapPin, telemetry.LastUpdate);
 
-            // If at a single-track beacon, merge any other map pins at the same beacon into this one.
-            upsertedMapPin = await MergeSingleTrackDuplicatesAsync(upsertedMapPin, telemetry);
+            if (isSecondTrain)
+            {
+                AddNote(telemetry, Processors.HotEotMapPinProcessor.SECOND_TRAIN_NOTE);
+            }
+
+            upsertedMapPin = await MergeSameTrainPinsAsync(upsertedMapPin, telemetry);
 
             await UpdateTrackedPinLocationsAsync(upsertedMapPin);
 
             // Rules compare a train's readings by map pin, since an address ID can be shared.
             telemetry.MapPinID = upsertedMapPin.ID;
 
-            if (isSecondTrain)
+            if (telemetry.Note != null)
             {
-                // A note, not a discard: tells the telemetry log this reading started a second train.
-                telemetry.DiscardReason = Processors.HotEotMapPinProcessor.SECOND_TRAIN_NOTE;
                 await _telemetryRepository.UpdateAsync(telemetry);
             }
             else
@@ -386,42 +391,37 @@ namespace Web.Server.Services
         }
 
         /// <summary>
-        /// At a single-track beacon, the HOT, EOT, and DPUs of one train can start separate map pins,
-        /// because a DPU reports no HOT or EOT address. When the just-upserted map pin is at a
-        /// single-track beacon, other map pins updated there in the last TIME_THRESHOLD_MINUTES that
-        /// can belong to the same train (see <see cref="CanBeSameTrain"/>) are merged into it and
-        /// deleted. Pins of another train, such as one in a meet at the beacon, are kept separate.
-        /// 
-        /// Any tracking data on duplicate pins is preserved by migrating to the final merged pin. If the
-        /// final merged pin has no tracking but a duplicate does, the duplicate's tracking info is transferred.
+        /// The HOT, EOT, and DPUs of one train can start separate map pins, because a DPU reports no
+        /// HOT or EOT address. Merges the other pins of the just-upserted map pin's train into it.
+        /// </summary>
+        private async Task<MapPin> MergeSameTrainPinsAsync(MapPin upsertedMapPin, Telemetry telemetry)
+        {
+            return upsertedMapPin.BeaconRailroad?.MultipleTracks switch
+            {
+                false => await MergeSingleTrackDuplicatesAsync(upsertedMapPin, telemetry),
+                true => await MergeMovementMatchAsync(upsertedMapPin, telemetry),
+                null => upsertedMapPin
+            };
+        }
+
+        /// <summary>
+        /// At a single-track beacon, other map pins updated there in the last TIME_THRESHOLD_MINUTES that
+        /// can belong to the same train (see <see cref="CanBeSameTrain"/>) are merged into the
+        /// just-upserted one. Pins of another train, such as one in a meet at the beacon, are kept separate.
         /// </summary>
         private async Task<MapPin> MergeSingleTrackDuplicatesAsync(MapPin upsertedMapPin, Telemetry telemetry)
         {
-            if (upsertedMapPin.BeaconRailroad?.MultipleTracks != false)
-            {
-                return upsertedMapPin;
-            }
-
             var allPinsAtBeacon = await _mapPinRepository.GetAllByBeaconAsync(upsertedMapPin.BeaconID, upsertedMapPin.SubdivisionId, TIME_THRESHOLD_MINUTES)
                 ?? [];
 
-            // "Duplicates" are defined as other map pins at the same beacon, excluding the just-upserted map pin.
-            var duplicates = allPinsAtBeacon.Where(mp => mp.ID != upsertedMapPin.ID).ToList();
-
-            if (duplicates.Count == 0)
-            {
-                return upsertedMapPin;
-            }
-
             var merged = false;
 
-            foreach (var duplicate in duplicates)
+            foreach (var duplicate in allPinsAtBeacon.Where(mp => mp.ID != upsertedMapPin.ID).ToList())
             {
-                var duplicateAddresses = duplicate.Addresses ?? [];
-
                 // Two trains can be at a single-track beacon at once, such as at a meet. Keep a pin
                 // that belongs to another train separate.
-                if (!CanBeSameTrain(upsertedMapPin, duplicate))
+                if (!CanBeSameTrain(upsertedMapPin, duplicate) ||
+                    MapPinMovementMatcher.AreOppositeDirections(upsertedMapPin.Direction, duplicate.Direction))
                 {
                     _logger.LogInformation(
                         "Map pin {DuplicateID} at beacon {BeaconID} was not merged into map pin {MapPinID} because they belong to different trains.",
@@ -429,65 +429,120 @@ namespace Web.Server.Services
                     continue;
                 }
 
+                await MergeIntoAsync(upsertedMapPin, duplicate, telemetry, MapPinMergeKind.SingleTrack, []);
                 merged = true;
-                upsertedMapPin.Addresses ??= [];
-
-                foreach (var address in duplicateAddresses)
-                {
-                    var sameAddress = upsertedMapPin.Addresses.FirstOrDefault(a =>
-                        a.AddressID == address.AddressID &&
-                        a.Source == address.Source &&
-                        a.DpuTrainID == address.DpuTrainID);
-
-                    if (sameAddress == null)
-                    {
-                        upsertedMapPin.Addresses.Add(address);
-                    }
-                    else if (address.LastUpdate > sameAddress.LastUpdate)
-                    {
-                        sameAddress.LastUpdate = address.LastUpdate;
-                    }
-                }
-
-                // Inherit direction from the duplicate if the merged pin has none.
-                if (upsertedMapPin.Direction == null && duplicate.Direction != null)
-                {
-                    upsertedMapPin.Direction = duplicate.Direction;
-                }
-
-                if (string.IsNullOrWhiteSpace(upsertedMapPin.ShareCode) && !string.IsNullOrWhiteSpace(duplicate.ShareCode))
-                {
-                    upsertedMapPin.ShareCode = duplicate.ShareCode;
-                }
-
-                // Keep the duplicate's readings with the merged pin so its rule history stays continuous.
-                await _telemetryRepository.ReassignMapPinAsync(duplicate.ID, upsertedMapPin.ID);
-
-                // Delete the duplicate's history so it doesn't create a stale orphan record.
-                await _mapPinHistoryService.DeleteHistoryByOriginalMapPinIdAsync(duplicate.ID);
-
-                // Preserve tracking data before deleting the duplicate pin.
-                // Migrate all tracked records from the duplicate to the final merged pin.
-                await _userTrackedPinRepository.UpdateMapPinIdAsync(duplicate.ID, upsertedMapPin.ID);
-
-                var wasDeleted = await _mapPinRepository.DeleteAsync(duplicate.ID);
-                if (wasDeleted)
-                {
-                    await NotifyMapPinRemovedAsync(duplicate.ID);
-                    await NotifyTrackedPinsAsync(await _userTrackedPinRepository.GetByMapPinIdAsync(upsertedMapPin.ID), upsertedMapPin);
-                }
-                else
-                {
-                    _logger.LogWarning($"Failed to delete duplicate map pin {duplicate.ID}; skipping removal notifications.");
-                }
             }
 
-            if (!merged)
+            return merged
+                ? await _mapPinRepository.UpsertAsync(upsertedMapPin, telemetry.LastUpdate)
+                : upsertedMapPin;
+        }
+
+        /// <summary>
+        /// At a multiple-track beacon, merges the one map pin that moved here together with the
+        /// just-upserted one, if there is one. A failure to look for it never loses the reading.
+        /// </summary>
+        private async Task<MapPin> MergeMovementMatchAsync(MapPin upsertedMapPin, Telemetry telemetry)
+        {
+            MapPinMovementMatch? match;
+            try
+            {
+                match = await _mapPinMergeService.FindMovementMatchAsync(upsertedMapPin, telemetry);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Could not look for a map pin to merge into map pin {MapPinID}.", upsertedMapPin.ID);
+                return upsertedMapPin;
+            }
+
+            if (match == null)
             {
                 return upsertedMapPin;
             }
 
+            await MergeIntoAsync(upsertedMapPin, match.MapPin, telemetry, MapPinMergeKind.Movement, match.Evidence);
+
             return await _mapPinRepository.UpsertAsync(upsertedMapPin, telemetry.LastUpdate);
+        }
+
+        /// <summary>
+        /// Merges the duplicate map pin into the surviving one and deletes it. Its addresses, telemetry and
+        /// tracked pins move to the surviving pin, which also takes its direction and share code if it has none.
+        /// The merge is recorded, and noted on the telemetry that caused it. The caller saves the surviving pin.
+        /// </summary>
+        private async Task MergeIntoAsync(
+            MapPin survivor, MapPin duplicate, Telemetry telemetry, string kind, IReadOnlyList<MapPinMergeEvidenceDTO> evidence)
+        {
+            // Taken first, while each pin still has only its own addresses.
+            var merge = MapPinMergeService.CreateRecord(survivor, duplicate, telemetry, kind, evidence);
+            var note = MapPinMergeService.DescribeMerge(duplicate, kind, evidence, survivor.Direction);
+
+            survivor.Addresses ??= [];
+
+            foreach (var address in (duplicate.Addresses ?? []).ToList())
+            {
+                var sameAddress = survivor.Addresses.FirstOrDefault(a =>
+                    a.AddressID == address.AddressID &&
+                    a.Source == address.Source &&
+                    a.DpuTrainID == address.DpuTrainID);
+
+                if (sameAddress == null)
+                {
+                    survivor.Addresses.Add(address);
+                }
+                else if (address.LastUpdate > sameAddress.LastUpdate)
+                {
+                    sameAddress.LastUpdate = address.LastUpdate;
+                }
+            }
+
+            // Inherit direction from the duplicate if the merged pin has none.
+            if (survivor.Direction == null && duplicate.Direction != null)
+            {
+                survivor.Direction = duplicate.Direction;
+            }
+
+            if (string.IsNullOrWhiteSpace(survivor.ShareCode) && !string.IsNullOrWhiteSpace(duplicate.ShareCode))
+            {
+                survivor.ShareCode = duplicate.ShareCode;
+            }
+
+            // Keep the duplicate's readings with the merged pin so its rule history stays continuous.
+            await _telemetryRepository.ReassignMapPinAsync(duplicate.ID, survivor.ID);
+
+            // Delete the duplicate's history so it doesn't create a stale orphan record.
+            await _mapPinHistoryService.DeleteHistoryByOriginalMapPinIdAsync(duplicate.ID);
+
+            // Migrate all tracked records from the duplicate to the final merged pin before deleting it.
+            await _userTrackedPinRepository.UpdateMapPinIdAsync(duplicate.ID, survivor.ID);
+
+            var wasDeleted = await _mapPinRepository.DeleteAsync(duplicate.ID);
+            if (wasDeleted)
+            {
+                await NotifyMapPinRemovedAsync(duplicate.ID);
+                await NotifyTrackedPinsAsync(await _userTrackedPinRepository.GetByMapPinIdAsync(survivor.ID), survivor);
+            }
+            else
+            {
+                _logger.LogWarning($"Failed to delete duplicate map pin {duplicate.ID}; skipping removal notifications.");
+            }
+
+            AddNote(telemetry, note);
+
+            try
+            {
+                await _mapPinMergeService.RecordAsync(merge);
+            }
+            catch (Exception ex)
+            {
+                // The pins are merged either way, so the reading must still be finished.
+                _logger.LogError(ex, "Map pin {DuplicateID} was merged into {MapPinID}, but the merge could not be recorded.", duplicate.ID, survivor.ID);
+            }
+        }
+
+        private static void AddNote(Telemetry telemetry, string note)
+        {
+            telemetry.Note = string.IsNullOrWhiteSpace(telemetry.Note) ? note : $"{telemetry.Note}. {note}";
         }
 
         /// <summary>
@@ -744,7 +799,8 @@ namespace Web.Server.Services
             await _mapPinHistoryService.CreateOrUpdateHistoryFromMapPin(upsertedMapPin, true);
 
             seedTelemetry.Discarded = false;
-            seedTelemetry.DiscardReason = Processors.HotEotMapPinProcessor.SECOND_TRAIN_NOTE;
+            seedTelemetry.DiscardReason = null;
+            AddNote(seedTelemetry, Processors.HotEotMapPinProcessor.SECOND_TRAIN_NOTE);
             seedTelemetry.MapPinID = upsertedMapPin.ID;
             await _telemetryRepository.UpdateAsync(seedTelemetry);
 

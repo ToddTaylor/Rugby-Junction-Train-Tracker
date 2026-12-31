@@ -20,6 +20,7 @@ const AdminBeacons = lazy(() => import('./views/AdminBeacons'));
 const AdminBeaconRailroads = lazy(() => import('./views/AdminBeaconRailroads'));
 const AdminSubdivisions = lazy(() => import('./views/AdminSubdivisions').then(m => ({ default: m.AdminSubdivisions })));
 const AdminAmtrak = lazy(() => import('./views/AdminAmtrak'));
+const AdminMapPinMerges = lazy(() => import('./views/AdminMapPinMerges'));
 const AdminTelemetryLog = lazy(() => import('./views/AdminTelemetryLog'));
 const AdminServerHealth = lazy(() => import('./views/AdminServerHealth'));
 
@@ -49,6 +50,7 @@ function App() {
                             <Route path="railroads" element={<AdminRailroads />} />
                             <Route path="servers" element={<AdminServerHealth />} />
                             <Route path="amtrak" element={<AdminAmtrak />} />
+                            <Route path="map-pin-merges" element={<AdminMapPinMerges />} />
                             <Route path="subdivisions" element={<AdminSubdivisions />} />
                             <Route path="telemetry" element={<AdminTelemetryLog />} />
                             <Route path="users" element={<AdminUsers />} />

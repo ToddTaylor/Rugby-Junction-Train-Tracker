@@ -34,6 +34,8 @@ namespace Web.Server.Data
         public DbSet<AmtrakTrackedTrain> AmtrakTrackedTrains { get; set; }
         public DbSet<AmtrakPollingConfiguration> AmtrakPollingConfigurations { get; set; }
         public DbSet<PassengerMapPin> PassengerMapPins { get; set; }
+        public DbSet<MapPinMerge> MapPinMerges { get; set; }
+        public DbSet<MapPinMergeConfiguration> MapPinMergeConfigurations { get; set; }
         public DbSet<Contribution> Contributions { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -306,6 +308,10 @@ namespace Web.Server.Data
             // Used by the hourly cleanup and the newest-first telemetry log.
             modelBuilder.Entity<Telemetry>()
                 .HasIndex(t => t.LastUpdate);
+
+            // Used by the newest-first merge log and the cleanup.
+            modelBuilder.Entity<MapPinMerge>()
+                .HasIndex(m => m.CreatedAt);
 
             modelBuilder.Entity<UserRole>()
                 .HasOne(ur => ur.User)

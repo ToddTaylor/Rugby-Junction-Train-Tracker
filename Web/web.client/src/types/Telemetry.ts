@@ -9,7 +9,9 @@ export type Telemetry = {
     createdAt: string;
     lastUpdate: string;
     discarded: boolean;
-    discardReason?: string;
+    discardReason?: string | null;
+    // A message about a reading that was not discarded, such as a map pin merge it caused.
+    note?: string | null;
     // Map pin (train) the reading was applied to; differs between trains sharing an address ID.
     mapPinID?: number | null;
 };

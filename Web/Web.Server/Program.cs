@@ -156,6 +156,7 @@ try
     builder.Services.AddScoped<IBeaconCommandRepository, BeaconCommandRepository>();
     builder.Services.AddScoped<IMapPinRepository, MapPinRepository>();
     builder.Services.AddScoped<IMapPinHistoryRepository, MapPinHistoryRepository>();
+    builder.Services.AddScoped<IMapPinMergeRepository, MapPinMergeRepository>();
     builder.Services.AddScoped<IUserRepository, UserRepository>();
     builder.Services.AddScoped<IContributionRepository, ContributionRepository>();
     builder.Services.AddScoped<IRailroadRepository, RailroadRepository>();
@@ -202,12 +203,14 @@ try
             sp.GetRequiredService<Web.Server.Services.Rules.ITelemetryRuleEngine>(),
             sp.GetRequiredService<Web.Server.Repositories.ISubdivisionTrackageRightRepository>(),
             sp.GetRequiredService<Web.Server.Repositories.IUserTrackedPinRepository>(),
+            sp.GetRequiredService<Web.Server.Services.IMapPinMergeService>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Web.Server.Services.MapPinService>>(),
             sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>(),
             processorMap);
     });
 
     builder.Services.AddScoped<IMapPinHistoryService, MapPinHistoryService>();
+    builder.Services.AddScoped<IMapPinMergeService, MapPinMergeService>();
     builder.Services.AddScoped<IUserService, UserService>();
     builder.Services.AddScoped<IContributionService, ContributionService>();
     builder.Services.AddScoped<IRailroadService, RailroadService>();

@@ -15,6 +15,7 @@ export const ADMIN_PAGES: readonly AdminPage[] = [
   { path: '/admin/beacons', label: 'Beacons', icon: '📡', adminOnly: true },
   { path: '/admin/beacon-railroads', label: 'Beacon Railroads', icon: '🗺️', adminOnly: true },
   { path: '/admin/contributions', label: 'Contributions', icon: '💝', adminOnly: false },
+  { path: '/admin/map-pin-merges', label: 'Map Pin Merges', icon: '🔗', adminOnly: false },
   { path: '/admin/railroads', label: 'Railroads', icon: '🚂', adminOnly: true },
   { path: '/admin/servers', label: 'Server Health', icon: '🩺', adminOnly: false },
   { path: '/admin/users', label: 'Users', icon: '👥', adminOnly: false },

@@ -40,6 +40,11 @@ namespace Web.Server.Entities
         public string? DiscardReason { get; set; }
 
         /// <summary>
+        /// A message about telemetry that was NOT discarded, such as a map pin merge it caused.
+        /// </summary>
+        public string? Note { get; set; }
+
+        /// <summary>
         /// The map pin this telemetry was applied to, or null if it was discarded or predates
         /// per-pin tracking. Two trains can share an address ID, so rules that compare a train's
         /// recent readings group them by map pin rather than by address.
@@ -66,6 +71,7 @@ namespace Web.Server.Entities
                 Source == other.Source &&
                 Discarded == other.Discarded &&
                 DiscardReason == other.DiscardReason &&
+                Note == other.Note &&
                 MapPinID == other.MapPinID;
         }
 
@@ -84,6 +90,7 @@ namespace Web.Server.Entities
             hash.Add(Source);
             hash.Add(Discarded);
             hash.Add(DiscardReason);
+            hash.Add(Note);
             hash.Add(MapPinID);
             return hash.ToHashCode();
         }
