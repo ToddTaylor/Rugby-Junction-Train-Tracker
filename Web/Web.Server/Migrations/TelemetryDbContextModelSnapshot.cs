@@ -604,6 +604,89 @@ namespace Web.Server.Migrations
                     b.ToTable("MapPinHistories");
                 });
 
+            modelBuilder.Entity("Web.Server.Entities.MapPinMerge", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BeaconID")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BeaconName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Direction")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EvidenceJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastUpdate")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RemovedAddressesJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RemovedMapPinID")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SubdivisionID")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SubdivisionName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SurvivingAddressesJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SurvivingMapPinID")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("MapPinMerges");
+                });
+
+            modelBuilder.Entity("Web.Server.Entities.MapPinMergeConfiguration", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastUpdate")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("MovementMergeEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ID");
+
+                    b.ToTable("MapPinMergeConfigurations");
+                });
+
             modelBuilder.Entity("Web.Server.Entities.PassengerMapPin", b =>
                 {
                     b.Property<int>("ID")
@@ -806,6 +889,9 @@ namespace Web.Server.Migrations
 
                     b.Property<bool?>("Moving")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Source")
                         .IsRequired()

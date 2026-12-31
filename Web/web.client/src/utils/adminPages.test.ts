@@ -8,6 +8,7 @@ describe('getAdminPageTitle', () => {
       'Beacons - Train Tracker',
       'Beacon Railroads - Train Tracker',
       'Contributions - Train Tracker',
+      'Map Pin Merges - Train Tracker',
       'Railroads - Train Tracker',
       'Server Health - Train Tracker',
       'Users - Train Tracker',

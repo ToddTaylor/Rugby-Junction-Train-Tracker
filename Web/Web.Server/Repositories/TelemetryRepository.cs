@@ -128,6 +128,7 @@ namespace Web.Server.Repositories
             existingTelemetry.Moving = telemetry.Moving;
             existingTelemetry.Source = telemetry.Source;
             existingTelemetry.Discarded = telemetry.Discarded;
+            existingTelemetry.Note = telemetry.Note;
             existingTelemetry.DiscardReason = telemetry.DiscardReason;
             existingTelemetry.MapPinID = telemetry.MapPinID;
             existingTelemetry.LastUpdate = telemetry.LastUpdate;

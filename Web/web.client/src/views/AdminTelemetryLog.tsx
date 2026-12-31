@@ -1,4 +1,4 @@
-import { adminDataGridSlots, adminDataGridSx } from '../components/DataGridStyles';
+import { adminDataGridSlots, adminWrappingDataGridSx } from '../components/DataGridStyles';
 import { useEffect, useState } from "react";
 import './Admin.css';
 import '../App.css';
@@ -9,6 +9,7 @@ import { Box, TextField, FormControl, InputLabel, Select, MenuItem, IconButton, 
 import ClearIcon from '@mui/icons-material/Clear';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { getTelemetryLogPage, TelemetryLogFilters, TelemetryLogPage } from '../api/telemetryLog';
+import { telemetryMessage, telemetryStatus } from '../utils/telemetryMessage';
 import { format, parseISO } from "date-fns";
 import AdminPageHeader from '../components/admin/AdminPageHeader';
 import './AdminSkin.css';
@@ -98,8 +99,8 @@ function AdminTelemetryLog() {
     const columns: GridColDef[] = [
         {
             field: 'beaconName',
-            headerName: 'Beacon Name',
-            width: 190,
+            headerName: 'Beacon',
+            width: 115,
             renderCell: (params: any) => {
                 const beaconName = params.row?.beaconName;
                 if (!beaconName) return <span>-</span>;
@@ -121,7 +122,7 @@ function AdminTelemetryLog() {
             field: 'mapPinID',
             headerName: 'Pin ID',
             description: 'The map pin (train) this reading was applied to. Readings with the same Address ID but different Pin IDs came from different trains.',
-            width: 110,
+            width: 88,
             renderCell: (params: any) => {
                 const mapPinID = params.row?.mapPinID;
                 if (mapPinID === undefined || mapPinID === null) return <span>-</span>;
@@ -142,7 +143,7 @@ function AdminTelemetryLog() {
         {
             field: 'addressID',
             headerName: 'Address ID',
-            width: 155,
+            width: 115,
             renderCell: (params: any) => {
                 const addressID = params.row?.addressID;
                 if (addressID === undefined || addressID === null) return <span>-</span>;
@@ -162,8 +163,9 @@ function AdminTelemetryLog() {
         },
         {
             field: 'trainID',
-            headerName: 'Train ID (DPU)',
-            width: 140,
+            headerName: 'Train ID',
+            description: 'The train ID a DPU reports. HOT and EOT devices have none.',
+            width: 96,
             renderCell: (params: any) => {
                 const trainID = params.row?.trainID;
                 if (trainID === undefined || trainID === null) return <span>-</span>;
@@ -184,7 +186,7 @@ function AdminTelemetryLog() {
         {
             field: 'moving',
             headerName: 'Moving',
-            width: 110,
+            width: 92,
             type: 'boolean',
                 renderCell: (params: any) => {
                     const moving = params.row?.moving;
@@ -199,17 +201,17 @@ function AdminTelemetryLog() {
         {
             field: 'brakePipePressure',
             headerName: 'BP',
-            width: 90,
+            width: 58,
             renderCell: (params: any) =>
                 params.row?.brakePipePressure !== undefined && params.row?.brakePipePressure !== null
                     ? <span>{params.row.brakePipePressure}</span>
                     : <span>-</span>,
         },
-        { field: 'source', headerName: 'Source', width: 120 },
+        { field: 'source', headerName: 'Source', width: 88 },
         {
             field: 'lastUpdate',
             headerName: 'Last Update',
-            width: 200,
+            width: 145,
             renderCell: (params: any) =>
                     params.row?.lastUpdate
                         ? format(parseISO(params.row.lastUpdate), 'yyyy-MM-dd HH:mm:ss')
@@ -217,16 +219,21 @@ function AdminTelemetryLog() {
         },
         {
             field: 'discarded',
-            headerName: 'Discarded',
-            width: 300,
+            headerName: 'Status',
+            description: 'Accepted readings update the map. Discarded readings do not.',
+            width: 85,
+            renderCell: ({ row }) => (
+                <span style={{ color: row.discarded ? '#ff8a80' : '#81c784' }}>{telemetryStatus(row)}</span>
+            ),
+        },
+        {
+            field: 'message',
+            headerName: 'Message',
+            description: 'Why a reading was discarded, or a note about an accepted one.',
+            minWidth: 260,
             flex: 1,
-            renderCell: (params: any) => {
-                const reason = params.row?.discardReason;
-                if (reason && reason.trim()) {
-                    return <span>{reason}</span>;
-                }
-                return <span>{params.row?.discarded ? 'Yes' : 'No'}</span>;
-            },
+            sortable: false,
+            renderCell: ({ row }) => <span>{telemetryMessage(row)}</span>,
         },
     ];
 
@@ -439,7 +446,8 @@ function AdminTelemetryLog() {
                     sortingOrder={['asc', 'desc', null]}
                     disableColumnMenu
                     slots={adminDataGridSlots}
-                    sx={adminDataGridSx}
+                    sx={adminWrappingDataGridSx}
+                    getRowHeight={() => 'auto'}
                     getRowClassName={(params) => params.row.discarded ? 'discarded-row' : ''}
                 />
             </Box>

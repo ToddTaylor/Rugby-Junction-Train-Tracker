@@ -35,6 +35,7 @@ namespace Web.ServerTests.Services
         private readonly Mock<ITelemetryRepository> _telemetryRepositoryMock = new();
         private readonly Mock<ISubdivisionTrackageRightRepository> _trackageRightRepositoryMock = new();
         private readonly Mock<IUserTrackedPinRepository> _userTrackedPinRepositoryMock = new();
+        private readonly Mock<IMapPinMergeService> _mapPinMergeServiceMock = new();
         private readonly Mock<ILogger<MapPinService>> _loggerMock = new();
 
         private MapPinService _service;
@@ -113,6 +114,7 @@ namespace Web.ServerTests.Services
                 _telemetryRuleEngine,
                 _trackageRightRepositoryMock.Object,
                 _userTrackedPinRepositoryMock.Object,
+                _mapPinMergeServiceMock.Object,
                 _loggerMock.Object,
                 _configurationMock.Object,
                 new Dictionary<string, Web.Server.Services.Processors.IMapPinProcessor>
@@ -2122,10 +2124,12 @@ namespace Web.ServerTests.Services
             // Both readings that confirmed the second train are kept, with a note for the telemetry log.
             var secondTrainNote = Web.Server.Services.Processors.HotEotMapPinProcessor.SECOND_TRAIN_NOTE;
             Assert.IsFalse(telemetry.Discarded);
-            Assert.AreEqual(secondTrainNote, telemetry.DiscardReason);
+            Assert.AreEqual(secondTrainNote, telemetry.Note);
+            Assert.IsNull(telemetry.DiscardReason);
             Assert.AreEqual(secondTrainMapPinId, telemetry.MapPinID);
             Assert.IsFalse(pendingTelemetry.Discarded);
-            Assert.AreEqual(secondTrainNote, pendingTelemetry.DiscardReason);
+            Assert.AreEqual(secondTrainNote, pendingTelemetry.Note);
+            Assert.IsNull(pendingTelemetry.DiscardReason);
             Assert.AreEqual(secondTrainMapPinId, pendingTelemetry.MapPinID);
 
             CollectionAssert.AreEqual(
@@ -4724,6 +4728,32 @@ namespace Web.ServerTests.Services
 
             Assert.AreEqual(expected, MapPinService.CanBeSameTrain(Pin(first), Pin(second)));
             Assert.AreEqual(expected, MapPinService.CanBeSameTrain(Pin(second), Pin(first)));
+        }
+
+        [TestMethod]
+        public async Task UpsertMapPin_FailureToLookForAMerge_DoesNotLoseTheReading()
+        {
+            var now = _timeProviderMock.Object.UtcNow;
+            var beacon = TestData.CN_Sussex_WI(now);
+            beacon.MultipleTracks = true;
+            var telemetry = new Telemetry
+            {
+                ID = 7,
+                BeaconID = beacon.BeaconID,
+                Beacon = new Beacon { ID = beacon.BeaconID, Name = "Sussex", BeaconRailroads = [beacon] },
+                AddressID = 84976,
+                Source = SourceEnum.EOT,
+                CreatedAt = now,
+                LastUpdate = now
+            };
+            _mapPinMergeServiceMock.Setup(s => s.FindMovementMatchAsync(It.IsAny<MapPin>(), telemetry))
+                .ThrowsAsync(new InvalidOperationException("database is locked"));
+
+            await _service.UpsertMapPin(telemetry);
+
+            _mapPinMergeServiceMock.Verify(s => s.FindMovementMatchAsync(It.IsAny<MapPin>(), telemetry), Times.Once);
+            Assert.IsFalse(telemetry.Discarded);
+            _telemetryRepositoryMock.Verify(r => r.SetMapPinAsync(7, It.IsAny<int>()), Times.Once);
         }
 
         private static class TestData

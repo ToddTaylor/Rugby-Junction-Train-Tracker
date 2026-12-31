@@ -36,6 +36,11 @@ namespace Web.Server.DTOs
         public string? DiscardReason { get; set; }
 
         /// <summary>
+        /// A message about telemetry that was NOT discarded, such as a map pin merge it caused.
+        /// </summary>
+        public string? Note { get; set; }
+
+        /// <summary>
         /// The map pin (train) this telemetry was applied to. Telemetry sharing an address ID but
         /// with different map pins came from different trains.
         /// </summary>
@@ -63,6 +68,7 @@ namespace Web.Server.DTOs
                 Source == other.Source &&
                 Discarded == other.Discarded &&
                 DiscardReason == other.DiscardReason &&
+                Note == other.Note &&
                 MapPinID == other.MapPinID &&
                 CreatedAt == other.CreatedAt &&
                 LastUpdate == other.LastUpdate;
@@ -81,6 +87,7 @@ namespace Web.Server.DTOs
             hash.Add(Source);
             hash.Add(Discarded);
             hash.Add(DiscardReason);
+            hash.Add(Note);
             hash.Add(MapPinID);
             hash.Add(CreatedAt);
             hash.Add(LastUpdate);

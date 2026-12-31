@@ -150,4 +150,28 @@ export const adminDataGridSx = {
   },
 };
 
+// For grids with getRowHeight 'auto' and a long text column. The columns are packed closer to leave it room, its
+// text wraps and the row grows, but no row is shorter than the usual 52px.
+export const adminWrappingDataGridSx = {
+  ...adminDataGridSx,
+  '& .MuiDataGrid-columnHeader': {
+    ...adminDataGridSx['& .MuiDataGrid-columnHeader'],
+    padding: '0 8px',
+  },
+  '& .MuiDataGrid-columnHeaderTitle': {
+    ...adminDataGridSx['& .MuiDataGrid-columnHeaderTitle'],
+    fontSize: '0.9rem',
+  },
+  '& .MuiDataGrid-cell': {
+    ...adminDataGridSx['& .MuiDataGrid-cell'],
+    display: 'flex',
+    alignItems: 'center',
+    minHeight: '52px',
+    padding: '8px',
+    lineHeight: 1.4,
+    whiteSpace: 'normal',
+    overflowWrap: 'anywhere',
+  },
+};
+
 export default adminDataGridSx;

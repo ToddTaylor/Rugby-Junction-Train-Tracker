@@ -43,6 +43,9 @@ namespace Web.ServerTests.Services
                 new UserTrackedPin { ID = 3, UserId = 1, MapPinId = 1, Color = "#FF3366", ExpiresUtc = Now.AddMinutes(1) },
                 new UserTrackedPin { ID = 1, UserId = 1, MapPinId = 2, Color = "#FF3366", ExpiresUtc = Now.AddMinutes(-1) },
                 new UserTrackedPin { ID = 2, UserId = 2, MapPinId = 2, Color = "#FF3366", ExpiresUtc = Now.AddMinutes(1) });
+            dbContext.MapPinMerges.AddRange(
+                new MapPinMerge { ID = 1, Kind = MapPinMergeKind.Movement, CreatedAt = Now.AddDays(-31), LastUpdate = Now.AddDays(-31) },
+                new MapPinMerge { ID = 2, Kind = MapPinMergeKind.Movement, CreatedAt = Now.AddDays(-29), LastUpdate = Now.AddDays(-29) });
             await dbContext.SaveChangesAsync();
 
             await TestableRecordCleanupService.CleanUpOnce(dbContext, Now);
@@ -50,6 +53,7 @@ namespace Web.ServerTests.Services
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.Telemetries.Select(t => t.ID).ToArray());
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.MapPins.Select(p => p.ID).ToArray());
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.MapPinHistories.Select(h => h.ID).ToArray());
+            CollectionAssert.AreEqual(new[] { 2 }, dbContext.MapPinMerges.Select(m => m.ID).ToArray());
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.UserTrackedPins.Select(p => p.ID).ToArray(), "Tracked pins go with their map pin.");
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.Set<Address>().Select(a => a.AddressID).ToArray(), "Addresses go with their map pin.");
             CollectionAssert.AreEqual(new[] { 2 }, dbContext.AuthTokens.Select(t => t.ID).ToArray());
