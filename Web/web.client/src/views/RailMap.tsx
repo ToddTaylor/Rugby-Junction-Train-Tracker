@@ -1,7 +1,9 @@
 ﻿import React, { lazy, Suspense, useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import HamburgerMenu from '../components/HamburgerMenu';
+import LegendButton from '../components/LegendButton';
+import LegendPanel from '../components/LegendPanel';
 import RailroadFilterPanel from '../components/RailroadFilterPanel';
-import { TrainTrack } from 'lucide-react';
+import { List, TrainTrack } from 'lucide-react';
 import {
     AttributionControl,
     MapContainer,
@@ -17,6 +19,7 @@ import { Beacon, BeaconSubdivision } from '../types/Beacon';
 import { MapPin } from '../types/MapPin';
 import BeaconMarkers from '../components/BeaconMarkers';
 import { latestBeaconUpdate } from '../utils/beaconSubdivisions';
+import { trackStyle } from '../utils/trackStyle';
 import { usesHalfLife } from '../utils/pinAge';
 import TelemetryMarkers from '../components/TelemetryMarkers';
 import TrainsBetweenBeaconsLayer, { LIT_TRACK_PANE } from '../components/TrainsBetweenBeaconsLayer';
@@ -66,19 +69,6 @@ const DARK_TILE_ZOOMED_IN_MIN_ZOOM = 11;
 
 const fallbackCenter: LatLngTuple = [44.524570, -89.567290]; // Default if location fails
 const MILEPOST_LABEL_MIN_ZOOM = 12;
-
-// Track lines use a muted slate blue-gray so the saturated beacon blue (#005aa9) stands out against them.
-// Tracks of the selected railroads are drawn stronger; the rest stay visible but recede.
-function trackStyle(theme: string, selected: boolean): L.PathOptions {
-    if (theme === 'dark') {
-        return selected
-            ? { color: '#a9bdd3', weight: 3, opacity: 0.9 }
-            : { color: '#5c6d80', weight: 2, opacity: 0.6 };
-    }
-    return selected
-        ? { color: '#6f87a1', weight: 3, opacity: 0.95 }
-        : { color: '#b0bfcf', weight: 2, opacity: 0.7 };
-}
 
 // The history modal brings in the data grid, which the map does not otherwise need, so it downloads on first use.
 const BeaconHistoryModal = lazy(() => import('../components/BeaconHistoryModal').then(m => ({ default: m.BeaconHistoryModal })));
@@ -141,6 +131,8 @@ const RailMap: React.FC = () => {
         return new Set(DEFAULT_SELECTED_OWNERS);
     });
     const [railroadPanelOpen, setRailroadPanelOpen] = useState(false);
+    const [legendOpen, setLegendOpen] = useState(false);
+    const closeLegend = useCallback(() => setLegendOpen(false), []);
 
     // Modal state for beacon history
     const [historyModalOpen, setHistoryModalOpen] = useState(false);
@@ -1001,6 +993,12 @@ const RailMap: React.FC = () => {
             visible: true,
         },
         {
+            icon: <List color="#fff" size={28} strokeWidth={1.75} aria-hidden="true" />,
+            label: 'Legend',
+            onClick: () => setLegendOpen(true),
+            visible: true,
+        },
+        {
             icon: <img src={`/icons/book.svg${cacheBuster}`} alt="User guide" style={{ width: 26, height: 26 }} />,
             label: 'User Guide',
             onClick: handleOpenUserGuide,
@@ -1016,7 +1014,7 @@ const RailMap: React.FC = () => {
     return (
         <>
             <AccessEndingBanner ending={accessEnding} />
-            <div style={{ position: 'absolute', top: 14, right: 10, zIndex: 1000 }}>
+            <div style={{ position: 'absolute', top: 14, right: 10, zIndex: 1020 }}>
                 <button
                     style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                     onClick={() => {
@@ -1170,7 +1168,11 @@ const RailMap: React.FC = () => {
                 
                 <FindMeControl mapRef={mapRef} />
 
+                <LegendButton open={legendOpen} mapTheme={mapTheme as 'dark' | 'light'} onClick={() => setLegendOpen(v => !v)} />
+
             </MapContainer>
+
+            <LegendPanel open={legendOpen} mapTheme={mapTheme as 'dark' | 'light'} onClose={closeLegend} />
 
             {/* Beacon History Modal. It is downloaded the first time a beacon is clicked, and stays mounted after that. */}
             {historyModalUsed && <Suspense fallback={null}><BeaconHistoryModal
