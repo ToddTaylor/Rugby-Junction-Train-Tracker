@@ -46,6 +46,13 @@ namespace Web.Server.Services
             return (t, Math.Sqrt(cx * cx + cy * cy), bearing);
         }
 
+        /// <summary>The compass bearing from one point to another, 0 to 360. Accurate over the distances between beacons.</summary>
+        public static double BearingDegrees(double fromLat, double fromLon, double toLat, double toLon)
+        {
+            var east = (toLon - fromLon) * Math.Cos(ToRadians((fromLat + toLat) / 2));
+            return (Math.Atan2(east, toLat - fromLat) * 180 / Math.PI + 360) % 360;
+        }
+
         /// <summary>The smaller angle between two compass bearings, 0 to 180.</summary>
         public static double AngleBetween(double bearing1, double bearing2)
         {

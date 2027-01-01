@@ -44,6 +44,14 @@ namespace Web.Server.Repositories
                 .FirstOrDefaultAsync();
         }
 
+        public async Task<List<MapPinHistory>> GetByOriginalMapPinIdsAsync(IReadOnlyCollection<int> mapPinIds)
+        {
+            return await _context.MapPinHistories
+                .AsNoTracking()
+                .Where(mph => mph.OriginalMapPinID != null && mapPinIds.Contains(mph.OriginalMapPinID.Value))
+                .ToListAsync();
+        }
+
         public async Task<IEnumerable<MapPinHistory>> GetLatestPerBeaconAsync()
         {
             var histories = await _context.MapPinHistories

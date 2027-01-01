@@ -17,6 +17,7 @@ namespace Web.Server.Controllers.v1
         private readonly IMapPinService _mapPinsService;
         private readonly IMapPinHistoryService _mapPinHistoryService;
         private readonly IUserService _userService;
+        private readonly ITrainsBetweenBeaconsStore _trainsBetweenBeacons;
         private readonly ILogger<MapPinsController> _logger;
         private readonly IMapper _mapper;
 
@@ -24,12 +25,14 @@ namespace Web.Server.Controllers.v1
             IMapPinService mapPinsService,
             IMapPinHistoryService mapPinHistoryService,
             IUserService userService,
+            ITrainsBetweenBeaconsStore trainsBetweenBeacons,
             ILogger<MapPinsController> logger,
             IMapper mapper)
         {
             _mapPinsService = mapPinsService;
             _mapPinHistoryService = mapPinHistoryService;
             _userService = userService;
+            _trainsBetweenBeacons = trainsBetweenBeacons;
             _logger = logger;
             _mapper = mapper;
         }
@@ -81,6 +84,15 @@ namespace Web.Server.Controllers.v1
                 response.Errors.Add(ex.Message);
                 return StatusCode(StatusCodes.Status500InternalServerError, response);
             }
+        }
+
+        /// <summary>
+        /// The trains that are between beacons, and the track between each pair of neighboring beacons to draw them on.
+        /// </summary>
+        [HttpGet("BetweenBeacons")]
+        public ActionResult GetBetweenBeacons()
+        {
+            return Ok(new MessageEnvelope<TrainsBetweenBeaconsSnapshotDTO>(_trainsBetweenBeacons.Current, []));
         }
 
         [HttpGet("History/{beaconId}")]
