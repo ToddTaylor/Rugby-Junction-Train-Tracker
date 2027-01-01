@@ -46,6 +46,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- The track lines the map draws, used to work out which beacons are next to each other. -->
+		<EmbeddedResource Include="..\web.client\public\data\rail-lines-wi.geojson" LogicalName="rail-lines-wi.geojson" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<ProjectReference Include="..\web.client\web.client.esproj">
 			<ReferenceOutputAssembly>false</ReferenceOutputAssembly>
 		</ProjectReference>

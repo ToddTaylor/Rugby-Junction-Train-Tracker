@@ -55,6 +55,9 @@ Repositories under `Web/Web.Server/Repositories` own EF Core persistence logic. 
 ### Map Pin Merges
 A train's HOT/EOT and DPUs start separate map pins. They are merged at a single-track beacon when both are there, and at a multiple-track beacon only when both moved together between the same two beacons and no other pin could be the match. Admins can turn the second rule off on the Map Pin Merges admin page, which lists every merge of the last 30 days. See `Planning/implementation/MAP_PIN_MERGING_IMPLEMENTATION.md`.
 
+### Trains Between Beacons
+`TrainsBetweenBeaconsMonitorService` works out every 30 seconds which trains have gone quiet between two beacons, and sends the list with `TrainsBetweenBeaconsUpdate` when it changes. Neighboring beacons come from following each railroad's own track in the map's rail-lines file, whatever the subdivision. The map does not show the list yet. See `Planning/implementation/TRAINS_BETWEEN_BEACONS_IMPLEMENTATION.md`.
+
 ### Static Files
 `StaticFileCaching` sets the caching of the web client and user guide. Files in `/assets` and `/docs/assets` have a hash in their name and are kept by the browser for a year; pages and `/data` are checked for a new version each time. Those three folders are compressed. API responses never are, because they carry tokens.
 

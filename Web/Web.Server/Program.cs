@@ -228,6 +228,7 @@ try
         client.Timeout = TimeSpan.FromSeconds(15);
     });
     builder.Services.AddSingleton<IPassengerRouteShapeStore, PassengerRouteShapeStore>();
+    builder.Services.AddSingleton<ITrainsBetweenBeaconsStore, TrainsBetweenBeaconsStore>();
     builder.Services.AddHttpClient(AmtrakGtfsRefreshService.HttpClientName, client =>
     {
         client.Timeout = TimeSpan.FromMinutes(2);
@@ -251,6 +252,7 @@ try
     builder.Services.AddHostedService<PassengerRailPollingService>();
     builder.Services.AddHostedService<AmtrakGtfsRefreshService>();
     builder.Services.AddHostedService<ServerHealthMonitorService>();
+    builder.Services.AddHostedService<TrainsBetweenBeaconsMonitorService>();
 
     var app = builder.Build();
 
