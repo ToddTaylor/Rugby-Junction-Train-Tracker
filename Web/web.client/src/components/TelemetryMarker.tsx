@@ -17,6 +17,7 @@ import { MapPin } from '../types/MapPin';
 import { CopyIcon } from './CopyIcon';
 import { escapeHtml } from '../utils/escapeHtml';
 import { createTelemetryIcon } from './telemetryMarkerIcon';
+import { formatDirection } from '../utils/trainDirection';
 import { propsEqualWithShallowPin } from '../utils/shallowEqual';
 
 function getPinBrightness(lastUpdate: string, maxPinAgeMinutes?: number): number {
@@ -51,27 +52,6 @@ export interface TelemetryMarkerProps {
     canManageLocalTrains?: boolean;
     onMapPinDeleted?: (id: number) => void;
 }
-
-const formatDirection = (dir?: string | null): string => {
-    if (!dir) return 'Unknown Direction';
-
-    const map: Record<string, string> = {
-        N: 'Northbound',
-        S: 'Southbound',
-        E: 'Eastbound',
-        W: 'Westbound',
-        NE: 'Northeastbound',
-        NW: 'Northwestbound',
-        SE: 'Southeastbound',
-        SW: 'Southwestbound',
-        EN: 'Northeastbound',
-        ES: 'Southeastbound',
-        WN: 'Northwestbound',
-        WS: 'Southwestbound',
-    };
-
-    return map[dir.toUpperCase()] || 'Unknown Direction';
-};
 
 const TelemetryMarker: React.FC<TelemetryMarkerProps & { mapTheme: 'dark' | 'light' }> = ({
     pin,

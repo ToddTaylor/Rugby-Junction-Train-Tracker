@@ -3,6 +3,7 @@ import * as signalR from "@microsoft/signalr";
 import { MapPin } from "../types/MapPin";
 import { Beacon } from "../types/Beacon";
 import { PassengerMapPin } from "../types/PassengerMapPin";
+import type { TrainsBetweenBeaconsUpdate } from "../types/TrainsBetweenBeacons";
 import { ServerCommandUpdate, ServerStatusChange } from "../types/ServerHealth";
 import { getAuthToken } from "../services/auth";
 import { LiveConnectionStatus, reconnectPolicy, startWithRetry } from "../services/liveConnection";
@@ -16,6 +17,7 @@ const trackedPinUpdatedMethodName = "TrackedPinUpdated";
 const trackedPinRemovedMethodName = "TrackedPinRemoved";
 const passengerPinUpdateMethodName = "PassengerPinUpdate";
 const passengerPinRemovedMethodName = "PassengerPinRemoved";
+const trainsBetweenBeaconsUpdateMethodName = "TrainsBetweenBeaconsUpdate";
 const serverStatusChangedMethodName = "ServerStatusChanged";
 const serverCommandUpdatedMethodName = "ServerCommandUpdated";
 
@@ -39,6 +41,8 @@ export function useSignalR(handlers: {
     TrackedPinRemoved?: (mapPinId: number) => void;
     PassengerPinUpdate?: (pin: PassengerMapPin) => void;
     PassengerPinRemoved?: (payload: { trainId?: string; trainNum?: string }) => void;
+    /** The full list of trains that have gone quiet between two beacons, sent when it changes. */
+    TrainsBetweenBeaconsUpdate?: (update: TrainsBetweenBeaconsUpdate) => void;
     ServerStatusChanged?: (change: ServerStatusChange) => void;
     ServerCommandUpdated?: (update: ServerCommandUpdate) => void;
 }) {
@@ -174,6 +178,12 @@ export function useSignalR(handlers: {
                 });
             }
 
+            if (handlersRef.current.TrainsBetweenBeaconsUpdate) {
+                connection.on(trainsBetweenBeaconsUpdateMethodName, (payload: TrainsBetweenBeaconsUpdate) => {
+                    handlersRef.current.TrainsBetweenBeaconsUpdate?.(payload);
+                });
+            }
+
             if (handlersRef.current.ServerStatusChanged) {
                 connection.on(serverStatusChangedMethodName, (payload: ServerStatusChange) => {
                     handlersRef.current.ServerStatusChanged?.(payload);
@@ -225,6 +235,7 @@ export function useSignalR(handlers: {
                 connection.off(trackedPinRemovedMethodName);
                 connection.off(passengerPinUpdateMethodName);
                 connection.off(passengerPinRemovedMethodName);
+                connection.off(trainsBetweenBeaconsUpdateMethodName);
                 connection.off(serverStatusChangedMethodName);
                 connection.off(serverCommandUpdatedMethodName);
                 connection.stop();

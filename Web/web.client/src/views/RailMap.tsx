@@ -1,7 +1,9 @@
 ﻿import React, { lazy, Suspense, useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import HamburgerMenu from '../components/HamburgerMenu';
+import LegendButton from '../components/LegendButton';
+import LegendPanel from '../components/LegendPanel';
 import RailroadFilterPanel from '../components/RailroadFilterPanel';
-import { TrainTrack } from 'lucide-react';
+import { List, TrainTrack } from 'lucide-react';
 import {
     AttributionControl,
     MapContainer,
@@ -17,8 +19,10 @@ import { Beacon, BeaconSubdivision } from '../types/Beacon';
 import { MapPin } from '../types/MapPin';
 import BeaconMarkers from '../components/BeaconMarkers';
 import { latestBeaconUpdate } from '../utils/beaconSubdivisions';
+import { trackStyle } from '../utils/trackStyle';
 import { usesHalfLife } from '../utils/pinAge';
 import TelemetryMarkers from '../components/TelemetryMarkers';
+import TrainsBetweenBeaconsLayer, { LIT_TRACK_PANE } from '../components/TrainsBetweenBeaconsLayer';
 import PassengerTelemetryMarkers from '../components/PassengerTelemetryMarkers';
 import MilepostLayer from '../components/MilepostLayer';
 import DefectDetectorLayer from '../components/DefectDetectorLayer';
@@ -32,12 +36,14 @@ import { useBeacons } from '../hooks/useBeacons';
 import { useMileposts } from '../hooks/useMileposts';
 import { useDefectDetectors } from '../hooks/useDefectDetectors';
 import { useTelemetryPins } from '../hooks/useTelemetryPins';
+import { useTrainsBetweenBeacons } from '../hooks/useTrainsBetweenBeacons';
 import { useStaleRefresh } from '../hooks/useStaleRefresh';
 import { useAuth } from '../hooks/useAuth';
 import { invalidateBeaconHistoryCache } from '../services/mapPinsHistory';
 import { parseSessionRoles } from '../utils/roles';
 import { PassengerMapPin } from '../types/PassengerMapPin';
 import { DEFAULT_SELECTED_OWNERS, isTrackSelected, summarizeOwners } from '../utils/railroadOwners';
+import { withoutNormalPin } from '../utils/trainsBetweenBeacons';
 import { getPassengerMapPins } from '../api/passengerMapPins';
 import { checkSession } from '../api/auth';
 import LiveStatusBanner from '../components/LiveStatusBanner';
@@ -63,19 +69,6 @@ const DARK_TILE_ZOOMED_IN_MIN_ZOOM = 11;
 
 const fallbackCenter: LatLngTuple = [44.524570, -89.567290]; // Default if location fails
 const MILEPOST_LABEL_MIN_ZOOM = 12;
-
-// Track lines use a muted slate blue-gray so the saturated beacon blue (#005aa9) stands out against them.
-// Tracks of the selected railroads are drawn stronger; the rest stay visible but recede.
-function trackStyle(theme: string, selected: boolean): L.PathOptions {
-    if (theme === 'dark') {
-        return selected
-            ? { color: '#a9bdd3', weight: 3, opacity: 0.9 }
-            : { color: '#5c6d80', weight: 2, opacity: 0.6 };
-    }
-    return selected
-        ? { color: '#6f87a1', weight: 3, opacity: 0.95 }
-        : { color: '#b0bfcf', weight: 2, opacity: 0.7 };
-}
 
 // The history modal brings in the data grid, which the map does not otherwise need, so it downloads on first use.
 const BeaconHistoryModal = lazy(() => import('../components/BeaconHistoryModal').then(m => ({ default: m.BeaconHistoryModal })));
@@ -138,6 +131,8 @@ const RailMap: React.FC = () => {
         return new Set(DEFAULT_SELECTED_OWNERS);
     });
     const [railroadPanelOpen, setRailroadPanelOpen] = useState(false);
+    const [legendOpen, setLegendOpen] = useState(false);
+    const closeLegend = useCallback(() => setLegendOpen(false), []);
 
     // Modal state for beacon history
     const [historyModalOpen, setHistoryModalOpen] = useState(false);
@@ -160,6 +155,9 @@ const RailMap: React.FC = () => {
     const railroadOwners = useMemo(() => summarizeOwners(trackData), [trackData]);
     const { beacons, beaconsLoaded, setBeacons, refreshBeacons } = useBeacons();
     const { mapPins, setMapPins, refreshMapPins } = useTelemetryPins();
+    const {
+        trainsBetweenBeacons, beaconSegments, refreshTrainsBetweenBeacons, applyTrainsBetweenBeaconsUpdate, removeTrainBetweenBeacons
+    } = useTrainsBetweenBeacons();
     const [passengerMapPins, setPassengerMapPins] = useState<PassengerMapPin[]>([]);
     const { milepostPoints } = useMileposts();
     const { defectDetectors } = useDefectDetectors();
@@ -203,6 +201,7 @@ const RailMap: React.FC = () => {
         await Promise.all([refreshMapPins(), refreshBeacons()]);
         mergeLatestBeaconUpdates();
         refreshPassengerPins();
+        refreshTrainsBetweenBeacons().catch(error => console.error('Error fetching trains between beacons:', error));
         refreshTrackedPinsFromApi().then(setTrackedPinsState).catch(() => {
             // fallback silently to cached state
         });
@@ -314,7 +313,9 @@ const RailMap: React.FC = () => {
         },
         MapPinRemoved: (mapPinId: number) => {
             setMapPins((prevPins: MapPin[]) => removeMapPin(prevPins, mapPinId));
+            removeTrainBetweenBeacons(mapPinId);
         },
+        TrainsBetweenBeaconsUpdate: applyTrainsBetweenBeaconsUpdate,
         BeaconUpdate: (beaconBatch: any[]) => {
             setBeacons((prevBeacons: Beacon[]) => {
                 let updated = prevBeacons;
@@ -618,6 +619,12 @@ const RailMap: React.FC = () => {
         return byId;
     }, [offsetFilteredMarkers]);
 
+    // Trains drawn between beacons: those whose normal pin has left the map.
+    const trainsWithoutPin = useMemo(
+        () => withoutNormalPin(trainsBetweenBeacons, mapPins, filteredPins),
+        [trainsBetweenBeacons, mapPins, filteredPins]
+    );
+
     const handleBeaconClick = useCallback((beaconID: string, beaconName: string, subdivisionID?: string, railroad?: string, subdivision?: string, subdivisions?: BeaconSubdivision[]) => {
         setSelectedBeaconID(beaconID);
         setSelectedBeaconName(beaconName);
@@ -631,7 +638,8 @@ const RailMap: React.FC = () => {
 
     const handleMapPinDeleted = useCallback((deletedPinId: number) => {
         setMapPins((prevPins: MapPin[]) => prevPins.filter(p => Number(p.id) !== deletedPinId));
-    }, [setMapPins]);
+        removeTrainBetweenBeacons(deletedPinId);
+    }, [setMapPins, removeTrainBetweenBeacons]);
 
     const handleMapPinLocalStatusChanged = useCallback((updatedPinId: number, isLocal: boolean) => {
         setMapPins((prevPins: MapPin[]) =>
@@ -731,6 +739,9 @@ const RailMap: React.FC = () => {
         const map = mapRef.current;
 
         // Remove existing panes if they exist
+        const litTrackPane = map.getPane(LIT_TRACK_PANE);
+        if (litTrackPane && litTrackPane.parentNode) litTrackPane.parentNode.removeChild(litTrackPane);
+
         const beaconPane = map.getPane('beaconPane');
         if (beaconPane && beaconPane.parentNode) beaconPane.parentNode.removeChild(beaconPane);
 
@@ -742,6 +753,9 @@ const RailMap: React.FC = () => {
 
         const userLocationPane = map.getPane('userLocationPane');
         if (userLocationPane && userLocationPane.parentNode) userLocationPane.parentNode.removeChild(userLocationPane);
+
+        // Level with the rail lines and the beacons: created between the two, it is drawn over one and under the other.
+        map.createPane(LIT_TRACK_PANE).style.zIndex = '400';
 
         map.createPane('beaconPane');
         const beaconPaneCreated = map.getPane('beaconPane');
@@ -979,6 +993,12 @@ const RailMap: React.FC = () => {
             visible: true,
         },
         {
+            icon: <List color="#fff" size={28} strokeWidth={1.75} aria-hidden="true" />,
+            label: 'Legend',
+            onClick: () => setLegendOpen(true),
+            visible: true,
+        },
+        {
             icon: <img src={`/icons/book.svg${cacheBuster}`} alt="User guide" style={{ width: 26, height: 26 }} />,
             label: 'User Guide',
             onClick: handleOpenUserGuide,
@@ -994,7 +1014,7 @@ const RailMap: React.FC = () => {
     return (
         <>
             <AccessEndingBanner ending={accessEnding} />
-            <div style={{ position: 'absolute', top: 14, right: 10, zIndex: 1000 }}>
+            <div style={{ position: 'absolute', top: 14, right: 10, zIndex: 1020 }}>
                 <button
                     style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                     onClick={() => {
@@ -1107,6 +1127,21 @@ const RailMap: React.FC = () => {
                     hourFormat={hourFormat}
                 />}
 
+                {/* Trains that have gone quiet between two beacons */}
+                {beaconsLoaded && <TrainsBetweenBeaconsLayer
+                    trains={trainsWithoutPin}
+                    segments={beaconSegments}
+                    beacons={beacons}
+                    normalPins={telemetryPins}
+                    trackedPins={trackedPinsState}
+                    zoom={mapZoom}
+                    size={MARKER_SIZE_PX}
+                    mapTheme={mapTheme as 'dark' | 'light'}
+                    hourFormat={hourFormat}
+                    now={pruneNow}
+                    onTrackedPinsChanged={setTrackedPinsState}
+                />}
+
                 {/* Telemetry markers */}
                 {beaconsLoaded && <TelemetryMarkers
                     pins={telemetryPins}
@@ -1133,7 +1168,11 @@ const RailMap: React.FC = () => {
                 
                 <FindMeControl mapRef={mapRef} />
 
+                <LegendButton open={legendOpen} mapTheme={mapTheme as 'dark' | 'light'} onClick={() => setLegendOpen(v => !v)} />
+
             </MapContainer>
+
+            <LegendPanel open={legendOpen} mapTheme={mapTheme as 'dark' | 'light'} onClose={closeLegend} />
 
             {/* Beacon History Modal. It is downloaded the first time a beacon is clicked, and stays mounted after that. */}
             {historyModalUsed && <Suspense fallback={null}><BeaconHistoryModal

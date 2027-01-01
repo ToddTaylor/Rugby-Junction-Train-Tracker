@@ -15,9 +15,6 @@ namespace Web.Server.DTOs
         /// <summary>No beacon of its railroad is ahead.</summary>
         PastLastBeacon,
 
-        /// <summary>Its last reading said it was not moving, so it is shown at that beacon.</summary>
-        Stopped,
-
         /// <summary>It has been heard at one beacon only, so it is shown there.</summary>
         DirectionUnknown
     }
@@ -48,6 +45,12 @@ namespace Web.Server.DTOs
         public required DateTime LastUpdate { get; init; }
 
         public required TrainBetweenBeaconsStatus Status { get; init; }
+
+        /// <summary>
+        /// Its last reading said it was not moving. It is placed like any other train: a train standing at a beacon
+        /// keeps being heard, so silence means it has probably left. It may still be there.
+        /// </summary>
+        public bool ReportedStopped { get; init; }
 
         /// <summary>The beacons the train may reach next. More than one past a junction.</summary>
         public IReadOnlyList<NextBeaconDTO> NextBeacons { get; init; } = [];

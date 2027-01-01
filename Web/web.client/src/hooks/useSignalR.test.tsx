@@ -50,9 +50,10 @@ let root: Root;
 let status: LiveConnectionStatus | null;
 let onReconnected: ReturnType<typeof vi.fn>;
 let onMapPinRemoved: ReturnType<typeof vi.fn>;
+let onTrainsBetweenBeacons: ReturnType<typeof vi.fn>;
 
 function Harness() {
-  status = useSignalR({ Reconnected: onReconnected, MapPinRemoved: onMapPinRemoved }).status;
+  status = useSignalR({ Reconnected: onReconnected, MapPinRemoved: onMapPinRemoved, TrainsBetweenBeaconsUpdate: onTrainsBetweenBeacons }).status;
   return null;
 }
 
@@ -83,6 +84,7 @@ describe('useSignalR', () => {
     mockedGetAuthToken.mockReset().mockResolvedValue('token');
     onReconnected = vi.fn();
     onMapPinRemoved = vi.fn();
+    onTrainsBetweenBeacons = vi.fn();
     status = null;
     root = createRoot(document.createElement('div'));
   });
@@ -100,6 +102,15 @@ describe('useSignalR', () => {
     expect(connection().start).toHaveBeenCalledTimes(1);
     expect(status).toBe('connected');
     expect(onReconnected).not.toHaveBeenCalled();
+  });
+
+  it('passes on the trains between beacons', async () => {
+    await mount();
+    const update = { segmentsVersion: 'a', trains: [] };
+
+    connection().handlers.get('TrainsBetweenBeaconsUpdate')?.(update);
+
+    expect(onTrainsBetweenBeacons).toHaveBeenCalledWith(update);
   });
 
   it('opens no connection when nobody is signed in', async () => {
