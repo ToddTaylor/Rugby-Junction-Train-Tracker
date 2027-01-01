@@ -93,9 +93,9 @@ function legendSections(mapTheme: MapTheme): { title: string; intro?: string; ro
             kind: 'segment', directions: ['E'], count: 1, dimmed: false, isLocal: false, mapTheme, size: PIN_SIZE, ...options
         }).options.html} />
     );
-    const amber = unheardTrainColor(mapTheme);
+    const unheardColor = unheardTrainColor(mapTheme);
     const litTrack = (opacity = 1) => (
-        <svg viewBox="0 0 84 40" stroke={amber} strokeLinecap="round">
+        <svg viewBox="0 0 84 40" stroke={unheardColor} strokeLinecap="round">
             <path d="M8 20H76" strokeWidth="15" opacity={0.22 * opacity} />
             <path d="M8 20H76" strokeWidth="6" opacity={opacity} />
         </svg>
@@ -129,18 +129,18 @@ function legendSections(mapTheme: MapTheme): { title: string; intro?: string; ro
         },
         {
             title: 'Trains between antennas',
-            intro: 'Amber means the train’s exact location is not known.',
+            intro: 'A dashed pin means the train’s exact location is not known.',
             rows: [
                 [<>{litTrack()}{unheard()}</>, 'Somewhere on the lit track', 'The pin marks the track, not the train’s position.'],
                 [<>{litTrack()}{unheard({ directions: ['N', 'S'], count: 2 })}</>, 'More than one train', 'Tap to list them.'],
                 [<>{litTrack(0.4)}{unheard({ dimmed: true })}</>, 'Dimmed', 'It may have stopped: it is overdue, or was not moving when last detected.'],
                 [
-                    <><svg viewBox="0 0 84 40"><path d="M4 20H80" stroke={amber} strokeWidth="6" strokeDasharray="12 9" /></svg>{unheard()}</>,
+                    <><svg viewBox="0 0 84 40"><path d="M4 20H80" stroke={unheardColor} strokeWidth="6" strokeDasharray="12 9" /></svg>{unheard()}</>,
                     'Next antenna is offline', 'It may not detect the train.'
                 ],
                 [
                     <>
-                        <svg viewBox="0 0 84 40" fill="none" stroke={amber} strokeWidth="5" strokeLinecap="round" opacity="0.55">
+                        <svg viewBox="0 0 84 40" fill="none" stroke={unheardColor} strokeWidth="5" strokeLinecap="round" opacity="0.55">
                             <path d="M26 20C44 20 48 8 80 8M26 20C44 20 48 32 80 32" />
                         </svg>
                         {unheard({}, 6)}
@@ -149,7 +149,7 @@ function legendSections(mapTheme: MapTheme): { title: string; intro?: string; ro
                 ],
                 [
                     <>
-                        <svg viewBox="0 0 84 40" stroke={amber} strokeWidth="6">
+                        <svg viewBox="0 0 84 40" stroke={unheardColor} strokeWidth="6">
                             <path d="M4 20H40" /><path d="M40 20H54" opacity="0.6" /><path d="M54 20H67" opacity="0.35" /><path d="M67 20H80" opacity="0.15" />
                         </svg>
                         {unheard({}, 10)}

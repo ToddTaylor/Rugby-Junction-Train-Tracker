@@ -5,7 +5,7 @@ import type { TrainGroupKind } from '../utils/trainsBetweenBeacons';
 
 /** The color of everything that shows a train whose location is not known. */
 export function unheardTrainColor(mapTheme: 'dark' | 'light'): string {
-    return mapTheme === 'dark' ? '#ffb52e' : '#b85c00';
+    return mapTheme === 'dark' ? '#e6ebf2' : '#37424f';
 }
 
 export interface UnheardTrainIconOptions {
