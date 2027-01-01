@@ -13,7 +13,7 @@ export interface TrackingDisplay {
  * from a tracked pin with the same ID; its symbol comes from that pin or, failing that, one with the same share code.
  * Each marker then gets plain values, so a change to one tracked pin re-renders only the train it belongs to.
  */
-export function buildTrackingLookup(trackedPins: TrackedPin[]): (pin: MapPin) => TrackingDisplay {
+export function buildTrackingLookup(trackedPins: TrackedPin[]): (pin: Pick<MapPin, 'id' | 'shareCode'>) => TrackingDisplay {
     const byId = new Map<string, TrackedPin>();
     const byShareCode = new Map<string, TrackedPin>();
     for (const trackedPin of trackedPins) {

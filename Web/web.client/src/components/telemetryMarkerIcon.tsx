@@ -2,6 +2,7 @@ import L from 'leaflet';
 import ReactDOMServer from 'react-dom/server';
 import { ArrowIcon } from './ArrowIcon';
 import { UnknownIcon } from './UnknownIcon';
+import { getRotation } from '../utils/trainDirection';
 
 const ICON_CACHE_BUSTER = import.meta.env.VITE_APP_VERSION
     ? `?v=${import.meta.env.VITE_APP_VERSION}`
@@ -63,19 +64,5 @@ function getArrowIconSrc(direction?: string | null, moving?: boolean, mapTheme: 
     if (moving === true) return `/icons/arrow-green${suffix}.svg${cacheBuster}`;
     if (moving === false) return `/icons/arrow-red${suffix}.svg${cacheBuster}`;
     return `/icons/arrow${suffix}.svg${cacheBuster}`;
-}
-
-function getRotation(direction?: string | null): number {
-    switch ((direction || '').toUpperCase()) {
-        case 'N': return 0;
-        case 'NE': return 45;
-        case 'E': return 90;
-        case 'SE': return 135;
-        case 'S': return 180;
-        case 'SW': return 225;
-        case 'W': return 270;
-        case 'NW': return 315;
-        default: return 0;
-    }
 }
 

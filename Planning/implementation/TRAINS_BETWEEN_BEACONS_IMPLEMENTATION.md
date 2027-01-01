@@ -2,8 +2,6 @@
 
 A map pin leaves the map 5 minutes after the last reading, or 2.5 for EOT and DPU-only pins, but beacons are 9 to 45 miles apart. This feature says which trains are between beacons, and which beacons, so the map can show them without claiming to know where they are.
 
-**Status:** the server part is done. The map does not use it yet.
-
 ## Data flow
 1. `TrainsBetweenBeaconsMonitorService` runs every 30 seconds. It is on a timer because most changes come from time passing, not from a reading.
 2. `TrainsBetweenBeaconsStore` (singleton) keeps the `BeaconNeighborMap`, and rebuilds it when an enabled beacon railroad is added, moved, disabled or enabled.
@@ -34,11 +32,27 @@ Nothing is stored in the database. The list has no addresses, so every user gets
 
 Times count from the map pin's `LastUpdate`. Past a junction, the longest way counts. A train with no direction at a railroad's only beacon is left out, as no train there ever gets one.
 
+## On the map
+- `useTrainsBetweenBeacons` holds the trains and segments. An update that arrives during a fetch is kept over the fetched trains.
+- `utils/trainsBetweenBeacons.ts` groups trains by stretch of track, places the pins and cuts the track. It uses the pixels of one zoom level and needs no map, so it is tested on its own.
+- `TrainsBetweenBeaconsLayer` draws one pin per group, whatever the number of trains, because nothing known tells their locations apart.
+- The pin goes halfway along the track. It moves along the track to clear another pin; at a beacon it goes beside the normal pins.
+- The lit track is in `litTrackPane`, above the rail lines and below the beacons. Its glow takes clicks, so the popup can be opened when the pin is off the screen.
+
+| Case | Drawn as |
+|---|---|
+| `BetweenBeacons` | Track lit, with chevrons when every train goes the same way |
+| `Overdue` | Track and pin dimmed, when every train of the group is overdue |
+| Two or more next beacons | Each way lit dimly, pin where they part |
+| `PastLastBeacon` | Track ahead lit, fading out |
+| `Stopped`, `DirectionUnknown` | Pin at the beacon, no track lit |
+| Next beacon offline | Track in dashes |
+
 ## Edge cases
-- **The list and the normal pin overlap.** A train is listed after 2 minutes. The map must show the normal pin while it has one, and drop a train from the list as soon as a `MapPinUpdate` or `MapPinRemoved` for it arrives.
+- **The list and the normal pin overlap.** A train is listed after 2 minutes. `withoutNormalPin` leaves it out while the map shows its normal pin, and as soon as a newer `MapPinUpdate` arrives. A `MapPinRemoved` takes it off at once.
 - **New map pin at the next beacon.** A train can get a new pin there, as when one beacon hears its HOT and the next its DPU. Each pin that started at a beacon removes the one train expected there that has waited longest, if the two can be one train (`MapPinService.CanBeSameTrain`), it had time to arrive, and the new pin did not go on toward where that train came from. A pin with a different HOT/EOT address never removes it.
 - **Two pins for one train.** A HOT/EOT pin and a DPU pin that have not merged are listed as two trains.
-- **Beacon offline.** The server does not consider it. The map knows each beacon's status and can draw that segment differently.
+- **Beacon offline.** The server does not consider it. The map knows each beacon's status and draws the track in dashes.
 
 ## Tests
-`BeaconNeighborMapTests`, `TrainsBetweenBeaconsCalculatorTests` and `TrainsBetweenBeaconsMonitorServiceTests` use the real track file and real beacon positions (`TestBeacons`).
+`BeaconNeighborMapTests`, `TrainsBetweenBeaconsCalculatorTests` and `TrainsBetweenBeaconsMonitorServiceTests` use the real track file and real beacon positions (`TestBeacons`). On the client: `trainsBetweenBeacons.test.ts`, `useTrainsBetweenBeacons.test.tsx` and `TrainsBetweenBeaconsLayer.test.tsx`.

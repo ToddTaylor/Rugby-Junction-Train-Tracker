@@ -102,7 +102,7 @@ A map pin appears at an antenna location when the antenna has detected the prese
 *   The types of devices detected on the train: head-of-train (HOT), end-of-train (EOT), and distributed power (DPU).
 *   A "Share" link (see [Share a Train](#share-a-train)).
 
-Each new map pin appears at full brightness and gradually fades. The pin disappears 5 minutes after the last signal from the train unless another signal is received to bring it back to full brightness. A pin whose latest signal came from the end-of-train device, or whose only devices are distributed power units, disappears after about 2½ minutes.
+Each new map pin appears at full brightness and gradually fades. The pin disappears 5 minutes after the last signal from the train unless another signal is received to bring it back to full brightness. A pin whose latest signal came from the end-of-train device, or whose only devices are distributed power units, disappears after about 2½ minutes. The train is then usually out of range, between two antennas (see [Trains Between Antennas](#trains-between-antennas)).
 
 <img src={require('@site/static/img/userguide/antenna_flyout.png').default} alt="Antenna Details Fly-Out" width="450" />
 
@@ -139,6 +139,39 @@ The following table shows all combinations of map pins and what their meaning is
 | <img src={useBaseUrl('/img/userguide/arrow-red.svg')} alt="Known direction stopped train" width="28" /> | Known direction, train is reported to be stopped. Often indicates the distributed power (DPU) or end-of-train (EOT) has been detected. |
 | <img src={useBaseUrl('/img/userguide/arrow-green-local.svg')} alt="Local train map pin" width="28" /> | "L" indicates a local train as designated by the subdivision custodian. |
 | <img src={useBaseUrl('/img/userguide/arrow-green-tracked.svg')} alt="Tracked train map pin" width="28" /> | "T" indicates that you are tracking this train via the train tracking feature. |
+
+### Trains Between Antennas
+
+Antennas are many miles apart, so a train can go a long time without being detected. When its map pin disappears, the map shows the train in amber until an antenna detects it again:
+
+*   The track between the last antenna and the next one lights up, with arrowheads pointing the way the train is going.
+*   A pin with a dashed ring sits on the lit track.
+
+:::info The Train's Exact Location Is Not Known
+
+The train can be anywhere on the lit track. The dashed pin is placed near the middle, or moved along to keep clear of other pins, and doesn't move as the train does.
+
+:::
+
+Click the dashed pin or the lit track to see when each train left the last antenna and which antenna is next. Click a train's label to track it (see [Track a Train](#track-a-train)).
+
+<img src={require('@site/static/img/userguide/between_antennas.png').default} alt="Two trains between Fond du Lac and Lomira" width="400" />
+
+| Map Pin | Description |
+| :---: | --- |
+| <img src={useBaseUrl('/img/userguide/between.svg')} alt="Dashed ring with an arrow" width="34" /> | A train between two antennas, and its direction. |
+| <img src={useBaseUrl('/img/userguide/between-two.svg')} alt="Dashed ring with two arrows and the number 2" width="34" /> | More than one train on the same stretch of track. The number says how many, and two arrows mean they are going different ways. |
+| <img src={useBaseUrl('/img/userguide/between-stopped.svg')} alt="Dashed ring with a square" width="34" /> | The train was not moving when it was last detected. It stays at that antenna, and no track lights up. |
+| <img src={useBaseUrl('/img/userguide/between-unknown.svg')} alt="Dashed ring with a question mark" width="34" /> | Only one antenna has detected the train, so its direction isn't known. It stays at that antenna. |
+
+The lit track changes when less is known:
+
+*   **Dimmed pin and track:** the train should have reached the next antenna by now, so it may have stopped along the way.
+*   **Dashed track:** the next antenna is offline, so it may not detect the train when it arrives.
+*   **Two or more tracks lit dimly:** the train passed a junction and could be on any of them.
+*   **Track that fades out:** the railroad has no more antennas ahead of the train.
+
+A train that isn't detected again is taken off the map after about an hour, or longer where the next antenna is far away. A train with no antenna ahead is taken off after about 20 minutes.
 
 ### Passenger Trains
 

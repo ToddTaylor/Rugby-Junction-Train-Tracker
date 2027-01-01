@@ -1,5 +1,6 @@
 import { fetchApi } from './client';
 import type { MapPin } from '../types/MapPin';
+import type { TrainsBetweenBeaconsSnapshot } from '../types/TrainsBetweenBeacons';
 
 /** Pins older than this many minutes are left out of the snapshot. */
 const MAP_PINS_MAX_AGE_MINUTES = 15;
@@ -13,6 +14,19 @@ export async function fetchMapPins(): Promise<MapPin[]> {
   const response = await fetchApi<MapPin[]>(`/api/v1/MapPins?minutes=${MAP_PINS_MAX_AGE_MINUTES}`);
   if (response.errors.length > 0 || !Array.isArray(response.data)) {
     throw new Error(`Failed to fetch map pins: ${response.errors.join(', ') || 'no data'}`);
+  }
+
+  return response.data;
+}
+
+/**
+ * Fetches the trains that have gone quiet between two beacons, with the track between each pair of neighboring
+ * beacons. Throws when the server cannot be reached or refuses, as fetchMapPins does.
+ */
+export async function fetchTrainsBetweenBeacons(): Promise<TrainsBetweenBeaconsSnapshot> {
+  const response = await fetchApi<TrainsBetweenBeaconsSnapshot>('/api/v1/MapPins/BetweenBeacons');
+  if (response.errors.length > 0 || !response.data) {
+    throw new Error(`Failed to fetch trains between beacons: ${response.errors.join(', ') || 'no data'}`);
   }
 
   return response.data;
