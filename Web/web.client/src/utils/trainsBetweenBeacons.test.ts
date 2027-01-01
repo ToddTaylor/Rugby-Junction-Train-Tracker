@@ -151,6 +151,32 @@ describe('placePins', () => {
     });
 });
 
+describe('placePins beside a row of normal pins', () => {
+    const waiting = [
+        train(1, { status: 'Stopped', nextBeacons: [] }),
+        train(2, { status: 'DirectionUnknown', direction: null, nextBeacons: [] }),
+    ];
+
+    // Every zoom, because the pins change size with it. The map spaces normal pins their width plus 2 pixels apart.
+    it.each([1, 2, 3, 4].flatMap(count => [7, 10, 12, 16].map(zoom => [count, zoom])))('leaves no gap next to %i pins at zoom %i', (count, zoom) => {
+        const size = Math.max(10, Math.min(40, 28 + (zoom - 11) * 2));
+        const spacing = size + 2;
+        const at = L.CRS.EPSG3857.latLngToPoint(L.latLng(43.58, -88.44), zoom);
+        const normal = Array.from({ length: count }, (_, i) => {
+            const latLng = L.CRS.EPSG3857.pointToLatLng(L.point(at.x + (i - (count - 1) / 2) * spacing, at.y), zoom);
+            return { latitude: latLng.lat, longitude: latLng.lng };
+        });
+
+        const placed = [...placePins(groupTrains(waiting, segments, beacons), normal, zoom, size).values()];
+        const row = [...normal.map(p => [p.latitude, p.longitude]), ...placed]
+            .map(([lat, lng]) => L.CRS.EPSG3857.latLngToPoint(L.latLng(lat, lng), zoom).x)
+            .sort((a, b) => a - b);
+
+        expect(row).toHaveLength(count + 2);
+        for (let i = 1; i < row.length; i++) expect(row[i] - row[i - 1]).toBeCloseTo(spacing, 1);
+    });
+});
+
 describe('track geometry', () => {
     const path: TrackPoint[] = [[43.58, -88.44], [43.68, -88.44], [43.78, -88.44]];
 

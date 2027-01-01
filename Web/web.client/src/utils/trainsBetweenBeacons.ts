@@ -234,7 +234,6 @@ const PIN_POSITIONS: Record<TrainGroupKind, number[]> = {
     stopped: [0],
     unknown: [0],
 };
-const SIDEWAYS_STEPS = [1, -1, 2, -2, 3, -3];
 
 /**
  * Where to put each group's pin at a zoom level: on its stretch of track, or beside its beacon, clear of the normal
@@ -250,12 +249,21 @@ export function placePins(
     const taken = normalPins.map(pin => project([pin.latitude, pin.longitude], zoom));
     const isClear = (point: L.Point) => taken.every(other => other.distanceTo(point) >= spacing - 0.5);
 
+    // The places level with a point that just touch a pin already there, nearest first. Normal pins are centered on
+    // their beacon as a row, so the next free place is a whole or a half step away, depending on how many there are.
+    const beside = (point: L.Point) => taken
+        .filter(other => Math.abs(other.y - point.y) < spacing)
+        .flatMap(other => {
+            const step = Math.sqrt(spacing ** 2 - (other.y - point.y) ** 2);
+            return [L.point(other.x + step, point.y), L.point(other.x - step, point.y)];
+        })
+        .sort((a, b) => Math.abs(a.x - point.x) - Math.abs(b.x - point.x));
+
     const positions = new Map<string, TrackPoint>();
     for (const group of groups) {
         const path = new PixelPath(group.pinPath, zoom);
         const along = PIN_POSITIONS[group.kind].map(part => path.at(path.length * part));
-        const beside = SIDEWAYS_STEPS.map(step => L.point(along[0].x + step * spacing, along[0].y));
-        const point = [...along, ...beside].find(isClear) ?? along[0];
+        const point = along.find(isClear) ?? beside(along[0]).find(isClear) ?? along[0];
         taken.push(point);
         positions.set(group.key, unproject(point, zoom));
     }
