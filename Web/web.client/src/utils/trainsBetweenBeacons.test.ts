@@ -27,7 +27,7 @@ const segments: BeaconSegment[] = [
 function train(mapPinID: number, overrides: Partial<TrainBetweenBeacons> = {}): TrainBetweenBeacons {
     return {
         mapPinID, shareCode: `CODE${mapPinID}`, railroad: 'CN', beaconID: 24, beaconName: 'Lomira', subdivisionID: 1,
-        direction: 'N', isLocal: false, lastUpdate: '2027-01-01T12:00:00Z', status: 'BetweenBeacons',
+        direction: 'N', isLocal: false, lastUpdate: '2027-01-01T12:00:00Z', status: 'BetweenBeacons', reportedStopped: false,
         nextBeacons: [{ beaconID: 23, beaconName: 'Fond du Lac', segmentID: '1:23-24', miles: 14.2 }],
         aheadPath: null, ...overrides,
     };
@@ -36,6 +36,7 @@ const southbound = (mapPinID: number, overrides: Partial<TrainBetweenBeacons> = 
     beaconID: 23, beaconName: 'Fond du Lac', direction: 'S',
     nextBeacons: [{ beaconID: 24, beaconName: 'Lomira', segmentID: '1:23-24', miles: 14.2 }], ...overrides,
 });
+const noDirection = (mapPinID: number) => train(mapPinID, { status: 'DirectionUnknown', direction: null, nextBeacons: [] });
 const pastJunction = (mapPinID: number) => train(mapPinID, {
     beaconID: 17, beaconName: 'Junction City', direction: 'S',
     nextBeacons: [
@@ -68,7 +69,7 @@ describe('withoutNormalPin', () => {
 describe('groupTrains', () => {
     it('runs the track from the last beacon to the next one', () => {
         const [group] = groupTrains([train(1)], segments, beacons);
-        expect(group).toMatchObject({ key: 'segment:1:23-24', kind: 'segment', oneWay: true, overdue: false, offlineBeacons: [] });
+        expect(group).toMatchObject({ key: 'segment:1:23-24', kind: 'segment', oneWay: true, dimmed: false, offlineBeacons: [] });
         expect(group.paths[0][0]).toEqual([43.58, -88.44]);
         expect(group.paths[0][2]).toEqual([43.78, -88.44]);
         expect(segments[0].path[0]).toEqual([43.78, -88.44]); // the shared segment is not turned around
@@ -81,10 +82,11 @@ describe('groupTrains', () => {
         expect(groups[0].oneWay).toBe(false);
     });
 
-    it('is overdue only when every train is', () => {
+    it('is dimmed only when every train may be standing still', () => {
         const overdue = train(1, { status: 'Overdue', lastUpdate: '2027-01-01T11:00:00Z' });
-        expect(groupTrains([overdue], segments, beacons)[0].overdue).toBe(true);
-        expect(groupTrains([overdue, train(2)], segments, beacons)[0].overdue).toBe(false);
+        expect(groupTrains([overdue], segments, beacons)[0].dimmed).toBe(true);
+        expect(groupTrains([overdue, train(2)], segments, beacons)[0].dimmed).toBe(false);
+        expect(groupTrains([overdue, train(2, { reportedStopped: true })], segments, beacons)[0].dimmed).toBe(true);
     });
 
     it('lights both ways past a junction, with the pin where they part', () => {
@@ -94,14 +96,14 @@ describe('groupTrains', () => {
         expect(group.pinPath).toEqual([[44.59, -89.76], [44.58, -89.75]]);
     });
 
-    it('keeps stopped trains and trains with no direction at their beacon, with no track lit', () => {
-        const groups = groupTrains([
-            train(1, { status: 'Stopped', nextBeacons: [] }),
-            train(2, { status: 'DirectionUnknown', direction: null, nextBeacons: [] }),
-        ], segments, beacons);
-        expect(groups.map(g => [g.kind, g.paths, g.pinPath])).toEqual([
-            ['stopped', [], [[43.58, -88.44]]], ['unknown', [], [[43.58, -88.44]]],
-        ]);
+    it('puts a train last reported stopped on its way like any other, dimmed', () => {
+        const [group] = groupTrains([train(1, { reportedStopped: true })], segments, beacons);
+        expect(group).toMatchObject({ kind: 'segment', dimmed: true });
+    });
+
+    it('keeps a train with no direction at its beacon, with no track lit', () => {
+        const [group] = groupTrains([noDirection(1)], segments, beacons);
+        expect(group).toMatchObject({ kind: 'unknown', paths: [], pinPath: [[43.58, -88.44]], dimmed: false });
     });
 
     it('follows the track ahead of a train past the last beacon', () => {
@@ -119,7 +121,7 @@ describe('groupTrains', () => {
     it('leaves out a train whose track or beacon is not loaded', () => {
         expect(groupTrains([train(1)], [], beacons)).toEqual([]);
         expect(groupTrains([pastJunction(1)], [segments[1]], beacons)).toEqual([]);
-        expect(groupTrains([train(1, { status: 'Stopped', nextBeacons: [] })], segments, [])).toEqual([]);
+        expect(groupTrains([noDirection(1)], segments, [])).toEqual([]);
     });
 });
 
@@ -140,22 +142,13 @@ describe('placePins', () => {
         expect(distance(moved, [43.68, -88.44])).toBeGreaterThanOrEqual(SIZE);
     });
 
-    it('puts pins at one beacon side by side', () => {
-        const positions = [...place([
-            train(1, { status: 'Stopped', nextBeacons: [] }),
-            train(2, { status: 'DirectionUnknown', direction: null, nextBeacons: [] }),
-        ], [{ latitude: 43.58, longitude: -88.44 }]).values()];
-        expect(positions).toHaveLength(2);
-        expect(distance(positions[0], positions[1])).toBeGreaterThanOrEqual(SIZE);
-        for (const position of positions) expect(distance(position, [43.58, -88.44])).toBeGreaterThanOrEqual(SIZE);
+    it('puts a pin at a beacon beside the normal pin there', () => {
+        const [position] = place([noDirection(1)], [{ latitude: 43.58, longitude: -88.44 }]).values();
+        expect(distance(position, [43.58, -88.44])).toBeGreaterThanOrEqual(SIZE);
     });
 });
 
 describe('placePins beside a row of normal pins', () => {
-    const waiting = [
-        train(1, { status: 'Stopped', nextBeacons: [] }),
-        train(2, { status: 'DirectionUnknown', direction: null, nextBeacons: [] }),
-    ];
 
     // Every zoom, because the pins change size with it. The map spaces normal pins their width plus 2 pixels apart.
     it.each([1, 2, 3, 4].flatMap(count => [7, 10, 12, 16].map(zoom => [count, zoom])))('leaves no gap next to %i pins at zoom %i', (count, zoom) => {
@@ -167,12 +160,12 @@ describe('placePins beside a row of normal pins', () => {
             return { latitude: latLng.lat, longitude: latLng.lng };
         });
 
-        const placed = [...placePins(groupTrains(waiting, segments, beacons), normal, zoom, size).values()];
+        const placed = [...placePins(groupTrains([noDirection(1)], segments, beacons), normal, zoom, size).values()];
         const row = [...normal.map(p => [p.latitude, p.longitude]), ...placed]
             .map(([lat, lng]) => L.CRS.EPSG3857.latLngToPoint(L.latLng(lat, lng), zoom).x)
             .sort((a, b) => a - b);
 
-        expect(row).toHaveLength(count + 2);
+        expect(row).toHaveLength(count + 1);
         for (let i = 1; i < row.length; i++) expect(row[i] - row[i - 1]).toBeCloseTo(spacing, 1);
     });
 });
@@ -221,7 +214,7 @@ describe('popup text', () => {
         expect(describeGroup([train(1)])).toBe('Between Lomira and Fond du Lac. Exact location unknown.');
         expect(describeGroup([train(1), train(2)])).toBe('2 trains between Lomira and Fond du Lac. Exact location unknown.');
         expect(describeGroup([pastJunction(1)])).toBe('Past Junction City. On one of the lit tracks. Exact location unknown.');
-        expect(describeGroup([train(1, { status: 'Stopped', nextBeacons: [] })])).toContain('Stopped at Lomira');
+        expect(describeGroup([noDirection(1)])).toContain('Last heard at Lomira');
     });
 
     it('names the next beacons', () => {

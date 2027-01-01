@@ -13,7 +13,7 @@ export interface UnheardTrainIconOptions {
     /** The different directions of the trains, in order. */
     directions: string[];
     count: number;
-    overdue: boolean;
+    dimmed: boolean;
     isLocal: boolean;
     /** Color of the user's tracked pin for one of the trains, when tracked. */
     trackColor?: string;
@@ -21,9 +21,9 @@ export interface UnheardTrainIconOptions {
     size: number;
 }
 
-/** A dashed ring holding an arrow for each direction, a square for stopped, or a question mark. */
+/** A dashed ring holding an arrow for each direction, or a question mark. */
 export function createUnheardTrainIcon(options: UnheardTrainIconOptions): L.DivIcon {
-    const { size, count, isLocal, trackColor, overdue } = options;
+    const { size, count, isLocal, trackColor, dimmed } = options;
     const badges = [
         count > 1 ? badge(String(count), 'top:-5px;right:-5px;min-width:15px;height:15px;font-size:10px;line-height:15px;', unheardTrainColor(options.mapTheme), options.mapTheme === 'dark' ? '#000' : '#fff') : '',
         isLocal ? badge('L', 'bottom:-2px;right:0;width:10px;height:10px;font-size:9px;line-height:11px;', '#FFD700', '#000') : '',
@@ -31,7 +31,7 @@ export function createUnheardTrainIcon(options: UnheardTrainIconOptions): L.DivI
     ].join('');
 
     return L.divIcon({
-        html: `<div style="position:relative;width:${size}px;height:${size}px;"><div style="opacity:${overdue ? 0.6 : 1};">${unheardTrainSvg(options)}</div>${badges}</div>`,
+        html: `<div style="position:relative;width:${size}px;height:${size}px;"><div style="opacity:${dimmed ? 0.6 : 1};">${unheardTrainSvg(options)}</div>${badges}</div>`,
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2],
         popupAnchor: [0, -size / 2],
@@ -52,9 +52,6 @@ function unheardTrainSvg({ kind, directions, mapTheme, size }: UnheardTrainIconO
 }
 
 function symbol(kind: TrainGroupKind, directions: string[], color: string): string {
-    if (kind === 'stopped') {
-        return `<rect x="11" y="11" width="10" height="10" rx="1" fill="${color}" stroke="none"/>`;
-    }
     if (kind === 'unknown' || directions.length === 0) {
         return `<text x="16" y="21.5" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" fill="${color}" stroke="none">?</text>`;
     }

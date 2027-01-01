@@ -24,7 +24,7 @@ const segments: BeaconSegment[] = [
 ];
 const train = (mapPinID: number, overrides: Partial<TrainBetweenBeacons> = {}): TrainBetweenBeacons => ({
     mapPinID, shareCode: `CODE${mapPinID}`, railroad: 'CN', beaconID: 24, beaconName: 'Lomira', subdivisionID: 1,
-    direction: 'N', isLocal: false, lastUpdate: '2027-01-01T12:00:00Z', status: 'BetweenBeacons',
+    direction: 'N', isLocal: false, lastUpdate: '2027-01-01T12:00:00Z', status: 'BetweenBeacons', reportedStopped: false,
     nextBeacons: [{ beaconID: 23, beaconName: 'Fond du Lac', segmentID: '1:23-24', miles: 14.2 }], aheadPath: null, ...overrides,
 });
 
@@ -70,8 +70,8 @@ describe('TrainsBetweenBeaconsLayer', () => {
         expect(litLines().length).toBeGreaterThan(0);
     });
 
-    it('lights no track for a stopped train', async () => {
-        await show([train(1, { status: 'Stopped', nextBeacons: [] })]);
+    it('lights no track for a train with no direction', async () => {
+        await show([train(1, { status: 'DirectionUnknown', direction: null, nextBeacons: [] })]);
         expect(pins()).toHaveLength(1);
         expect(litLines()).toHaveLength(0);
     });
@@ -92,6 +92,15 @@ describe('TrainsBetweenBeaconsLayer', () => {
         expect(text).toContain('Train <b>X</b>');
         expect(text).toContain('9 min ago');
         expect(text).toContain('Next: Fond du Lac, 14 miles from Lomira');
+    });
+
+    it('says that a train was not moving when last heard', async () => {
+        await show([train(1, { reportedStopped: true })]);
+        await openPopup();
+        const text = container.querySelector('.leaflet-popup-content')!.textContent!;
+        expect(text).toContain('Not moving when last heard. May still be at Lomira.');
+        expect(text).not.toContain('Left Lomira');
+        expect(litLines().length).toBeGreaterThan(0);
     });
 
     it('marks a tracked train with its color', async () => {

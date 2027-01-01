@@ -24,13 +24,14 @@ Nothing is stored in the database. The list has no addresses, so every user gets
 ## Status and time limits
 | Status | When | Shown until |
 |---|---|---|
-| `BetweenBeacons` | Moving, with a beacon ahead | It becomes `Overdue` |
+| `BetweenBeacons` | A beacon is ahead | It becomes `Overdue` |
 | `Overdue` | Longer than the trip takes at 25 mph | The trip at 15 mph or 60 minutes, whichever is longer |
 | `PastLastBeacon` | No beacon ahead | The track ahead at 15 mph, about 20 minutes |
-| `Stopped` | The last reading said not moving | 60 minutes |
 | `DirectionUnknown` | The map pin has no direction | 60 minutes |
 
 Times count from the map pin's `LastUpdate`. Past a junction, the longest way counts. A train with no direction at a railroad's only beacon is left out, as no train there ever gets one.
+
+`reportedStopped` is set when the last reading said not moving. It does not change where the train is placed: a train standing at a beacon keeps being heard, so silence means it has probably left. The reading is also weak, because a DPU under 82 psi counts as not moving and a HOT reading keeps the earlier value. A train that stands at a beacon for hours loses its direction, so it becomes `DirectionUnknown`.
 
 ## On the map
 - `useTrainsBetweenBeacons` holds the trains and segments. An update that arrives during a fetch is kept over the fetched trains.
@@ -42,10 +43,10 @@ Times count from the map pin's `LastUpdate`. Past a junction, the longest way co
 | Case | Drawn as |
 |---|---|
 | `BetweenBeacons` | Track lit, with chevrons when every train goes the same way |
-| `Overdue` | Track and pin dimmed, when every train of the group is overdue |
+| `Overdue`, or `reportedStopped` | Track and pin dimmed, when it is so for every train of the group |
 | Two or more next beacons | Each way lit dimly, pin where they part |
 | `PastLastBeacon` | Track ahead lit, fading out |
-| `Stopped`, `DirectionUnknown` | Pin at the beacon, no track lit |
+| `DirectionUnknown` | Pin at the beacon, no track lit |
 | Next beacon offline | Track in dashes |
 
 ## Edge cases

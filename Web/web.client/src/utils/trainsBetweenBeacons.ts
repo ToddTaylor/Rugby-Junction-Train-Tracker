@@ -11,8 +11,6 @@ export type TrainGroupKind =
     | 'junction'
     /** Past the last beacon of the railroad. */
     | 'pastLast'
-    /** Last reported not moving, at a beacon. */
-    | 'stopped'
     /** Heard at one beacon only, so the direction is not known. */
     | 'unknown';
 
@@ -29,8 +27,8 @@ export interface TrainGroup {
     pinPath: TrackPoint[];
     /** Every train goes the way the paths run. */
     oneWay: boolean;
-    /** Every train should have been heard again by now. */
-    overdue: boolean;
+    /** Every train may be standing still: overdue, or not moving when last heard. */
+    dimmed: boolean;
     /** Names of the beacons ahead that are not hearing trains. */
     offlineBeacons: string[];
 }
@@ -75,11 +73,11 @@ export function groupTrains(
         const place = placeTrain(train, segmentsById, beaconsById);
         if (!place) continue;
 
-        const group = placed.get(place.key) ?? { ...place, trains: [], oneWay: true, overdue: true, offlineBeacons: [] };
+        const group = placed.get(place.key) ?? { ...place, trains: [], oneWay: true, dimmed: true, offlineBeacons: [] };
         placed.set(place.key, group);
         group.trains.push(train);
         group.oneWay &&= train.beaconID === group.trains[0].beaconID;
-        group.overdue &&= train.status === 'Overdue';
+        group.dimmed &&= train.status === 'Overdue' || (train.reportedStopped && train.status !== 'DirectionUnknown');
         for (const next of train.nextBeacons) {
             // A beacon that is not loaded says nothing about its status.
             const id = String(next.beaconID);
@@ -98,11 +96,10 @@ function placeTrain(
     segmentsById: Map<string, BeaconSegment>,
     beaconsById: Map<string, Beacon>
 ): Place | null {
-    if (train.status === 'Stopped' || train.status === 'DirectionUnknown') {
+    if (train.status === 'DirectionUnknown') {
         const beacon = beaconsById.get(String(train.beaconID));
         if (!beacon) return null;
-        const kind = train.status === 'Stopped' ? 'stopped' : 'unknown';
-        return { key: `${kind}:${train.beaconID}`, kind, paths: [], pinPath: [[beacon.latitude, beacon.longitude]] };
+        return { key: `unknown:${train.beaconID}`, kind: 'unknown', paths: [], pinPath: [[beacon.latitude, beacon.longitude]] };
     }
 
     if (train.status === 'PastLastBeacon') {
@@ -231,7 +228,6 @@ const PIN_POSITIONS: Record<TrainGroupKind, number[]> = {
     segment: [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74],
     junction: [1, 0.8, 0.6, 0.4],
     pastLast: [0.35, 0.5, 0.2, 0.65],
-    stopped: [0],
     unknown: [0],
 };
 
@@ -281,7 +277,6 @@ export function describePlace(group: TrainGroup): string {
         case 'segment': return `${subject('Between', 'between')} ${train.beaconName} and ${train.nextBeacons[0].beaconName}`;
         case 'junction':
         case 'pastLast': return `${subject('Past', 'past')} ${train.beaconName}`;
-        case 'stopped': return `${subject('Stopped', 'stopped')} at ${train.beaconName}`;
         case 'unknown': return `${subject('Last heard', 'last heard')} at ${train.beaconName}`;
     }
 }
@@ -292,7 +287,6 @@ export function describeCertainty(group: TrainGroup): string {
         case 'segment': return 'Exact location unknown.';
         case 'junction': return 'On one of the lit tracks. Exact location unknown.';
         case 'pastLast': return 'No antenna ahead. Exact location unknown.';
-        case 'stopped': return 'Not moving when last heard. May have left since.';
         case 'unknown': return 'Direction unknown. May have left since.';
     }
 }

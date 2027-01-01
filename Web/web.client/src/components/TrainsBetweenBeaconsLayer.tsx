@@ -113,7 +113,7 @@ interface LitTrackProps {
 }
 
 const LitTrack: React.FC<LitTrackProps> = ({ group, pin, zoom, size, mapTheme, popup }) => {
-    const { kind, paths, oneWay, overdue } = group;
+    const { kind, paths, oneWay, dimmed } = group;
     const geometry = useMemo(() => {
         const trim = getBeaconDotSizePx(zoom) / 2 + 5;
         const lines = paths.map(path => trimPath(path, zoom, trim, kind === 'pastLast' ? 0 : trim));
@@ -121,15 +121,15 @@ const LitTrack: React.FC<LitTrackProps> = ({ group, pin, zoom, size, mapTheme, p
             lines,
             // Lit less and less, because the track has no beacon to end at.
             fading: kind === 'pastLast' ? splitPath(lines[0], zoom, FADE_PIECES) : null,
-            chevrons: kind === 'segment' && oneWay && !overdue ? chevronsAlong(lines[0], zoom, pin, size) : [],
+            chevrons: kind === 'segment' && oneWay && !dimmed ? chevronsAlong(lines[0], zoom, pin, size) : [],
         };
-    }, [kind, paths, oneWay, overdue, zoom, pin, size]);
+    }, [kind, paths, oneWay, dimmed, zoom, pin, size]);
 
     if (geometry.lines.length === 0) return null;
 
     const color = unheardTrainColor(mapTheme);
     // Both ways past a junction are lit dimly: the train is on only one of them.
-    const opacity = overdue ? 0.4 : kind === 'junction' ? 0.55 : 1;
+    const opacity = dimmed ? 0.4 : kind === 'junction' ? 0.55 : 1;
     const nextOffline = group.offlineBeacons.length > 0;
     return (
         <>
@@ -173,17 +173,17 @@ interface GroupPinProps {
 }
 
 const GroupPin: React.FC<GroupPinProps> = ({ group, position, size, mapTheme, trackColor, popup }) => {
-    const { kind, overdue, trains } = group;
+    const { kind, dimmed, trains } = group;
     const count = trains.length;
     const isLocal = trains.every(train => train.isLocal);
     const directions = [...new Set(trains.map(train => train.direction ?? ''))].filter(Boolean).sort().join(',');
     // Built only when something it shows changes: a new icon makes Leaflet replace the marker's DOM element.
     const icon = useMemo(
         () => createUnheardTrainIcon({
-            kind, overdue, count, isLocal, trackColor, mapTheme, size,
+            kind, dimmed, count, isLocal, trackColor, mapTheme, size,
             directions: directions ? directions.split(',') : [],
         }),
-        [kind, overdue, count, isLocal, trackColor, mapTheme, size, directions]
+        [kind, dimmed, count, isLocal, trackColor, mapTheme, size, directions]
     );
     return (
         <Marker position={position} icon={icon} pane="telemetryPane" zIndexOffset={-10000} title={describePlace(group)}>
@@ -210,7 +210,7 @@ const GroupDetails: React.FC<GroupDetailsProps> = ({ group, tracking, hourFormat
         {group.trains.map(train => {
             const { isTracked, trackColor, trackedSymbol } = tracking(train);
             const next = describeNext(train);
-            const left = group.kind === 'stopped' || group.kind === 'unknown' ? 'Last heard' : `Left ${train.beaconName}`;
+            const left = train.reportedStopped || group.kind === 'unknown' ? 'Last heard' : `Left ${train.beaconName}`;
             return (
                 <div key={train.mapPinID} style={{ borderTop: '1px solid rgba(128, 128, 128, 0.4)', marginTop: 8, paddingTop: 8 }}>
                     <button
@@ -226,6 +226,7 @@ const GroupDetails: React.FC<GroupDetailsProps> = ({ group, tracking, hourFormat
                     {train.railroad}{train.direction ? `, ${formatDirection(train.direction).toLowerCase()}` : ''}<br />
                     {left} {format(parseISO(train.lastUpdate), hourFormat === '12' ? 'h:mm aa' : 'HH:mm')}, {formatAge(train.lastUpdate, now)}
                     {next && <><br />{next}</>}
+                    {train.reportedStopped && <><br />Not moving when last heard. May still be at {train.beaconName}.</>}
                     {train.status === 'Overdue' && <><br />Overdue, so it may have stopped.</>}
                 </div>
             );

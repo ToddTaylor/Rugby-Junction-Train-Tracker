@@ -161,12 +161,11 @@ Click the dashed pin or the lit track to see when each train left the last anten
 | :---: | --- |
 | <img src={useBaseUrl('/img/userguide/between.svg')} alt="Dashed ring with an arrow" width="34" /> | A train between two antennas, and its direction. |
 | <img src={useBaseUrl('/img/userguide/between-two.svg')} alt="Dashed ring with two arrows and the number 2" width="34" /> | More than one train on the same stretch of track. The number says how many, and two arrows mean they are going different ways. |
-| <img src={useBaseUrl('/img/userguide/between-stopped.svg')} alt="Dashed ring with a square" width="34" /> | The train was not moving when it was last detected. It stays at that antenna, and no track lights up. |
 | <img src={useBaseUrl('/img/userguide/between-unknown.svg')} alt="Dashed ring with a question mark" width="34" /> | Only one antenna has detected the train, so its direction isn't known. It stays at that antenna. |
 
 The lit track changes when less is known:
 
-*   **Dimmed pin and track:** the train should have reached the next antenna by now, so it may have stopped along the way.
+*   **Dimmed pin and track:** the train may have stopped. Either it should have reached the next antenna by now, or it was not moving when it was last detected. In the second case it may still be at that antenna.
 *   **Dashed track:** the next antenna is offline, so it may not detect the train when it arrives.
 *   **Two or more tracks lit dimly:** the train passed a junction and could be on any of them.
 *   **Track that fades out:** the railroad has no more antennas ahead of the train.

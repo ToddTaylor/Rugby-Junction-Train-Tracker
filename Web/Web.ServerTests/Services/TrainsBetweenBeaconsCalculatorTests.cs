@@ -100,14 +100,27 @@ namespace Web.ServerTests.Services
         }
 
         [TestMethod]
-        public void AStoppedTrain_StaysAtItsBeacon()
+        public void ATrainReportedStopped_IsOnItsWayLikeAnyOther_AndMarked()
         {
             AddTrain(1, SourceEnum.EOT, 100, "N", ("Allenton", 30), ("Lomira", 10)).Moving = false;
 
             var train = Calculate().Single();
 
-            Assert.AreEqual(TrainBetweenBeaconsStatus.Stopped, train.Status);
+            Assert.AreEqual(TrainBetweenBeaconsStatus.BetweenBeacons, train.Status);
+            Assert.AreEqual("Fond du Lac", train.NextBeacons.Single().BeaconName);
+            Assert.IsTrue(train.ReportedStopped);
+        }
+
+        [TestMethod]
+        public void ATrainReportedStopped_WithNoDirection_StaysAtItsBeacon()
+        {
+            AddTrain(1, SourceEnum.EOT, 100, null, ("Lomira", 10)).Moving = false;
+
+            var train = Calculate().Single();
+
+            Assert.AreEqual(TrainBetweenBeaconsStatus.DirectionUnknown, train.Status);
             Assert.AreEqual(0, train.NextBeacons.Count);
+            Assert.IsTrue(train.ReportedStopped);
         }
 
         [TestMethod]
@@ -115,7 +128,10 @@ namespace Web.ServerTests.Services
         {
             AddTrain(1, SourceEnum.DPU, 100, "N", ("Allenton", 30), ("Lomira", 10)).Moving = null;
 
-            Assert.AreEqual(TrainBetweenBeaconsStatus.BetweenBeacons, Calculate().Single().Status);
+            var train = Calculate().Single();
+
+            Assert.AreEqual(TrainBetweenBeaconsStatus.BetweenBeacons, train.Status);
+            Assert.IsFalse(train.ReportedStopped);
         }
 
         [TestMethod]

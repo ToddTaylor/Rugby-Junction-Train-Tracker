@@ -90,7 +90,7 @@ function legendSections(mapTheme: MapTheme): { title: string; intro?: string; ro
     );
     const unheard = (options: Partial<UnheardTrainIconOptions> = {}, x?: number) => (
         <Html x={x} html={createUnheardTrainIcon({
-            kind: 'segment', directions: ['E'], count: 1, overdue: false, isLocal: false, mapTheme, size: PIN_SIZE, ...options
+            kind: 'segment', directions: ['E'], count: 1, dimmed: false, isLocal: false, mapTheme, size: PIN_SIZE, ...options
         }).options.html} />
     );
     const amber = unheardTrainColor(mapTheme);
@@ -133,7 +133,7 @@ function legendSections(mapTheme: MapTheme): { title: string; intro?: string; ro
             rows: [
                 [<>{litTrack()}{unheard()}</>, 'Somewhere on the lit track', 'The pin marks the track, not the train’s position.'],
                 [<>{litTrack()}{unheard({ directions: ['N', 'S'], count: 2 })}</>, 'More than one train', 'Tap to list them.'],
-                [<>{litTrack(0.4)}{unheard({ overdue: true })}</>, 'Overdue', 'It may have stopped along the way.'],
+                [<>{litTrack(0.4)}{unheard({ dimmed: true })}</>, 'Dimmed', 'It may have stopped: it is overdue, or was not moving when last detected.'],
                 [
                     <><svg viewBox="0 0 84 40"><path d="M4 20H80" stroke={amber} strokeWidth="6" strokeDasharray="12 9" /></svg>{unheard()}</>,
                     'Next antenna is offline', 'It may not detect the train.'
@@ -156,7 +156,6 @@ function legendSections(mapTheme: MapTheme): { title: string; intro?: string; ro
                     </>,
                     'No antenna ahead', 'The track fades out.'
                 ],
-                [unheard({ kind: 'stopped' }), 'Last detected stopped', 'It stays at that antenna.'],
                 [unheard({ kind: 'unknown' }), 'Direction not known', 'Only one antenna has detected it.'],
             ],
         },

@@ -8,8 +8,6 @@ export type TrainBetweenBeaconsStatus =
     | 'Overdue'
     /** No beacon of its railroad is ahead. */
     | 'PastLastBeacon'
-    /** Its last reading said it was not moving, so it is shown at that beacon. */
-    | 'Stopped'
     /** It has been heard at one beacon only, so it is shown there. */
     | 'DirectionUnknown';
 
@@ -34,6 +32,8 @@ export type TrainBetweenBeacons = {
     /** When the train was last heard (UTC). */
     lastUpdate: string;
     status: TrainBetweenBeaconsStatus;
+    /** Its last reading said it was not moving. It has probably left since, but may still be at that beacon. */
+    reportedStopped: boolean;
     /** The beacons it may reach next. More than one past a junction. */
     nextBeacons: NextBeacon[];
     /** For PastLastBeacon, the track leading away from the beacon. */

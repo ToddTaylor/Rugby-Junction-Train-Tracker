@@ -82,11 +82,6 @@ namespace Web.Server.Services
             {
                 var at = new RailroadBeacon(row.Subdivision.RailroadID, mapPin.BeaconID);
 
-                if (mapPin.Moving == false)
-                {
-                    return new SilentTrain(mapPin, row, at, TrainBetweenBeaconsStatus.Stopped, null, MinimumShown);
-                }
-
                 // The direction is cleared once a train has been at a beacon for hours: it may leave either way.
                 var onward = string.IsNullOrWhiteSpace(mapPin.Direction)
                     ? null
@@ -147,6 +142,7 @@ namespace Web.Server.Services
                 IsLocal = train.MapPin.IsLocal,
                 LastUpdate = train.MapPin.LastUpdate,
                 Status = train.Status,
+                ReportedStopped = train.MapPin.Moving == false,
                 NextBeacons = (train.Onward?.Segments ?? []).Select(segment => new NextBeaconDTO
                 {
                     BeaconID = segment.Other(train.At).BeaconID,
