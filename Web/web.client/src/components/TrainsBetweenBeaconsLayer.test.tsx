@@ -43,7 +43,7 @@ describe('TrainsBetweenBeaconsLayer', () => {
         <MapContainer center={[43.68, -88.44]} zoom={11} style={{ height: 600, width: 600 }}>
             <Panes />
             <TrainsBetweenBeaconsLayer trains={trains} segments={segments} beacons={beacons} normalPins={{}} trackedPins={trackedPins}
-                zoom={11} size={28} mapTheme="dark" hourFormat="24" now={NOW} onTrackedPinsChanged={onTrackedPinsChanged} />
+                zoom={11} size={28} mapTheme="dark" trainColor="white" hourFormat="24" now={NOW} onTrackedPinsChanged={onTrackedPinsChanged} />
         </MapContainer>
     ));
     const pins = () => container.querySelectorAll<HTMLElement>('.unheard-train-marker');

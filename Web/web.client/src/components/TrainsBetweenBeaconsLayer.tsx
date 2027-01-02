@@ -3,13 +3,14 @@ import { Marker, Polyline, Popup } from 'react-leaflet';
 import { format } from 'date-fns';
 import { parseISO } from 'date-fns/parseISO';
 import TrackSymbolModal from './TrackSymbolModal';
-import { createUnheardTrainIcon, unheardTrainColor } from './trainsBetweenBeaconsIcon';
+import { createUnheardTrainIcon } from './trainsBetweenBeaconsIcon';
 import { addTrackedMapPin, refreshTrackedPinsFromApi, removeTrackedMapPin, updateTrackedPinSymbol, type TrackedPin } from '../services/trackedPins';
 import type { Beacon } from '../types/Beacon';
 import type { MapPin } from '../types/MapPin';
 import type { BeaconSegment, TrackPoint, TrainBetweenBeacons } from '../types/TrainsBetweenBeacons';
 import { getBeaconDotSizePx } from '../utils/markerSizing';
 import { buildTrackingLookup, type TrackingDisplay } from '../utils/trackingDisplay';
+import { TRAIN_COLORS, type TrainColor } from '../utils/trainColors';
 import { formatDirection } from '../utils/trainDirection';
 import {
     chevronsAlong, describeCertainty, describeNext, describePlace, formatAge, groupTrains, placePins, splitPath, trimPath,
@@ -33,6 +34,7 @@ interface TrainsBetweenBeaconsLayerProps {
     /** Width of a pin, the same as a normal one. */
     size: number;
     mapTheme: 'dark' | 'light';
+    trainColor: TrainColor;
     hourFormat: string;
     /** The clock the ages in popups are worked out for, in milliseconds. */
     now: number;
@@ -44,7 +46,7 @@ interface TrainsBetweenBeaconsLayerProps {
  * however many there are. Popups take their dark style from the one BeaconMarker adds to the page.
  */
 const TrainsBetweenBeaconsLayer: React.FC<TrainsBetweenBeaconsLayerProps> = ({
-    trains, segments, beacons, normalPins, trackedPins, zoom, size, mapTheme, hourFormat, now, onTrackedPinsChanged
+    trains, segments, beacons, normalPins, trackedPins, zoom, size, mapTheme, trainColor, hourFormat, now, onTrackedPinsChanged
 }) => {
     const [editedTrain, setEditedTrain] = useState<TrainBetweenBeacons | null>(null);
     const groups = useMemo(() => groupTrains(trains, segments, beacons), [trains, segments, beacons]);
@@ -83,8 +85,8 @@ const TrainsBetweenBeaconsLayer: React.FC<TrainsBetweenBeaconsLayerProps> = ({
                 );
                 return (
                     <React.Fragment key={group.key}>
-                        <LitTrack group={group} pin={position} zoom={zoom} size={size} mapTheme={mapTheme} popup={popup} />
-                        <GroupPin group={group} position={position} size={size} mapTheme={mapTheme} popup={popup}
+                        <LitTrack group={group} pin={position} zoom={zoom} size={size} mapTheme={mapTheme} trainColor={trainColor} popup={popup} />
+                        <GroupPin group={group} position={position} size={size} mapTheme={mapTheme} trainColor={trainColor} popup={popup}
                             trackColor={group.trains.map(tracking).find(t => t.isTracked)?.trackColor} />
                     </React.Fragment>
                 );
@@ -109,10 +111,11 @@ interface LitTrackProps {
     zoom: number;
     size: number;
     mapTheme: 'dark' | 'light';
+    trainColor: TrainColor;
     popup: React.ReactNode;
 }
 
-const LitTrack: React.FC<LitTrackProps> = ({ group, pin, zoom, size, mapTheme, popup }) => {
+const LitTrack: React.FC<LitTrackProps> = ({ group, pin, zoom, size, mapTheme, trainColor, popup }) => {
     const { kind, paths, oneWay, dimmed } = group;
     const geometry = useMemo(() => {
         const trim = getBeaconDotSizePx(zoom) / 2 + 5;
@@ -127,7 +130,7 @@ const LitTrack: React.FC<LitTrackProps> = ({ group, pin, zoom, size, mapTheme, p
 
     if (geometry.lines.length === 0) return null;
 
-    const color = unheardTrainColor(mapTheme);
+    const color = TRAIN_COLORS[trainColor][mapTheme];
     // Both ways past a junction are lit dimly: the train is on only one of them.
     const opacity = dimmed ? 0.4 : kind === 'junction' ? 0.55 : 1;
     const nextOffline = group.offlineBeacons.length > 0;
@@ -168,11 +171,12 @@ interface GroupPinProps {
     position: TrackPoint;
     size: number;
     mapTheme: 'dark' | 'light';
+    trainColor: TrainColor;
     trackColor?: string;
     popup: React.ReactNode;
 }
 
-const GroupPin: React.FC<GroupPinProps> = ({ group, position, size, mapTheme, trackColor, popup }) => {
+const GroupPin: React.FC<GroupPinProps> = ({ group, position, size, mapTheme, trainColor, trackColor, popup }) => {
     const { kind, dimmed, trains } = group;
     const count = trains.length;
     const isLocal = trains.every(train => train.isLocal);
@@ -180,10 +184,10 @@ const GroupPin: React.FC<GroupPinProps> = ({ group, position, size, mapTheme, tr
     // Built only when something it shows changes: a new icon makes Leaflet replace the marker's DOM element.
     const icon = useMemo(
         () => createUnheardTrainIcon({
-            kind, dimmed, count, isLocal, trackColor, mapTheme, size,
+            kind, dimmed, count, isLocal, trackColor, trainColor, mapTheme, size,
             directions: directions ? directions.split(',') : [],
         }),
-        [kind, dimmed, count, isLocal, trackColor, mapTheme, size, directions]
+        [kind, dimmed, count, isLocal, trackColor, trainColor, mapTheme, size, directions]
     );
     return (
         <Marker position={position} icon={icon} pane="telemetryPane" zIndexOffset={-10000} title={describePlace(group)}>

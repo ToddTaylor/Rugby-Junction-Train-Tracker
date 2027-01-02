@@ -976,6 +976,45 @@ namespace Web.Server.Migrations
                     b.ToTable("UserRoles");
                 });
 
+            modelBuilder.Entity("Web.Server.Entities.UserSettings", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("DefectDetectorsVisible")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("HourFormat")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastUpdate")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MapTheme")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("MilepostsVisible")
+                        .HasColumnType("INTEGER");
+
+                    b.PrimitiveCollection<string>("SelectedRailroads")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TrainsBetweenBeaconsColor")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("TrainsBetweenBeaconsVisible")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserSettings");
+                });
+
             modelBuilder.Entity("Web.Server.Entities.UserTrackedPin", b =>
                 {
                     b.Property<int>("ID")
@@ -1204,6 +1243,17 @@ namespace Web.Server.Migrations
                         .IsRequired();
 
                     b.Navigation("Role");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Web.Server.Entities.UserSettings", b =>
+                {
+                    b.HasOne("Web.Server.Entities.User", "User")
+                        .WithOne()
+                        .HasForeignKey("Web.Server.Entities.UserSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });

@@ -163,6 +163,7 @@ try
     builder.Services.AddScoped<ISubdivisionRepository, SubdivisionRepository>();
     builder.Services.AddScoped<ITelemetryRepository, TelemetryRepository>();
     builder.Services.AddScoped<IUserTrackedPinRepository, UserTrackedPinRepository>();
+    builder.Services.AddScoped<IUserSettingsRepository, UserSettingsRepository>();
     builder.Services.AddScoped<ISubdivisionTrackageRightRepository, SubdivisionTrackageRightRepository>();
     builder.Services.AddScoped<IAmtrakTrackedTrainRepository, AmtrakTrackedTrainRepository>();
     builder.Services.AddScoped<IAmtrakPollingConfigurationRepository, AmtrakPollingConfigurationRepository>();
@@ -218,6 +219,7 @@ try
     builder.Services.AddScoped<ITelemetryService, TelemetryService>();
     builder.Services.AddScoped<IAuthService, AuthService>();
     builder.Services.AddScoped<IUserTrackedPinService, UserTrackedPinService>();
+    builder.Services.AddScoped<IUserSettingsService, UserSettingsService>();
     builder.Services.AddScoped<ISubdivisionTrackageRightService, SubdivisionTrackageRightService>();
     builder.Services.AddScoped<IEmailService, EmailService>();
     builder.Services.AddScoped<IAmtrakConfigurationService, AmtrakConfigurationService>();

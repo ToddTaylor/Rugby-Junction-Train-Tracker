@@ -1,0 +1,249 @@
+.menu-section {
+  --menu-accent: #1a73c7;
+  --menu-well: #eef0f3;
+}
+
+.side-panel--dark .menu-section {
+  --menu-well: #2b2d31;
+}
+
+.side-panel-body .menu-section {
+  padding: 12px 0 8px;
+}
+
+.side-panel-body .menu-section h3 {
+  padding: 0 18px 4px;
+  color: var(--panel-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.menu-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 18px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.menu-row {
+  cursor: pointer;
+}
+
+.menu-row > svg {
+  flex: none;
+}
+
+.menu-row > svg:last-child {
+  color: var(--panel-muted);
+}
+
+.menu-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-text strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.menu-text span {
+  display: block;
+  margin-top: 2px;
+  color: var(--panel-muted);
+  line-height: 19px;
+}
+
+.menu-switch {
+  flex: none;
+  box-sizing: border-box;
+  width: 46px;
+  height: 26px;
+  border: 2px solid var(--panel-muted);
+  border-radius: 13px;
+}
+
+.menu-switch::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 3px;
+  border-radius: 50%;
+  background: var(--panel-muted);
+  transition: transform 0.15s;
+}
+
+[aria-checked='true'] > .menu-switch {
+  border-color: var(--menu-accent);
+  background: var(--menu-accent);
+}
+
+[aria-checked='true'] > .menu-switch::before {
+  background: #fff;
+  transform: translateX(20px);
+}
+
+.menu-colors {
+  margin: 2px 18px 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--menu-well);
+}
+
+.menu-colors-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+
+.menu-sample {
+  position: relative;
+  width: 150px;
+  height: 34px;
+}
+
+.menu-sample > div {
+  position: absolute;
+  top: 3px;
+  left: 61px;
+}
+
+.menu-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.menu-swatches button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.menu-swatches span {
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--panel-bg);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--panel-muted);
+}
+
+.menu-swatches [aria-pressed='true'] {
+  font-weight: 600;
+}
+
+.menu-swatches [aria-pressed='true'] span {
+  box-shadow: 0 0 0 3px #005aa9;
+}
+
+.side-panel--dark .menu-swatches [aria-pressed='true'] span {
+  box-shadow: 0 0 0 3px #4d9be6;
+}
+
+.menu-choice {
+  flex: none;
+  display: flex;
+  margin: -8px 0;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--menu-well);
+}
+
+.menu-choice button {
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.menu-choice [aria-pressed='true'] {
+  background: var(--menu-accent);
+  color: #fff;
+}
+
+.menu-railroads-top {
+  padding: 14px 18px 4px;
+  border-bottom: 1px solid var(--panel-line);
+  color: var(--panel-muted);
+  line-height: 19px;
+}
+
+.menu-railroads-top > div {
+  display: flex;
+  gap: 12px;
+}
+
+.menu-railroads-top button {
+  min-height: 44px;
+  padding: 0 12px 0 0;
+  border: 0;
+  background: none;
+  color: #005aa9;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.side-panel--dark .menu-railroads-top button {
+  color: #8ab4f8;
+}
+
+.side-panel-body .menu-loading {
+  padding: 12px 18px;
+}
+
+.menu-railroad {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 46px;
+  padding: 0 18px;
+  font-size: 16px;
+  line-height: 21px;
+  cursor: pointer;
+}
+
+.menu-railroad input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #005aa9;
+}
+
+.menu-railroad span span {
+  color: var(--panel-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-switch::before {
+    transition: none;
+  }
+}

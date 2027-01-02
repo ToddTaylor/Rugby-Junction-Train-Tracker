@@ -7,8 +7,8 @@ describe('LegendPanel', () => {
     let container: HTMLDivElement;
     let root: Root;
     const onClose = vi.fn();
-    const show = (open: boolean) => act(() => root.render(<LegendPanel open={open} mapTheme="dark" onClose={onClose} />));
-    const panel = () => container.querySelector('.legend-panel')!;
+    const show = (open: boolean) => act(() => root.render(<LegendPanel open={open} mapTheme="dark" trainColor="white" showTrainsBetween onClose={onClose} />));
+    const panel = () => container.querySelector('.side-panel')!;
     const button = (text: string) => Array.from(container.querySelectorAll('button')).find(b => b.textContent === text)!;
 
     beforeEach(() => {
@@ -24,11 +24,11 @@ describe('LegendPanel', () => {
 
     it('slides in when opened and out when closed', () => {
         show(false);
-        expect(panel().classList).not.toContain('legend-panel--open');
+        expect(panel().classList).not.toContain('side-panel--open');
         show(true);
-        expect(panel().classList).toContain('legend-panel--open');
+        expect(panel().classList).toContain('side-panel--open');
         show(false);
-        expect(panel().classList).not.toContain('legend-panel--open');
+        expect(panel().classList).not.toContain('side-panel--open');
     });
 
     it('can be closed from the top, from the bottom and with Escape', () => {
@@ -54,6 +54,13 @@ describe('LegendPanel', () => {
         show(false);
         expect(document.activeElement).toBe(opener);
         opener.remove();
+    });
+
+    it('leaves out trains between antennas when they are turned off', () => {
+        show(true);
+        expect(container.textContent).toContain('Trains between antennas');
+        act(() => root.render(<LegendPanel open mapTheme="dark" trainColor="white" showTrainsBetween={false} onClose={onClose} />));
+        expect(container.textContent).not.toContain('Trains between antennas');
     });
 
     it('has a symbol for every entry', () => {

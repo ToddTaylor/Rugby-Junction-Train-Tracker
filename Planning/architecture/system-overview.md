@@ -27,6 +27,7 @@ RugbyJunctionTrainTracker is a train telemetry and map-tracking application. It 
 - Reflect stale-state recovery and refresh behavior after device or tab wake. The wake refresh and the reconnect refresh are the same function in `RailMap`.
 - Draw beacons from the browser's cached list first, then always replace it with the server's list (`loadBeacons`). Statuses last pushed over SignalR are kept in localStorage and laid over either list, because the REST endpoint does not compute `telemetryStale`.
 - Keep map pin, beacon label, and tracked pin UI behavior aligned with server semantics.
+- Keep the map's settings (`MapMenu`, `useMapSettings`) with the user's account, in the `UserSettings` table through `GET` and `PATCH api/v1/UserSettings`. A null setting was never chosen. The browser keeps a copy so the map opens with it, then takes the account's. It sends only the settings that changed, so a device with an old copy does not undo another's. Settings a browser had before the account did are moved to the account, unless another user signed in there last. Settings are fetched again with the live data (`refreshLiveData`), not pushed.
 - Route HTTP access through frontend service modules instead of embedding API logic in components.
 
 ## Important Server Boundaries

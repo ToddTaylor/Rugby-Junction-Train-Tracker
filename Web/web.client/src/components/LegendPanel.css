@@ -24,111 +24,13 @@
   color: #f3f3f3;
 }
 
-.legend-panel {
-  --legend-bg: #fff;
-  --legend-ink: #1f2328;
-  --legend-muted: #565d66;
-  --legend-line: #dcdfe4;
-  position: fixed;
-  top: 56px;
-  right: 0;
-  bottom: 0;
-  /* Above the map's controls and below the hamburger menu, which opens over it. */
-  z-index: 1010;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: 360px;
-  background: var(--legend-bg);
-  color: var(--legend-ink);
-  color-scheme: light;
-  font: 14px/18px 'Segoe UI', Arial, Helvetica, sans-serif;
-  text-align: left;
-  box-shadow: -4px 0 18px rgba(0, 0, 0, 0.4);
-  transform: translateX(105%);
-  /* Hidden once it has slid out, so its buttons cannot be reached with the keyboard. */
-  visibility: hidden;
-  transition: transform 0.25s ease-out, visibility 0s 0.25s;
-}
-
-.legend-panel--dark {
-  --legend-bg: #1e1f22;
-  --legend-ink: #f3f3f3;
-  --legend-muted: #b9bec7;
-  --legend-line: #3a3c41;
-  color-scheme: dark;
-}
-
-.legend-panel--open {
-  transform: none;
-  visibility: visible;
-  transition: transform 0.25s ease-out;
-}
-
-.legend-header {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 56px;
-  padding: 0 10px 0 18px;
-  border-bottom: 1px solid var(--legend-line);
-}
-
-.legend-header h2 {
-  margin: 0;
-  font-size: 20px;
-  line-height: 26px;
-}
-
-.legend-close {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--legend-line);
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  font: 600 15px 'Segoe UI', Arial, Helvetica, sans-serif;
-  cursor: pointer;
-}
-
-.legend-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-
-.legend-body section {
-  padding: 14px 18px 10px;
-}
-
-.legend-body section + section {
-  border-top: 1px solid var(--legend-line);
-}
-
-.legend-body h3 {
-  margin: 0;
-  font-size: 16px;
-  line-height: 22px;
-}
-
-.legend-body p {
-  margin: 2px 0 0;
-  color: var(--legend-muted);
-}
-
-.legend-body ul {
+.legend-rows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.legend-body li {
+.legend-rows li {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -136,14 +38,14 @@
   padding: 6px 0;
 }
 
-.legend-body li strong {
+.legend-rows li strong {
   display: block;
   font-size: 15px;
   line-height: 20px;
 }
 
-.legend-body li span {
-  color: var(--legend-muted);
+.legend-rows li span {
+  color: var(--panel-muted);
 }
 
 .legend-symbol {
@@ -164,38 +66,4 @@
 /* Centered on the map by a transform; here the row centers it. */
 .legend-symbol .milepost-label {
   transform: none;
-}
-
-.legend-back {
-  display: none;
-}
-
-@media (max-width: 600px) {
-  .legend-panel {
-    top: 0;
-    width: 100%;
-    /* Over the page header and its menu button. */
-    z-index: 1200;
-    padding-top: env(safe-area-inset-top);
-  }
-
-  .legend-back {
-    flex: none;
-    display: block;
-    height: 48px;
-    margin: 10px 18px calc(10px + env(safe-area-inset-bottom));
-    border: 0;
-    border-radius: 8px;
-    background: #005aa9;
-    color: #fff;
-    font: 600 16px 'Segoe UI', Arial, Helvetica, sans-serif;
-    cursor: pointer;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .legend-panel,
-  .legend-panel--open {
-    transition: none;
-  }
 }
