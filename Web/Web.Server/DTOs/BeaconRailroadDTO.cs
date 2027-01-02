@@ -98,12 +98,6 @@ namespace Web.Server.DTOs
         public int? TelemetryStaleHoursOverride { get; set; }
 
         /// <summary>
-        /// The direction in which telemetry data is moving.
-        /// </summary>
-        /// <example>NorthSouth</example>
-        public Direction Direction { get; set; }
-
-        /// <summary>
         /// The date and time when the beacon was created.
         /// </summary>
         public DateTime CreatedAt { get; set; }
@@ -143,7 +137,6 @@ namespace Web.Server.DTOs
                    TelemetryStaleHoursOverride == other.TelemetryStaleHoursOverride &&
                    ServerStatus == other.ServerStatus &&
                    ServerStatusReasons.SequenceEqual(other.ServerStatusReasons) &&
-                   Direction == other.Direction &&
                    CreatedAt == other.CreatedAt &&
                    LastUpdate == other.LastUpdate;
         }
@@ -162,7 +155,6 @@ namespace Web.Server.DTOs
             hash.Add(TelemetryStale);
             hash.Add(TelemetryStaleHoursOverride);
             hash.Add(ServerStatus);
-            hash.Add(Direction);
             hash.Add(CreatedAt);
             hash.Add(LastUpdate);
             return hash.ToHashCode();

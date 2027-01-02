@@ -2,7 +2,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Web.Server.Data;
 using Web.Server.Entities;
-using Web.Server.Enums;
 
 namespace Web.ServerTests
 {
@@ -37,7 +36,7 @@ namespace Web.ServerTests
             {
                 var beacon = new Beacon { ID = i + 1, OwnerID = 1, Owner = owner, Name = names[i] };
                 Context.Add(beacon);
-                Context.Add(new BeaconRailroad { BeaconID = beacon.ID, Beacon = beacon, SubdivisionID = 1, Subdivision = subdivision, Direction = Direction.NorthSouth });
+                Context.Add(new BeaconRailroad { BeaconID = beacon.ID, Beacon = beacon, SubdivisionID = 1, Subdivision = subdivision });
             }
             await Context.SaveChangesAsync();
         }

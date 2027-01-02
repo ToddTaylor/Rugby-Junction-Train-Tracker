@@ -62,6 +62,7 @@ namespace Web.Server.Services
         private readonly ISubdivisionTrackageRightRepository _trackageRightRepository;
         private readonly IUserTrackedPinRepository _userTrackedPinRepository;
         private readonly IMapPinMergeService _mapPinMergeService;
+        private readonly ITrainsBetweenBeaconsStore _trainsBetweenBeacons;
         private readonly ILogger<MapPinService> _logger;
         private readonly Dictionary<string, Web.Server.Services.Processors.IMapPinProcessor> _processorMap;
 
@@ -78,6 +79,7 @@ namespace Web.Server.Services
             ISubdivisionTrackageRightRepository trackageRightRepository,
             IUserTrackedPinRepository userTrackedPinRepository,
             IMapPinMergeService mapPinMergeService,
+            ITrainsBetweenBeaconsStore trainsBetweenBeacons,
             ILogger<MapPinService> logger,
             IConfiguration configuration,
             Dictionary<string, Web.Server.Services.Processors.IMapPinProcessor> processorMap)
@@ -94,6 +96,7 @@ namespace Web.Server.Services
             _trackageRightRepository = trackageRightRepository;
             _userTrackedPinRepository = userTrackedPinRepository;
             _mapPinMergeService = mapPinMergeService;
+            _trainsBetweenBeacons = trainsBetweenBeacons;
             _logger = logger;
             _processorMap = processorMap;
             _stationaryDirectionNullThresholdHours = configuration.GetValue<int>("ApplicationSettings:StationaryDirectionNullThresholdHours", 6);
@@ -182,6 +185,7 @@ namespace Web.Server.Services
                     SubdivisionId = h.SubdivisionId,
                     CreatedRailroadID = h.CreatedRailroadID,
                     Direction = h.Direction,
+                    Heading = h.Heading,
                     LastUpdate = h.LastUpdate,
                     BeaconRailroad = h.BeaconRailroad,
                     IsLocal = h.IsLocal
@@ -500,6 +504,7 @@ namespace Web.Server.Services
             if (survivor.Direction == null && duplicate.Direction != null)
             {
                 survivor.Direction = duplicate.Direction;
+                survivor.Heading = duplicate.Heading;
             }
 
             if (string.IsNullOrWhiteSpace(survivor.ShareCode) && !string.IsNullOrWhiteSpace(duplicate.ShareCode))
@@ -597,6 +602,7 @@ namespace Web.Server.Services
                 CreatedAt = source.CreatedAt,
                 LastUpdate = source.LastUpdate,
                 Direction = source.Direction,
+                Heading = source.Heading,
                 Latitude = source.Latitude,
                 Longitude = source.Longitude,
                 Milepost = source.Milepost,
@@ -877,6 +883,7 @@ namespace Web.Server.Services
             if (timeSinceCreated.TotalHours >= _stationaryDirectionNullThresholdHours)
             {
                 mapPin.Direction = null;
+                mapPin.Heading = null;
             }
         }
 
@@ -1053,7 +1060,9 @@ namespace Web.Server.Services
                     return null;
                 }
 
-                newMapPin.Direction = CalculateDirection(fromBeaconRailroad, toBeaconRailroad);
+                var movement = DirectionService.GetMovement(fromBeaconRailroad, toBeaconRailroad, _trainsBetweenBeacons.NeighborMap);
+                newMapPin.Direction = movement?.Direction;
+                newMapPin.Heading = movement?.Heading;
                 newMapPin.SubdivisionId = toBeaconRailroad.Subdivision.ID;
 
                 // Don't assume previous beacon's moving status.
@@ -1078,23 +1087,6 @@ namespace Web.Server.Services
             await this.UpdateBeaconTimestamp(toBeaconRailroad);
 
             return newMapPin;
-        }
-
-        private static string CalculateDirection(BeaconRailroad fromBeaconRailroad, BeaconRailroad toBeaconRailroad)
-        {
-            var fromGeoCoordinate = new GeoCoordinate(fromBeaconRailroad.Latitude, fromBeaconRailroad.Longitude);
-            var toGeoCoordinate = new GeoCoordinate(toBeaconRailroad.Latitude, toBeaconRailroad.Longitude);
-
-            var constrainedDirection = DirectionService.GetDirection(fromGeoCoordinate, toGeoCoordinate, toBeaconRailroad.Direction);
-
-            if (!string.IsNullOrWhiteSpace(constrainedDirection))
-            {
-                return constrainedDirection;
-            }
-
-            // Fallback to unrestricted geometry so direction is still populated when beacon direction
-            // constraints are missing/misaligned for an otherwise valid move.
-            return DirectionService.GetDirection(fromGeoCoordinate, toGeoCoordinate, Direction.All);
         }
 
         private static bool? CalculateMotion(MapPin existingMapPin, Telemetry telemetry)

@@ -16,8 +16,8 @@ interface BeaconLabelPinProps {
     getLabelOffsetLat: (lat: number, zoom: number) => number;
     /** When the last train passed this marker (ISO time), on any of its subdivisions. */
     lastUpdate?: string | null;
-    /** Direction of that train. */
-    direction?: string | null;
+    /** Degrees clockwise to turn that train's arrow from north, or null when its direction is not known. */
+    arrowRotation?: number | null;
     onClick?: (beaconID: string, beaconName: string, subdivisionID?: string, railroad?: string, subdivision?: string, subdivisions?: BeaconSubdivision[]) => void;
     trackedPins?: TrackedPin[];
     mapPins?: MapPin[];
@@ -31,7 +31,7 @@ const BeaconLabelPin: React.FC<BeaconLabelPinProps> = ({
     mapTheme, 
     getLabelOffsetLat, 
     lastUpdate, 
-    direction, 
+    arrowRotation = null,
     onClick, 
     trackedPins = [],
     mapPins = [],
@@ -43,7 +43,6 @@ const BeaconLabelPin: React.FC<BeaconLabelPinProps> = ({
     // A string key keeps the hooks below stable across re-renders.
     const subdivisionKey = markerSubdivisionIDs(beaconPin).join(',');
     const actualLastUpdateTime = useMemo(() => formatLastTrainTime(lastUpdate, hourFormat), [lastUpdate, hourFormat]);
-    const actualDirection = direction ?? null;
 
     // Sizing and style logic
     const base = 1 + (zoom - 7) * 0.09;
@@ -77,33 +76,20 @@ const BeaconLabelPin: React.FC<BeaconLabelPinProps> = ({
     const statusPadding = `${labelPadding / 2}px 8px`;
     const statusRadius = `${labelRadius / 1.5}px`;
 
-    // Map direction letter to arrow icon. The notched back keeps the heading unambiguous at small sizes and diagonal rotations.
+    // The notched back keeps the heading unambiguous at small sizes and diagonal rotations.
 
-    function getDirectionArrowSvg(dir: string | null, size = 18, color = statusTextColor, haloColor = arrowHaloColor): string {
-        if (!dir) return '';
-        let rotate = 0;
-        switch (dir) {
-            case 'N': rotate = 0; break;
-            case 'S': rotate = 180; break;
-            case 'E': rotate = 90; break;
-            case 'W': rotate = -90; break;
-            case 'NE': rotate = 45; break;
-            case 'SE': rotate = 135; break;
-            case 'NW': rotate = -45; break;
-            case 'SW': rotate = -135; break;
-            default: return '';
-        }
+    function getDirectionArrowSvg(rotate: number, size = 18, color = statusTextColor, haloColor = arrowHaloColor): string {
         return `<span style="display:inline-block;align-self:center;transform:rotate(${rotate}deg);"><svg width="${size}" height="${size}" viewBox="0 0 16 16" overflow="visible"><polygon points="8,1.5 13.5,14.5 8,11 2.5,14.5" fill="${color}" stroke="${haloColor}" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke" /></svg></span>`;
     }
 
-    // Memoize status text so it updates when either actualDirection or actualLastUpdateTime changes
+    // Memoize status text so it updates when either arrowRotation or actualLastUpdateTime changes
     const statusTextForSingleBeacon = React.useMemo(() => {
         if (actualLastUpdateTime) {
-            return `<span style="display:inline-flex;align-items:center;gap:4px;">Last Train: ${actualDirection ? getDirectionArrowSvg(actualDirection, 18, statusTextColor, arrowHaloColor) : ''} ${actualLastUpdateTime}</span>`;
+            return `<span style="display:inline-flex;align-items:center;gap:4px;">Last Train: ${arrowRotation !== null ? getDirectionArrowSvg(arrowRotation, 18, statusTextColor, arrowHaloColor) : ''} ${actualLastUpdateTime}</span>`;
         } else {
             return '<span style="display:inline-flex;align-items:center;">Last Train: N/A</span>';
         }
-    }, [actualDirection, actualLastUpdateTime, statusTextColor, arrowHaloColor]);
+    }, [arrowRotation, actualLastUpdateTime, statusTextColor, arrowHaloColor]);
     
     type ResolvedTrackedTrain = {
         rowKey: string;

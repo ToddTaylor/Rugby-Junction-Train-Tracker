@@ -22,6 +22,7 @@ function createSubdivision(overrides: Partial<Subdivision> = {}): Subdivision {
     railroadID: 1,
     railroad: 'CN',
     dpuCapable: true,
+    timetableDirection: 'EastWest',
     name: 'Waukesha',
     localTrainAddressIDs: '101\n202',
     createdAt: '2026-01-01T00:00:00Z',
@@ -59,8 +60,9 @@ describe('toggleSubdivisionLocalTrainAddress', () => {
     expect(mockedFetchWithAuth).toHaveBeenCalledTimes(2);
 
     const [, updateInit] = mockedFetchWithAuth.mock.calls[1];
-    const updateBody = JSON.parse(String(updateInit?.body)) as { localTrainAddressIDs: string };
+    const updateBody = JSON.parse(String(updateInit?.body)) as { localTrainAddressIDs: string; timetableDirection: string };
     expect(updateBody.localTrainAddressIDs).toBe('101\n202\n303');
+    expect(updateBody.timetableDirection).toBe('EastWest');
   });
 
   it('removes address ID when it is already local', async () => {

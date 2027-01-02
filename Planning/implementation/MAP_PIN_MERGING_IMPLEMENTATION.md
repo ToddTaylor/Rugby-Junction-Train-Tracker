@@ -14,7 +14,7 @@ Two trains can be at a single-track beacon at once, for example at a meet at a p
 - If both pins have DPU addresses, the sets of DPU train IDs must be equal.
 - A pin with no HOT or EOT addresses, or no DPUs, agrees with any pin on that point.
 
-A candidate is also kept separate when the two known directions are opposite (`MapPinMovementMatcher.AreOppositeDirections`). N and NW are not opposite, because one track can give either.
+A candidate is also kept separate when the two known directions are opposite (`MapPinMovementMatcher.AreOppositeDirections`). N and W are not opposite, because two subdivisions of one line can have different timetable directions.
 
 The check applies whatever the source of the incoming reading. A candidate that fails it stays a separate pin.
 
@@ -34,7 +34,7 @@ An Admin can turn this rule off on the Map Pin Merges admin page (`MapPinMergeCo
 ## Merge Steps
 For each candidate that passes (`MergeIntoAsync`):
 1. Its addresses are added to the surviving pin, except ones the pin already has (same address ID, source, and DPU train ID). For those, the later `LastUpdate` is kept.
-2. The surviving pin takes its direction if it has none, and its share code if it has none.
+2. The surviving pin takes its direction and heading if it has no direction, and its share code if it has none.
 3. Its telemetry is reassigned to the surviving pin (`ReassignMapPinAsync`), so rules that compare a train's readings stay continuous.
 4. Its history is deleted, its tracked pins are moved to the surviving pin (`UpdateMapPinIdAsync`), and it is deleted. Clients get `MapPinRemoved` and `TrackedPinRemoved` for it.
 

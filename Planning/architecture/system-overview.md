@@ -15,7 +15,7 @@ RugbyJunctionTrainTracker is a train telemetry and map-tracking application. It 
 ## Core Backend Flow
 1. Telemetry enters the system through server endpoints and background processing paths.
 2. `TelemetryService` and the telemetry rule engine validate packets and reject noisy or invalid updates.
-3. `MapPinService` matches validated telemetry to beacon and subdivision context, calculates direction, applies map-pin rules, and persists current state.
+3. `MapPinService` matches validated telemetry to beacon and subdivision context, calculates the timetable direction and track heading, applies map-pin rules, and persists current state.
 4. Repositories and `TelemetryDbContext` manage SQLite persistence for current entities, history, auth, users, and user-tracked pins.
 5. `NotificationHub` publishes live updates to connected clients.
 6. Background services handle health checks, cleanup, and telemetry-consumer tasks.
@@ -96,7 +96,8 @@ A train's HOT/EOT and DPUs start separate map pins. They are merged at a single-
 
 ## Domain Concepts
 - `Beacon`: a fixed trackside detection point, in the state given by `Beacon.State` (two letters, such as WI).
-- `BeaconRailroad`: the relationship between a beacon and a subdivision or railroad context, including directional information.
+- `BeaconRailroad`: the relationship between a beacon and a subdivision or railroad context, with its location and milepost.
+- `Subdivision.TimetableDirection`: whether trains on it are shown as northbound/southbound or eastbound/westbound, as in the railroad's timetable.
 - Disabled beacon railroads: an Admin can disable one `BeaconRailroad` row (one beacon on one subdivision) with `PUT api/v1/BeaconRailroads/{beaconId}/{subdivisionId}/enabled`, body `{ enabled }`, from the Beacon Railroads admin page or its Edit dialog. `BeaconRailroad.Enabled` is the only thing that changes; every other setting is kept, and the Edit dialog's Update never changes it. A disabled row:
   - is left out of `GET api/v1/BeaconRailroads` (the map's list) unless `includeDisabled=true` (the admin page), and out of the `BeaconUpdate` broadcast. `BeaconRailroadService.SetEnabledAsync` sends `BeaconRemoved { beaconID, subdivisionID }` on disable so open maps drop it at once, and a one-row `BeaconUpdate` on enable to add it back.
   - takes no part in telemetry processing: `MapPinService`, the processors and the rules read `Beacon.EnabledBeaconRailroads`, never `Beacon.BeaconRailroads`. When every row of a beacon is disabled, `TelemetryService` stores the reading as discarded ("Beacon railroad disabled.") and makes no map pin update.
@@ -118,6 +119,7 @@ A train's HOT/EOT and DPUs start separate map pins. They are merged at a single-
 - Store and compare time in UTC.
 - Keep controllers thin and push business logic into services or rule engines.
 - Keep persistence logic in repositories.
+- `Direction` (N, S, E or W) is the timetable direction and the only one shown as text. `Heading` is the compass bearing of the track and only turns arrows. They can disagree: a northbound train can have an arrow pointing west. See `Planning/implementation/BEACON_LABEL_DIRECTION_IMPLEMENTATION.md`.
 - Treat map pin direction, freshness, and merge behavior as correctness-sensitive.
 - Treat tracked pin persistence as user-specific behavior with expiration semantics.
 - Respect ordered rule execution where rule registration order matters.

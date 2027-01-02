@@ -47,12 +47,6 @@ namespace Web.Server.DTOs
         public bool Online { get; set; }
 
         /// <summary>
-        /// The direction in which telemetry data is moving.
-        /// </summary>
-        /// <example>NorthSouth</example>
-        public Direction Direction { get; set; }
-
-        /// <summary>
         /// Optional per-record override for the number of hours before telemetry is considered stale.
         /// When null, the application-level default is used.
         /// Must be a whole integer greater than zero when provided.
@@ -74,13 +68,12 @@ namespace Web.Server.DTOs
                    Milepost == other.Milepost &&
                    MultipleTracks == other.MultipleTracks &&
                    Online == other.Online &&
-                   Direction == other.Direction &&
                    TelemetryStaleHoursOverride == other.TelemetryStaleHoursOverride;
         }
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(BeaconID, SubdivisionID, Latitude, Longitude, Milepost, MultipleTracks, Online, Direction);
+            return HashCode.Combine(BeaconID, SubdivisionID, Latitude, Longitude, Milepost, MultipleTracks, Online);
         }
 
         public static bool operator ==(CreateBeaconRailroadDTO? left, CreateBeaconRailroadDTO? right)

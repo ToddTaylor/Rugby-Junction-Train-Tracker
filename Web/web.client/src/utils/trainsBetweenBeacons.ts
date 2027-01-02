@@ -2,6 +2,7 @@ import L from 'leaflet';
 import type { Beacon } from '../types/Beacon';
 import type { MapPin } from '../types/MapPin';
 import type { BeaconSegment, TrackPoint, TrainBetweenBeacons } from '../types/TrainsBetweenBeacons';
+import { getArrowRotation } from './trainDirection';
 
 /** Where the trains of a group are, which decides how they are drawn. */
 export type TrainGroupKind =
@@ -148,6 +149,9 @@ function unproject(point: L.Point, zoom: number): TrackPoint {
     return [latLng.lat, latLng.lng];
 }
 
+/** How far to each side the track counts for the bearing of a pin, so its arrow fits the line it covers. */
+const BEARING_REACH_PX = 10;
+
 /** A path that can be measured and cut by distance along it, in pixels. */
 class PixelPath {
     readonly points: L.Point[];
@@ -173,6 +177,24 @@ class PixelPath {
         const part = step === 0 ? 0 : (distance - this.distances[next - 1]) / step;
         const [a, b] = [this.points[next - 1], this.points[next]];
         return L.point(a.x + (b.x - a.x) * part, a.y + (b.y - a.y) * part);
+    }
+
+    /** The bearing of the path at the place closest to a point, in whole degrees, or null for a path with no length. */
+    bearingNear(point: L.Point): number | null {
+        if (this.length === 0) return null;
+        let [closest, best] = [0, Infinity];
+        for (let i = 1; i < this.points.length; i++) {
+            const [a, b] = [this.points[i - 1], this.points[i]];
+            const length = this.distances[i] - this.distances[i - 1];
+            if (length === 0) continue;
+            const part = Math.min(1, Math.max(0, ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / length ** 2));
+            const distance = point.distanceTo(L.point(a.x + (b.x - a.x) * part, a.y + (b.y - a.y) * part));
+            if (distance < best) {
+                [closest, best] = [this.distances[i - 1] + part * length, distance];
+            }
+        }
+        const [before, after] = [this.at(Math.max(0, closest - BEARING_REACH_PX)), this.at(closest + BEARING_REACH_PX)];
+        return (Math.round(Math.atan2(after.x - before.x, before.y - after.y) * 180 / Math.PI) + 360) % 360;
     }
 
     cut(from: number, to: number): TrackPoint[] {
@@ -264,6 +286,21 @@ export function placePins(
         positions.set(group.key, unproject(point, zoom));
     }
     return positions;
+}
+
+/**
+ * Which ways the arrows of a group's pin point, in degrees clockwise from north: along the track where the pin is.
+ * Trains going opposite ways on one stretch give two. Empty when the direction is not known.
+ */
+export function pinRotations(group: TrainGroup, pin: TrackPoint, zoom: number): number[] {
+    if (group.kind === 'unknown') return [];
+    const along = new PixelPath(group.pinPath, zoom).bearingNear(project(pin, zoom));
+    if (along === null) {
+        // Too little track to tell, as when two lines part right at a beacon.
+        const rotation = getArrowRotation(group.trains[0].heading, group.trains[0].direction);
+        return rotation === null ? [] : [rotation];
+    }
+    return group.oneWay ? [along] : [along, (along + 180) % 360].sort((a, b) => a - b);
 }
 
 // ---- Popup text ----

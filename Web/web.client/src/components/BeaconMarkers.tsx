@@ -6,12 +6,13 @@ import { TrackedPin } from '../services/trackedPins';
 import BeaconMarker from './BeaconMarker';
 import BeaconLabelPin from './BeaconLabelPin';
 import { latestBeaconUpdate } from '../utils/beaconSubdivisions';
+import { getArrowRotation } from '../utils/trainDirection';
 
 interface BeaconMarkersProps {
     pins: Beacon[];
     zoom: number;
     mapTheme: 'dark' | 'light';
-    beaconLastUpdateMap?: { [beaconID: string]: { lastUpdate: string, direction: string | null } };
+    beaconLastUpdateMap?: { [beaconID: string]: { lastUpdate: string; direction: string | null; heading?: number | null } };
     onBeaconClick?: (beaconID: string, beaconName: string, subdivisionID?: string, railroad?: string, subdivision?: string, subdivisions?: BeaconSubdivision[]) => void;
     trackedPins?: TrackedPin[];
     mapPins?: MapPin[];
@@ -183,7 +184,7 @@ const BeaconMarkers: React.FC<BeaconMarkersProps> = ({
                                 mapTheme={mapTheme}
                                 getLabelOffsetLat={getLabelOffsetLat}
                                 lastUpdate={entry?.lastUpdate ?? null}
-                                direction={entry?.direction ?? null}
+                                arrowRotation={getArrowRotation(entry?.heading, entry?.direction)}
                                 onClick={onBeaconClick}
                                 trackedPins={trackedPins}
                                 mapPins={labelMapPins}

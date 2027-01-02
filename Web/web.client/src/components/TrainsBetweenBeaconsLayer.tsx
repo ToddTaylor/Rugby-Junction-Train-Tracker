@@ -13,7 +13,7 @@ import { buildTrackingLookup, type TrackingDisplay } from '../utils/trackingDisp
 import { TRAIN_COLORS, type TrainColor } from '../utils/trainColors';
 import { formatDirection } from '../utils/trainDirection';
 import {
-    chevronsAlong, describeCertainty, describeNext, describePlace, formatAge, groupTrains, placePins, splitPath, trimPath,
+    chevronsAlong, describeCertainty, describeNext, describePlace, formatAge, groupTrains, pinRotations, placePins, splitPath, trimPath,
     type TrainGroup
 } from '../utils/trainsBetweenBeacons';
 
@@ -86,7 +86,7 @@ const TrainsBetweenBeaconsLayer: React.FC<TrainsBetweenBeaconsLayerProps> = ({
                 return (
                     <React.Fragment key={group.key}>
                         <LitTrack group={group} pin={position} zoom={zoom} size={size} mapTheme={mapTheme} trainColor={trainColor} popup={popup} />
-                        <GroupPin group={group} position={position} size={size} mapTheme={mapTheme} trainColor={trainColor} popup={popup}
+                        <GroupPin group={group} position={position} zoom={zoom} size={size} mapTheme={mapTheme} trainColor={trainColor} popup={popup}
                             trackColor={group.trains.map(tracking).find(t => t.isTracked)?.trackColor} />
                     </React.Fragment>
                 );
@@ -169,6 +169,7 @@ const LitTrack: React.FC<LitTrackProps> = ({ group, pin, zoom, size, mapTheme, t
 interface GroupPinProps {
     group: TrainGroup;
     position: TrackPoint;
+    zoom: number;
     size: number;
     mapTheme: 'dark' | 'light';
     trainColor: TrainColor;
@@ -176,18 +177,18 @@ interface GroupPinProps {
     popup: React.ReactNode;
 }
 
-const GroupPin: React.FC<GroupPinProps> = ({ group, position, size, mapTheme, trainColor, trackColor, popup }) => {
+const GroupPin: React.FC<GroupPinProps> = ({ group, position, zoom, size, mapTheme, trainColor, trackColor, popup }) => {
     const { kind, dimmed, trains } = group;
     const count = trains.length;
     const isLocal = trains.every(train => train.isLocal);
-    const directions = [...new Set(trains.map(train => train.direction ?? ''))].filter(Boolean).sort().join(',');
+    const rotations = pinRotations(group, position, zoom).join(',');
     // Built only when something it shows changes: a new icon makes Leaflet replace the marker's DOM element.
     const icon = useMemo(
         () => createUnheardTrainIcon({
             kind, dimmed, count, isLocal, trackColor, trainColor, mapTheme, size,
-            directions: directions ? directions.split(',') : [],
+            rotations: rotations ? rotations.split(',').map(Number) : [],
         }),
-        [kind, dimmed, count, isLocal, trackColor, trainColor, mapTheme, size, directions]
+        [kind, dimmed, count, isLocal, trackColor, trainColor, mapTheme, size, rotations]
     );
     return (
         <Marker position={position} icon={icon} pane="telemetryPane" zIndexOffset={-10000} title={describePlace(group)}>

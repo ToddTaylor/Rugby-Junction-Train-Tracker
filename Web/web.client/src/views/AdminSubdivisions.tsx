@@ -1,7 +1,7 @@
 import { adminDataGridSlots, adminDataGridSx } from '../components/DataGridStyles';
 import React, { useState, useEffect, useMemo } from 'react';
 import { DataGrid } from '@mui/x-data-grid';
-import { Subdivision, CreateSubdivision, UpdateSubdivision } from '../types/Subdivision';
+import { Subdivision, CreateSubdivision, UpdateSubdivision, TimetableDirection } from '../types/Subdivision';
 import { Railroad } from '../types/Railroad';
 import { User } from '../types/User';
 import { getSubdivisions, createSubdivision, updateSubdivision, deleteSubdivision } from '../api/subdivisions';
@@ -20,6 +20,11 @@ import AdminPageHeader from '../components/admin/AdminPageHeader';
 import { adminClearButtonSx } from '../components/admin/adminSx';
 
 
+const TIMETABLE_DIRECTIONS: Record<TimetableDirection, string> = {
+  NorthSouth: 'Northbound / Southbound',
+  EastWest: 'Eastbound / Westbound',
+};
+
 export const AdminSubdivisions: React.FC = () => {
   const [subdivisions, setSubdivisions] = useState<Subdivision[]>([]);
   const [railroads, setRailroads] = useState<Railroad[]>([]);
@@ -34,6 +39,7 @@ export const AdminSubdivisions: React.FC = () => {
     name: '',
     railroadID: 0,
     dpuCapable: false,
+    timetableDirection: 'NorthSouth',
     localTrainAddressIDs: '',
     custodianId: null,
   });
@@ -116,6 +122,7 @@ export const AdminSubdivisions: React.FC = () => {
       name: '',
       railroadID: railroads.length > 0 ? railroads[0].id : 0,
       dpuCapable: false,
+      timetableDirection: 'NorthSouth',
       localTrainAddressIDs: '',
       custodianId: null,
     });
@@ -139,6 +146,7 @@ export const AdminSubdivisions: React.FC = () => {
       name: subdivision.name,
       railroadID: subdivision.railroadID,
       dpuCapable: subdivision.dpuCapable,
+      timetableDirection: subdivision.timetableDirection,
       localTrainAddressIDs: subdivision.localTrainAddressIDs || '',
       custodianId: subdivision.custodianId ?? null,
     });
@@ -314,6 +322,12 @@ export const AdminSubdivisions: React.FC = () => {
             { field: 'name', headerName: 'Name', flex: 1 },
             { field: 'railroad', headerName: 'Railroad', flex: 1 },
             {
+              field: 'timetableDirection',
+              headerName: 'Direction',
+              flex: 1,
+              valueFormatter: (value: TimetableDirection) => (value === 'EastWest' ? 'East/West' : 'North/South'),
+            },
+            {
               field: 'dpuCapable',
               headerName: 'DPU Capable',
               flex: 1,
@@ -394,6 +408,21 @@ export const AdminSubdivisions: React.FC = () => {
                     <option key={railroad.id} value={railroad.id}>
                       {railroad.name}
                     </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label htmlFor="timetableDirection">Timetable Direction:</label>
+                <div className="form-help">The directions shown to users for trains on this subdivision, as in the railroad's timetable. Arrows on the map always follow the track.</div>
+                <select
+                  id="timetableDirection"
+                  value={formData.timetableDirection}
+                  onChange={(e) => setFormData({ ...formData, timetableDirection: e.target.value as TimetableDirection })}
+                  required
+                  disabled={!isAdmin}
+                >
+                  {Object.entries(TIMETABLE_DIRECTIONS).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
                   ))}
                 </select>
               </div>

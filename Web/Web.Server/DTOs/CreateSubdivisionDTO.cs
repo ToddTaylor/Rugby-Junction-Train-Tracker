@@ -1,4 +1,6 @@
-﻿
+﻿using System.ComponentModel.DataAnnotations;
+using Web.Server.Enums;
+
 namespace Web.Server.DTOs
 {
     public class CreateSubdivisionDTO : IEquatable<CreateSubdivisionDTO?>
@@ -8,6 +10,9 @@ namespace Web.Server.DTOs
         public bool DpuCapable { get; set; } = false;
 
         public required string Name { get; set; }
+
+        [EnumDataType(typeof(TimetableDirection))]
+        public required TimetableDirection TimetableDirection { get; set; }
 
         public string? LocalTrainAddressIDs { get; set; }
 
@@ -25,13 +30,14 @@ namespace Web.Server.DTOs
                    RailroadID == other.RailroadID &&
                    DpuCapable == other.DpuCapable &&
                    Name == other.Name &&
+                   TimetableDirection == other.TimetableDirection &&
                    LocalTrainAddressIDs == other.LocalTrainAddressIDs &&
                    CustodianId == other.CustodianId;
         }
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(RailroadID, DpuCapable, Name, LocalTrainAddressIDs, CustodianId);
+            return HashCode.Combine(RailroadID, DpuCapable, Name, TimetableDirection, LocalTrainAddressIDs, CustodianId);
         }
 
         public static bool operator ==(CreateSubdivisionDTO? left, CreateSubdivisionDTO? right)

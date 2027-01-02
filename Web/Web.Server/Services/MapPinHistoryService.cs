@@ -163,10 +163,12 @@ namespace Web.Server.Services
                             {
                                 // Map pin has been at the same beacon for threshold time - set direction to null
                                 existingHistory.Direction = null;
+                                existingHistory.Heading = null;
                             }
                             else
                             {
                                 existingHistory.Direction = mapPin.Direction;
+                                existingHistory.Heading = mapPin.Heading;
                             }
                             existingHistory.Moving = mapPin.Moving;
                             existingHistory.IsLocal = mapPin.IsLocal;
@@ -194,6 +196,7 @@ namespace Web.Server.Services
                 ShareCode = mapPin.ShareCode,
                 CreatedRailroadID = mapPin.CreatedRailroadID,
                 Direction = mapPin.Direction,
+                Heading = mapPin.Heading,
                 Moving = mapPin.Moving,
                 IsLocal = mapPin.IsLocal,
                 AddressesJson = addressesJson,

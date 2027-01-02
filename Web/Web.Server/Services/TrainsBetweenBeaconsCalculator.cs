@@ -85,7 +85,7 @@ namespace Web.Server.Services
                 // The direction is cleared once a train has been at a beacon for hours: it may leave either way.
                 var onward = string.IsNullOrWhiteSpace(mapPin.Direction)
                     ? null
-                    : map.GetOnward(at, GetPreviousBeacon(mapPin, visits), mapPin.Direction);
+                    : map.GetOnward(at, GetPreviousBeacon(mapPin, visits), DirectionService.GetHeading(mapPin));
                 if (onward == null)
                 {
                     // At a railroad's only beacon no train ever gets a direction, so marking them all says nothing.
@@ -139,6 +139,7 @@ namespace Web.Server.Services
                 BeaconName = beaconNames[train.MapPin.BeaconID],
                 SubdivisionID = train.MapPin.SubdivisionId,
                 Direction = train.MapPin.Direction,
+                Heading = train.MapPin.Heading,
                 IsLocal = train.MapPin.IsLocal,
                 LastUpdate = train.MapPin.LastUpdate,
                 Status = train.Status,

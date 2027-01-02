@@ -16,6 +16,11 @@ namespace Web.Server.Services
     /// <param name="Ahead">The track leading away, when no beacon is ahead.</param>
     public sealed record OnwardTrack(IReadOnlyList<BeaconSegment> Segments, TrackPath? Ahead);
 
+    /// <summary>How a train reached a beacon.</summary>
+    /// <param name="Previous">The location of the last beacon it passed on the way, whether or not that one heard it.</param>
+    /// <param name="Heading">The compass bearing of the track where it came in.</param>
+    public sealed record BeaconArrival(TrackPoint Previous, double Heading);
+
     /// <summary>
     /// Which beacons of each railroad are next to each other, worked out by following the railroad's own track. The
     /// subdivision does not matter, as trains run through from one to the next.
@@ -30,6 +35,9 @@ namespace Web.Server.Services
 
         /// <summary>How much track to show past a railroad's last beacon.</summary>
         public const double AheadMiles = 5;
+
+        /// <summary>How much track at a beacon its bearing is measured over.</summary>
+        private const double HeadingMiles = 0.5;
 
         public static readonly BeaconNeighborMap Empty = new([], [], []);
 
@@ -111,10 +119,10 @@ namespace Web.Server.Services
 
         /// <summary>
         /// Where a train goes after a beacon, or null when that cannot be told. A train is taken to keep going away
-        /// from the beacon it was at before. The compass direction is used only when that beacon is not on this
-        /// railroad's track, because a line that winds can leave a beacon the other way.
+        /// from the beacon it was at before. Its heading, a compass bearing, is used only when that beacon is not on
+        /// this railroad's track, because a line that winds can leave a beacon the other way.
         /// </summary>
-        public OnwardTrack? GetOnward(RailroadBeacon at, RailroadBeacon? cameFrom, string? direction)
+        public OnwardTrack? GetOnward(RailroadBeacon at, RailroadBeacon? cameFrom, double? heading)
         {
             if (!_beacons.TryGetValue(at, out var position))
             {
@@ -122,13 +130,12 @@ namespace Web.Server.Services
             }
 
             var behind = cameFrom is RailroadBeacon previous ? FirstSegmentToward(at, previous) : null;
-            var compassBearing = BearingOf(direction);
             List<BeaconSegment> onward;
             if (behind != null)
             {
                 onward = _segmentsByBeacon[at].Where(segment => segment != behind).ToList();
             }
-            else if (compassBearing is double bearing)
+            else if (heading is double bearing)
             {
                 onward = _segmentsByBeacon[at]
                     .Where(segment => GeoMath.AngleBetween(
@@ -149,10 +156,41 @@ namespace Web.Server.Services
             var excluded = behind != null
                 ? _routes[behind.ID]
                 : _segmentsByBeacon[at].SelectMany(segment => _routes[segment.ID]);
-            var ahead = (behind != null ? BearingAwayFrom(behind, at, position) : compassBearing) is double leaving
+            var ahead = (behind != null ? BearingAwayFrom(behind, at, position) : heading) is double leaving
                 ? position.Track.FollowAhead(position.Node, leaving, excluded, AheadMiles)
                 : null;
             return new OnwardTrack([], ahead);
+        }
+
+        /// <summary>How a train came to a beacon from another one, or null when no track of the railroad joins them.</summary>
+        public BeaconArrival? GetArrival(RailroadBeacon at, RailroadBeacon cameFrom)
+        {
+            if (FirstSegmentToward(at, cameFrom) is not BeaconSegment segment)
+            {
+                return null;
+            }
+
+            var position = _beacons[at];
+            var previous = _beacons[segment.Other(at)].Node;
+            return new BeaconArrival(
+                position.Track[previous],
+                BearingAwayFrom(segment, at, position) ?? position.Track.Bearing(previous, position.Node));
+        }
+
+        /// <summary>
+        /// The compass bearing of the track at a beacon, the way closest to the given bearing. Null when the beacon is
+        /// not on its railroad's track or the track does not go that way.
+        /// </summary>
+        public double? GetTrackHeading(RailroadBeacon at, double bearing)
+        {
+            if (!_beacons.TryGetValue(at, out var position)
+                || position.Track.FollowAhead(position.Node, bearing, [], HeadingMiles) is not TrackPath path)
+            {
+                return null;
+            }
+
+            var (start, end) = (path.Points[0], path.Points[^1]);
+            return GeoMath.BearingDegrees(start.Latitude, start.Longitude, end.Latitude, end.Longitude);
         }
 
         /// <summary>The neighbor a train at one beacon passes first on its way to another, or null when there is no way.</summary>
@@ -199,7 +237,7 @@ namespace Web.Server.Services
             foreach (var node in route)
             {
                 var point = position.Track[node];
-                if (GeoMath.DistanceMiles(here.Latitude, here.Longitude, point.Latitude, point.Longitude) >= 0.5)
+                if (GeoMath.DistanceMiles(here.Latitude, here.Longitude, point.Latitude, point.Longitude) >= HeadingMiles)
                 {
                     return position.Track.Bearing(node, position.Node);
                 }
@@ -232,18 +270,5 @@ namespace Web.Server.Services
                 return false;
             });
         }
-
-        private static double? BearingOf(string? direction) => direction?.Trim().ToUpperInvariant() switch
-        {
-            "N" => 0,
-            "NE" => 45,
-            "E" => 90,
-            "SE" => 135,
-            "S" => 180,
-            "SW" => 225,
-            "W" => 270,
-            "NW" => 315,
-            _ => null
-        };
     }
 }

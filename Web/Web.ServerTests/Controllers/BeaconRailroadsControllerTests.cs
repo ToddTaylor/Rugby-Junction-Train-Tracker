@@ -148,7 +148,6 @@ public class BeaconRailroadsControllerTests
 
         var mapped = new BeaconRailroad
         {
-            Direction = dto.Direction,
             Latitude = dto.Latitude,
             Longitude = dto.Longitude,
             Milepost = dto.Milepost,
@@ -175,7 +174,6 @@ public class BeaconRailroadsControllerTests
         {
             BeaconID = 1,
             SubdivisionID = 1,
-            Direction = Direction.NorthSouth,
             Latitude = 43.3,
             Longitude = -88.2,
             Milepost = 101.5,
@@ -198,7 +196,6 @@ public class BeaconRailroadsControllerTests
         {
             BeaconID = existing.BeaconID,
             SubdivisionID = existing.SubdivisionID,
-            Direction = existing.Direction,
             Latitude = existing.Latitude,
             Longitude = existing.Longitude,
             Milepost = existing.Milepost,

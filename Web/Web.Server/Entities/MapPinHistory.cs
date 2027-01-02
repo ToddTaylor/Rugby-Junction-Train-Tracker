@@ -31,7 +31,11 @@ namespace Web.Server.Entities
         [NotMapped]
         public BeaconRailroad? BeaconRailroad { get; set; }
 
+        /// <summary>The timetable direction, N, S, E or W, shown as text. Null when it is not known.</summary>
         public string? Direction { get; set; }
+
+        /// <summary>The compass bearing of the track, 0 to 359, for drawing the arrow. Null when <see cref="Direction"/> is.</summary>
+        public int? Heading { get; set; }
 
         public bool? Moving { get; set; }
 

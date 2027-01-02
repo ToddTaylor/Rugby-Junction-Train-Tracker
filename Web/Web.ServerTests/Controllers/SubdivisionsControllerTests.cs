@@ -6,6 +6,7 @@ using Moq;
 using Web.Server.Controllers.v1;
 using Web.Server.DTOs;
 using Web.Server.Entities;
+using Web.Server.Enums;
 using Web.Server.Services;
 
 namespace Web.ServerTests.Controllers;
@@ -34,6 +35,7 @@ public class SubdivisionsControllerTests
         var dto = new UpdateSubdivisionDTO
         {
             ID = 10,
+            TimetableDirection = TimetableDirection.NorthSouth,
             Name = "River",
             RailroadID = 3,
             DpuCapable = true,
@@ -118,6 +120,7 @@ public class SubdivisionsControllerTests
         var dto = new UpdateSubdivisionDTO
         {
             ID = 11,
+            TimetableDirection = TimetableDirection.NorthSouth,
             Name = "North Updated",
             RailroadID = 4,
             DpuCapable = false,
@@ -191,6 +194,7 @@ public class SubdivisionsControllerTests
         var dto = new UpdateSubdivisionDTO
         {
             ID = 12,
+            TimetableDirection = TimetableDirection.NorthSouth,
             Name = "East",
             RailroadID = 9,
             DpuCapable = true,
@@ -210,6 +214,30 @@ public class SubdivisionsControllerTests
     }
 
     [TestMethod]
+    public async Task PutSubdivision_AssignedCustodian_CannotChangeTheTimetableDirection()
+    {
+        var subdivisionServiceMock = new Mock<ISubdivisionService>();
+        var userServiceMock = new Mock<IUserService>();
+        subdivisionServiceMock.Setup(s => s.GetSubdivisionAsync(12))
+            .ReturnsAsync(new Subdivision { ID = 12, Name = "East", RailroadID = 9, CustodianId = 61 });
+        userServiceMock.Setup(s => s.GetUserByIdAsync(61)).ReturnsAsync(new User
+        {
+            ID = 61,
+            IsActive = true,
+            UserRoles = [new UserRole { Role = new Role { RoleName = "Custodian" }, User = null!, AssignedAt = DateTime.UtcNow }]
+        });
+        var controller = CreateController(subdivisionServiceMock, userServiceMock, new Mock<ILogger<SubdivisionsController>>(), new Mock<IMapper>(), 61);
+
+        var result = await controller.PutSubdivision(12, new UpdateSubdivisionDTO
+        {
+            ID = 12, Name = "East", RailroadID = 9, CustodianId = 61, TimetableDirection = TimetableDirection.EastWest
+        });
+
+        Assert.AreEqual(StatusCodes.Status403Forbidden, (result as ObjectResult)?.StatusCode);
+        subdivisionServiceMock.Verify(s => s.UpdateSubdivisionAsync(It.IsAny<Subdivision>()), Times.Never);
+    }
+
+    [TestMethod]
     public async Task PutSubdivision_Admin_CanUpdateAllFields()
     {
         var subdivisionServiceMock = new Mock<ISubdivisionService>();
@@ -220,6 +248,7 @@ public class SubdivisionsControllerTests
         var dto = new UpdateSubdivisionDTO
         {
             ID = 13,
+            TimetableDirection = TimetableDirection.NorthSouth,
             Name = "West Updated",
             RailroadID = 14,
             DpuCapable = true,

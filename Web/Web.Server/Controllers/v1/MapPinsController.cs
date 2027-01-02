@@ -120,6 +120,7 @@ namespace Web.Server.Controllers.v1
                     dto.BeaconID = history.BeaconID;
                     dto.SubdivisionID = history.SubdivisionId;
                     dto.Direction = history.Direction;
+                    dto.Heading = history.Heading;
                     dto.Moving = history.Moving;
                     dto.IsLocal = history.IsLocal;
 

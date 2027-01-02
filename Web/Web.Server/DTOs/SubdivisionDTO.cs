@@ -1,4 +1,6 @@
-﻿namespace Web.Server.DTOs
+﻿using Web.Server.Enums;
+
+namespace Web.Server.DTOs
 {
     public class SubdivisionDTO
     {
@@ -7,6 +9,8 @@
         public bool DpuCapable { get; set; }
 
         public required string Name { get; set; }
+
+        public TimetableDirection TimetableDirection { get; set; }
 
         public string? LocalTrainAddressIDs { get; set; }
 

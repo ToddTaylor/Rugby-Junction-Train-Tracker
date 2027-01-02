@@ -178,6 +178,7 @@ export async function toggleSubdivisionLocalTrainAddress(
     name: subdivision.name,
     railroadID: subdivision.railroadID,
     dpuCapable: subdivision.dpuCapable,
+    timetableDirection: subdivision.timetableDirection,
     localTrainAddressIDs: serializeLocalTrainAddressIDs(Array.from(ids)),
     custodianId: subdivision.custodianId ?? null,
   };

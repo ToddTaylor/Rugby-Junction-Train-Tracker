@@ -12,11 +12,8 @@ export interface AdminBeaconRailroad {
   online: boolean;
   /** False when an admin has disabled this row: it is off the map and its telemetry is ignored, but its settings are kept. */
   enabled: boolean;
-  direction: Direction;
   telemetryStaleHoursOverride?: number | null;
 }
-
-export type Direction = 'All' | 'NorthSouth' | 'EastWest' | 'NortheastSouthwest' | 'NorthwestSoutheast';
 
 export interface CreateBeaconRailroad {
   beaconID: number;
@@ -26,7 +23,6 @@ export interface CreateBeaconRailroad {
   milepost: number;
   multipleTracks: boolean;
   online: boolean;
-  direction: Direction;
   telemetryStaleHoursOverride?: number | null;
 }
 
@@ -38,6 +34,5 @@ export interface UpdateBeaconRailroad {
   milepost: number;
   multipleTracks: boolean;
   online: boolean;
-  direction: Direction;
   telemetryStaleHoursOverride?: number | null;
 }

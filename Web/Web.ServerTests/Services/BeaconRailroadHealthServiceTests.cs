@@ -329,7 +329,6 @@ namespace Web.ServerTests.Services
                 SubdivisionID = 1,
                 Beacon = beacon,
                 Subdivision = subdivision,
-                Direction = Direction.All,
                 Latitude = 0,
                 Longitude = 0,
                 Milepost = 0,
@@ -448,7 +447,6 @@ namespace Web.ServerTests.Services
                 BeaconID = 1,
                 SubdivisionID = 2,
                 Subdivision = subdivision,
-                Direction = Direction.All,
                 CreatedAt = DateTime.UtcNow.AddDays(-1),
                 LastUpdate = DateTime.UtcNow.AddHours(-3),
             });
@@ -551,7 +549,6 @@ namespace Web.ServerTests.Services
                 SubdivisionID = subdivisionId,
                 Beacon = beacon,
                 Subdivision = subdivision,
-                Direction = Direction.All,
                 Latitude = 0,
                 Longitude = 0,
                 Milepost = 0,

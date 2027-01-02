@@ -221,10 +221,10 @@ namespace Web.Server.Data
                     .HasConversion(Converters.NullableUtcDateTimeConverter);
             }
 
-            // Converts the Direction enum to text in the database instead of an int
-            modelBuilder.Entity<BeaconRailroad>()
-                    .Property(br => br.Direction)
-                    .HasConversion(new EnumToStringConverter<Direction>());
+            // Converts the enum to text in the database instead of an int
+            modelBuilder.Entity<Subdivision>()
+                    .Property(s => s.TimetableDirection)
+                    .HasConversion(new EnumToStringConverter<TimetableDirection>());
 
             // Composite keys
             modelBuilder.Entity<BeaconRailroad>()

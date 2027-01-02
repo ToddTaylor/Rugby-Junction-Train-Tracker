@@ -124,7 +124,7 @@ const ColorPicker: React.FC<Pick<MapMenuProps, 'settings' | 'onChange'>> = ({ se
     const { mapTheme, trainsBetweenBeaconsColor: chosen } = settings;
     // The map is covered by the menu on a phone, so a sample shows how the color looks.
     const samplePin = useMemo(() => String(createUnheardTrainIcon({
-        kind: 'segment', directions: ['E'], count: 1, dimmed: false, isLocal: false, trainColor: chosen, mapTheme, size: 28
+        kind: 'segment', rotations: [90], count: 1, dimmed: false, isLocal: false, trainColor: chosen, mapTheme, size: 28
     }).options.html), [chosen, mapTheme]);
     return (
         <div className="menu-colors">
