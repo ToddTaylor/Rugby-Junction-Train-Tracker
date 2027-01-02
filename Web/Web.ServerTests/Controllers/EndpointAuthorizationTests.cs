@@ -42,6 +42,7 @@ public class EndpointAuthorizationTests
         ["ServerHealthController.RemoveDeviceKey"] = ServerHealth,
         ["ServerHealthController.RequestCommand"] = ServerHealth,
         ["ServerHealthController.CancelCommand"] = ServerHealth,
+        ["UserSettingsController.UpdateSettings"] = "Changes only the settings of the signed-in user.",
         ["UserTrackedPinsController.UpdateTrackedPinSymbol"] = OwnPins,
         ["UserTrackedPinsController.UpdateTrackedPinLocation"] = OwnPins,
         ["UserTrackedPinsController.RemoveTrackedPin"] = OwnPins,

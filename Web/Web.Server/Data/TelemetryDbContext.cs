@@ -16,6 +16,7 @@ namespace Web.Server.Data
         public DbSet<Address> Addresses { get; set; }
         public DbSet<Beacon> Beacons { get; set; }
         public DbSet<BeaconRailroad> BeaconRailroads { get; set; }
+        public DbSet<UserSettings> UserSettings { get; set; }
         public DbSet<BeaconDiagnostics> BeaconDiagnostics { get; set; }
         public DbSet<BeaconServerState> BeaconServerStates { get; set; }
         public DbSet<BeaconDeviceKey> BeaconDeviceKeys { get; set; }
@@ -337,6 +338,12 @@ namespace Web.Server.Data
                 .HasOne(utp => utp.MapPin)
                 .WithMany()
                 .HasForeignKey(utp => utp.MapPinId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<UserSettings>()
+                .HasOne(s => s.User)
+                .WithOne()
+                .HasForeignKey<UserSettings>(s => s.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             // Trackage Rights relationships

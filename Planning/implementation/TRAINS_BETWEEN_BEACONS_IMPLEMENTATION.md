@@ -55,5 +55,9 @@ Times count from the map pin's `LastUpdate`. Past a junction, the longest way co
 - **Two pins for one train.** A HOT/EOT pin and a DPU pin that have not merged are listed as two trains.
 - **Beacon offline.** The server does not consider it. The map knows each beacon's status and draws the track in dashes.
 
+## User settings
+
+Users can turn the lit track and dashed pins off and choose their color in the map menu; both are saved with the account (`UserSettings`). When off, the layer is not drawn and the legend leaves the section out, but the client still receives the trains, so turning it on shows them at once. The colors are in `utils/trainColors.ts`, each with a shade per map theme. The server accepts only the same names (`UserSettingsDTO`), so a new color must be added in both. None is the green or red of a moving or stopped train.
+
 ## Tests
 `BeaconNeighborMapTests`, `TrainsBetweenBeaconsCalculatorTests` and `TrainsBetweenBeaconsMonitorServiceTests` use the real track file and real beacon positions (`TestBeacons`). On the client: `trainsBetweenBeacons.test.ts`, `useTrainsBetweenBeacons.test.tsx` and `TrainsBetweenBeaconsLayer.test.tsx`.

@@ -1,9 +1,7 @@
 ﻿import React, { lazy, Suspense, useEffect, useState, useRef, useMemo, useCallback } from 'react';
-import HamburgerMenu from '../components/HamburgerMenu';
 import LegendButton from '../components/LegendButton';
 import LegendPanel from '../components/LegendPanel';
-import RailroadFilterPanel from '../components/RailroadFilterPanel';
-import { List, TrainTrack } from 'lucide-react';
+import MapMenu from '../components/MapMenu';
 import {
     AttributionControl,
     MapContainer,
@@ -32,6 +30,7 @@ import { getTrackedMapPins, updateTrackedPinLocation, refreshTrackedPinsFromApi,
 import { metersToLongitudeDegrees, pixelsToMeters } from '../utils/geo';
 import { updateMapPins, updateBeacon, removeBeacon, removeMapPin } from '../utils/updateHelpers';
 import { useRailways } from '../hooks/useRailways';
+import { useMapSettings } from '../hooks/useMapSettings';
 import { useBeacons } from '../hooks/useBeacons';
 import { useMileposts } from '../hooks/useMileposts';
 import { useDefectDetectors } from '../hooks/useDefectDetectors';
@@ -42,7 +41,7 @@ import { useAuth } from '../hooks/useAuth';
 import { invalidateBeaconHistoryCache } from '../services/mapPinsHistory';
 import { parseSessionRoles } from '../utils/roles';
 import { PassengerMapPin } from '../types/PassengerMapPin';
-import { DEFAULT_SELECTED_OWNERS, isTrackSelected, summarizeOwners } from '../utils/railroadOwners';
+import { isTrackSelected, summarizeOwners } from '../utils/railroadOwners';
 import { withoutNormalPin } from '../utils/trainsBetweenBeacons';
 import { getPassengerMapPins } from '../api/passengerMapPins';
 import { checkSession } from '../api/auth';
@@ -111,28 +110,11 @@ const RailMap: React.FC = () => {
     const savedMapState = JSON.parse(localStorage.getItem('mapState') || 'null');
     const [mapZoom, setMapZoom] = useState<number>(savedMapState?.zoom || 7);
     const [mapCenter, setMapCenter] = useState<LatLngTuple>(savedMapState?.center || fallbackCenter);
-    const [mapTheme, setMapTheme] = useState(() => localStorage.getItem('mapTheme') || 'dark');
     const [mapReady, setMapReady] = useState(false);
-    const [hourFormat, setHourFormat] = useState(() => localStorage.getItem('hourFormat') || '24');
-    const [milepostLayerVisible, setMilepostLayerVisible] = useState(() => {
-        const saved = localStorage.getItem('milepostLayerVisible');
-        return saved !== 'false';
-    });
-    const [defectDetectorLayerVisible, setDefectDetectorLayerVisible] = useState(() => {
-        const saved = localStorage.getItem('defectDetectorLayerVisible');
-        return saved !== 'false';
-    });
-    // Railroad owner codes whose tracks are highlighted; the other tracks are dimmed.
-    const [selectedRailroads, setSelectedRailroads] = useState<Set<string>>(() => {
-        try {
-            const saved = JSON.parse(localStorage.getItem('selectedRailroads') || 'null');
-            if (Array.isArray(saved)) return new Set(saved);
-        } catch { /* fall back to the default */ }
-        return new Set(DEFAULT_SELECTED_OWNERS);
-    });
-    const [railroadPanelOpen, setRailroadPanelOpen] = useState(false);
     const [legendOpen, setLegendOpen] = useState(false);
     const closeLegend = useCallback(() => setLegendOpen(false), []);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const closeMenu = useCallback(() => setMenuOpen(false), []);
 
     // Modal state for beacon history
     const [historyModalOpen, setHistoryModalOpen] = useState(false);
@@ -149,6 +131,11 @@ const RailMap: React.FC = () => {
     // Auth for admin button
     const { session, logout } = useAuth();
     const { canViewSupportAddresses, isAdmin, isCustodian } = parseSessionRoles(session?.roles);
+
+    const { settings, updateSettings, refreshSettings } = useMapSettings(session?.userId);
+    const { mapTheme, hourFormat, trainsBetweenBeaconsColor, trainsBetweenBeaconsVisible } = settings;
+    // Railroad owner codes whose tracks are highlighted; the other tracks are dimmed.
+    const selectedRailroads = useMemo(() => new Set(settings.selectedRailroads), [settings.selectedRailroads]);
 
     // Use custom hooks for data
     const { trackData, trackDataLoading } = useRailways();
@@ -201,6 +188,7 @@ const RailMap: React.FC = () => {
         await Promise.all([refreshMapPins(), refreshBeacons()]);
         mergeLatestBeaconUpdates();
         refreshPassengerPins();
+        refreshSettings();
         refreshTrainsBetweenBeacons().catch(error => console.error('Error fetching trains between beacons:', error));
         refreshTrackedPinsFromApi().then(setTrackedPinsState).catch(() => {
             // fallback silently to cached state
@@ -861,57 +849,7 @@ const RailMap: React.FC = () => {
         container.classList.toggle('map-zoomed-in', mapZoom >= DARK_TILE_ZOOMED_IN_MIN_ZOOM);
     }, [mapZoom, mapReady]);
 
-    const handleToggleTheme = () => {
-        setMapTheme(prev => {
-            const next = prev === 'dark' ? 'light' : 'dark';
-            localStorage.setItem('mapTheme', next);
-            return next;
-        });
-    };
-
-    const handleToggleHourFormat = () => {
-        setHourFormat(prev => {
-            const next = prev === '24' ? '12' : '24';
-            localStorage.setItem('hourFormat', next);
-            return next;
-        });
-    };
-
-    const handleToggleMilepostLayer = () => {
-        setMilepostLayerVisible(prev => {
-            const next = !prev;
-            localStorage.setItem('milepostLayerVisible', String(next));
-            return next;
-        });
-    };
-
-    const handleToggleDefectDetectorLayer = () => {
-        setDefectDetectorLayerVisible(prev => {
-            const next = !prev;
-            localStorage.setItem('defectDetectorLayerVisible', String(next));
-            return next;
-        });
-    };
-
-    const updateSelectedRailroads = (next: Set<string>) => {
-        setSelectedRailroads(next);
-        try { localStorage.setItem('selectedRailroads', JSON.stringify([...next])); } catch { /* ignore quota */ }
-    };
-
-    const handleToggleRailroad = (code: string) => {
-        const next = new Set(selectedRailroads);
-        if (next.has(code)) next.delete(code);
-        else next.add(code);
-        updateSelectedRailroads(next);
-    };
-
     const cacheBuster = ICON_CACHE_BUSTER;
-    const milepostIconSrc = milepostLayerVisible
-        ? (mapTheme === 'dark' ? `/icons/milepost-on-dark.svg${cacheBuster}` : `/icons/milepost-on-light.svg${cacheBuster}`)
-        : (mapTheme === 'dark' ? `/icons/milepost-off-dark.svg${cacheBuster}` : `/icons/milepost-off-light.svg${cacheBuster}`);
-    const defectDetectorIconSrc = defectDetectorLayerVisible
-        ? (mapTheme === 'dark' ? `/icons/defect-detector-on-dark.svg${cacheBuster}` : `/icons/defect-detector-on-light.svg${cacheBuster}`)
-        : (mapTheme === 'dark' ? `/icons/defect-detector-off-dark.svg${cacheBuster}` : `/icons/defect-detector-off-light.svg${cacheBuster}`);
 
     const handleLogout = async () => {
         const confirmed = window.confirm("Are you sure you want to log out?");
@@ -939,8 +877,6 @@ const RailMap: React.FC = () => {
         window.open('/docs/', '_blank', 'noopener,noreferrer');
     };
 
-    // Hamburger menu state
-    const [menuOpen, setMenuOpen] = useState(false);
     // Hamburger icon
     const hamburgerIcon = (
         <img
@@ -949,68 +885,6 @@ const RailMap: React.FC = () => {
             style={{ width: 32, height: 32 }}
         />
     );
-    // Menu items
-    const menuItems = [
-        {
-            icon: <img src={`/icons/settings.svg${cacheBuster}`} alt="Admin settings" style={{ width: 26, height: 26 }} />,
-            label: 'Admin Settings',
-            onClick: () => { window.location.href = '/admin'; },
-            visible: !!canViewSupportAddresses,
-        },
-        {
-            icon: <img src={mapTheme === 'dark' ? `/icons/moon.svg${cacheBuster}` : `/icons/sun.svg${cacheBuster}`} alt={mapTheme === 'dark' ? 'Dark mode' : 'Light mode'} style={{ width: 28, height: 28 }} />,
-            label: mapTheme === 'dark' ? 'Dark Mode' : 'Light Mode',
-            onClick: handleToggleTheme,
-            visible: true,
-        },
-        {
-            icon: (
-                <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="14" cy="14" r="13" stroke="#fff" strokeWidth="2" fill={mapTheme === 'dark' ? '#222' : 'transparent'} />
-                    <text x="50%" y="50%" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#fff">{hourFormat}</text>
-                </svg>
-            ),
-            label: hourFormat === '12' ? '12-hour Format' : '24-hour Format',
-            onClick: handleToggleHourFormat,
-            visible: true,
-        },
-        {
-            icon: <img src={milepostIconSrc} alt={milepostLayerVisible ? 'Mileposts on' : 'Mileposts off'} style={{ width: 28, height: 28 }} />,
-            label: milepostLayerVisible ? 'Mileposts On' : 'Mileposts Off',
-            onClick: handleToggleMilepostLayer,
-            visible: true,
-        },
-        {
-            icon: <img src={defectDetectorIconSrc} alt={defectDetectorLayerVisible ? 'Defect detectors on' : 'Defect detectors off'} style={{ width: 28, height: 28 }} />,
-            label: defectDetectorLayerVisible ? 'Defect Detectors On' : 'Defect Detectors Off',
-            onClick: handleToggleDefectDetectorLayer,
-            visible: true,
-        },
-        {
-            icon: <TrainTrack color="#fff" size={28} strokeWidth={1.75} aria-hidden="true" />,
-            label: 'Railroads',
-            onClick: () => setRailroadPanelOpen(true),
-            visible: true,
-        },
-        {
-            icon: <List color="#fff" size={28} strokeWidth={1.75} aria-hidden="true" />,
-            label: 'Legend',
-            onClick: () => setLegendOpen(true),
-            visible: true,
-        },
-        {
-            icon: <img src={`/icons/book.svg${cacheBuster}`} alt="User guide" style={{ width: 26, height: 26 }} />,
-            label: 'User Guide',
-            onClick: handleOpenUserGuide,
-            visible: true,
-        },
-        {
-            icon: <img src={`/icons/logout.svg${cacheBuster}`} alt="Log out" style={{ width: 26, height: 26 }} />,
-            label: 'Log Out',
-            onClick: handleLogout,
-            visible: true,
-        },
-    ];
     return (
         <>
             <AccessEndingBanner ending={accessEnding} />
@@ -1018,28 +892,14 @@ const RailMap: React.FC = () => {
                 <button
                     style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                     onClick={() => {
-                        setRailroadPanelOpen(false);
+                        setLegendOpen(false);
                         setMenuOpen(v => !v);
                     }}
                     aria-label="Open menu"
+                    aria-expanded={menuOpen}
                 >
                     {hamburgerIcon}
                 </button>
-                <HamburgerMenu
-                    items={menuItems}
-                    open={menuOpen}
-                    onClose={() => setMenuOpen(false)}
-                />
-                <RailroadFilterPanel
-                    open={railroadPanelOpen}
-                    owners={railroadOwners}
-                    selectedOwners={selectedRailroads}
-                    onToggleOwner={handleToggleRailroad}
-                    onSelectAll={() => updateSelectedRailroads(new Set(railroadOwners.map(owner => owner.code)))}
-                    onSelectNone={() => updateSelectedRailroads(new Set())}
-                    onSelectDefault={() => updateSelectedRailroads(new Set(DEFAULT_SELECTED_OWNERS))}
-                    onClose={() => setRailroadPanelOpen(false)}
-                />
             </div>
             <MapContainer
                 center={mapCenter}
@@ -1076,21 +936,21 @@ const RailMap: React.FC = () => {
                     />
                 )}
 
-                {milepostLayerVisible && <MilepostLayer
+                {settings.milepostsVisible && <MilepostLayer
                     mapRef={mapRef}
                     points={milepostPoints}
                     mapZoom={mapZoom}
                     mapCenter={mapCenter}
-                    mapTheme={mapTheme as 'dark' | 'light'}
+                    mapTheme={mapTheme}
                     minZoom={MILEPOST_LABEL_MIN_ZOOM}
                 />}
 
-                {defectDetectorLayerVisible && <DefectDetectorLayer
+                {settings.defectDetectorsVisible && <DefectDetectorLayer
                     mapRef={mapRef}
                     detectors={defectDetectors}
                     mapZoom={mapZoom}
                     mapCenter={mapCenter}
-                    mapTheme={mapTheme as 'dark' | 'light'}
+                    mapTheme={mapTheme}
                 />}
 
                 {/* Railroad tracks added imperatively via Leaflet GeoJSON layer */}
@@ -1119,7 +979,7 @@ const RailMap: React.FC = () => {
                 {beaconsLoaded && <BeaconMarkers 
                     pins={beacons} 
                     zoom={mapZoom} 
-                    mapTheme={mapTheme as 'dark' | 'light'} 
+                    mapTheme={mapTheme} 
                     beaconLastUpdateMap={beaconLastUpdateMap}
                     onBeaconClick={handleBeaconClick}
                     trackedPins={labelTrackedPins}
@@ -1128,7 +988,7 @@ const RailMap: React.FC = () => {
                 />}
 
                 {/* Trains that have gone quiet between two beacons */}
-                {beaconsLoaded && <TrainsBetweenBeaconsLayer
+                {beaconsLoaded && trainsBetweenBeaconsVisible && <TrainsBetweenBeaconsLayer
                     trains={trainsWithoutPin}
                     segments={beaconSegments}
                     beacons={beacons}
@@ -1136,7 +996,8 @@ const RailMap: React.FC = () => {
                     trackedPins={trackedPinsState}
                     zoom={mapZoom}
                     size={MARKER_SIZE_PX}
-                    mapTheme={mapTheme as 'dark' | 'light'}
+                    mapTheme={mapTheme}
+                    trainColor={trainsBetweenBeaconsColor}
                     hourFormat={hourFormat}
                     now={pruneNow}
                     onTrackedPinsChanged={setTrackedPinsState}
@@ -1148,7 +1009,7 @@ const RailMap: React.FC = () => {
                     zoom={mapZoom}
                     maxPinAgeMinutes={MAX_PIN_AGE_MINUTES}
                     trackedPins={trackedPinsState}
-                    mapTheme={mapTheme as 'dark' | 'light'}
+                    mapTheme={mapTheme}
                     hourFormat={hourFormat}
                     canViewSupportAddresses={canViewSupportAddresses}
                     isAdmin={isAdmin}
@@ -1160,19 +1021,38 @@ const RailMap: React.FC = () => {
                     <PassengerTelemetryMarkers
                         pins={passengerMapPins}
                         zoom={mapZoom}
-                        mapTheme={mapTheme as 'dark' | 'light'}
+                        mapTheme={mapTheme}
                     />
                 )}
 
-                <UserLocationPin mapTheme={mapTheme as 'dark' | 'light'} />
+                <UserLocationPin mapTheme={mapTheme} />
                 
                 <FindMeControl mapRef={mapRef} />
 
-                <LegendButton open={legendOpen} mapTheme={mapTheme as 'dark' | 'light'} onClick={() => setLegendOpen(v => !v)} />
+                <LegendButton open={legendOpen} mapTheme={mapTheme} onClick={() => {
+                    setMenuOpen(false);
+                    setLegendOpen(v => !v);
+                }} />
 
             </MapContainer>
 
-            <LegendPanel open={legendOpen} mapTheme={mapTheme as 'dark' | 'light'} onClose={closeLegend} />
+            <MapMenu
+                open={menuOpen}
+                settings={settings}
+                railroadOwners={railroadOwners}
+                showAdmin={!!canViewSupportAddresses}
+                onChange={updateSettings}
+                onClose={closeMenu}
+                onOpenAdmin={() => { window.location.href = '/admin'; }}
+                onOpenLegend={() => {
+                    setMenuOpen(false);
+                    setLegendOpen(true);
+                }}
+                onOpenUserGuide={handleOpenUserGuide}
+                onLogout={handleLogout}
+            />
+            <LegendPanel open={legendOpen} mapTheme={mapTheme} trainColor={trainsBetweenBeaconsColor}
+                showTrainsBetween={trainsBetweenBeaconsVisible} onClose={closeLegend} />
 
             {/* Beacon History Modal. It is downloaded the first time a beacon is clicked, and stays mounted after that. */}
             {historyModalUsed && <Suspense fallback={null}><BeaconHistoryModal
@@ -1184,7 +1064,7 @@ const RailMap: React.FC = () => {
                 railroad={selectedRailroad}
                 subdivision={selectedSubdivision}
                 subdivisions={selectedSubdivisions}
-                theme={mapTheme as 'dark' | 'light'}
+                theme={mapTheme}
                 lastUpdate={latestBeaconUpdate(beaconLastUpdateMap, { beaconID: selectedBeaconID, subdivisionID: selectedSubdivisionID, subdivisions: selectedSubdivisions })?.lastUpdate}
                 mapPins={mapPins}
                 trackedPins={trackedPinsState}

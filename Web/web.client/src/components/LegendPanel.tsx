@@ -1,72 +1,51 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { X } from 'lucide-react';
+import React, { useMemo } from 'react';
+import SidePanel from './SidePanel';
 import './LegendPanel.css';
 import { buildDetectorIconHtml } from './defectDetectorIcon';
 import { createTelemetryIcon } from './telemetryMarkerIcon';
-import { createUnheardTrainIcon, unheardTrainColor, type UnheardTrainIconOptions } from './trainsBetweenBeaconsIcon';
+import { createUnheardTrainIcon, type UnheardTrainIconOptions } from './trainsBetweenBeaconsIcon';
 import { BEACON_OFFLINE_COLOR, BEACON_ONLINE_COLOR } from '../constants/beaconColors';
 import { trackStyle } from '../utils/trackStyle';
+import { TRAIN_COLORS, type TrainColor } from '../utils/trainColors';
 
 type MapTheme = 'dark' | 'light';
 
 interface LegendPanelProps {
     open: boolean;
     mapTheme: MapTheme;
+    trainColor: TrainColor;
+    /** Off when the user turned trains between antennas off; they are left out then. */
+    showTrainsBetween: boolean;
     onClose: () => void;
 }
 
 /**
- * Explains the icons and colors on the map. It slides in from the right, beside the map on a wide screen and over
- * all of it on a phone. The symbols come from the functions the map draws with, so they stay the same as the map's.
+ * Explains the icons and colors on the map. The symbols come from the functions the map draws with, so they stay the
+ * same as the map's.
  */
-const LegendPanel: React.FC<LegendPanelProps> = ({ open, mapTheme, onClose }) => {
-    const closeRef = useRef<HTMLButtonElement>(null);
-    const sections = useMemo(() => legendSections(mapTheme), [mapTheme]);
-
-    useEffect(() => {
-        if (!open) return;
-        const opener = document.activeElement as HTMLElement | null;
-        closeRef.current?.focus({ preventScroll: true });
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose();
-        };
-        document.addEventListener('keydown', closeOnEscape);
-        return () => {
-            document.removeEventListener('keydown', closeOnEscape);
-            opener?.focus({ preventScroll: true });
-        };
-    }, [open, onClose]);
+const LegendPanel: React.FC<LegendPanelProps> = ({ open, mapTheme, trainColor, showTrainsBetween, onClose }) => {
+    const sections = useMemo(
+        () => legendSections(mapTheme, trainColor).filter(section => showTrainsBetween || section.title !== TRAINS_BETWEEN),
+        [mapTheme, trainColor, showTrainsBetween]
+    );
 
     return (
-        <aside
-            role="dialog"
-            aria-label="Legend"
-            className={`legend-panel legend-panel--${mapTheme}${open ? ' legend-panel--open' : ''}`}
-        >
-            <div className="legend-header">
-                <h2>Legend</h2>
-                <button ref={closeRef} type="button" className="legend-close" onClick={onClose}>
-                    <X size={20} aria-hidden="true" />Close
-                </button>
-            </div>
-            <div className="legend-body">
-                {sections.map(({ title, intro, rows }) => (
-                    <section key={title}>
-                        <h3>{title}</h3>
-                        {intro && <p>{intro}</p>}
-                        <ul>
-                            {rows.map(([symbol, name, note]) => (
-                                <li key={name}>
-                                    <div className="legend-symbol" aria-hidden="true">{symbol}</div>
-                                    <div><strong>{name}</strong>{note && <span>{note}</span>}</div>
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-                ))}
-            </div>
-            <button type="button" className="legend-back" onClick={onClose}>Back to map</button>
-        </aside>
+        <SidePanel open={open} title="Legend" mapTheme={mapTheme} onClose={onClose}>
+            {sections.map(({ title, intro, rows }) => (
+                <section key={title}>
+                    <h3>{title}</h3>
+                    {intro && <p>{intro}</p>}
+                    <ul className="legend-rows">
+                        {rows.map(([symbol, name, note]) => (
+                            <li key={name}>
+                                <div className="legend-symbol" aria-hidden="true">{symbol}</div>
+                                <div><strong>{name}</strong>{note && <span>{note}</span>}</div>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            ))}
+        </SidePanel>
     );
 };
 
@@ -75,6 +54,7 @@ export default React.memo(LegendPanel);
 type LegendRow = [symbol: React.ReactNode, name: string, note?: string];
 
 const PIN_SIZE = 28;
+const TRAINS_BETWEEN = 'Trains between antennas';
 
 /** Icon HTML made by the map's own icon functions from the fixed values below. */
 const Html: React.FC<{ html: string | HTMLElement | false | undefined; x?: number }> = ({ html, x }) => (
@@ -84,16 +64,16 @@ const Html: React.FC<{ html: string | HTMLElement | false | undefined; x?: numbe
     />
 );
 
-function legendSections(mapTheme: MapTheme): { title: string; intro?: string; rows: LegendRow[] }[] {
+function legendSections(mapTheme: MapTheme, trainColor: TrainColor): { title: string; intro?: string; rows: LegendRow[] }[] {
     const train = (direction: string | null, moving?: boolean, options: { local?: boolean; trackColor?: string; brightness?: number; x?: number } = {}) => (
         <Html x={options.x} html={createTelemetryIcon(direction, moving, options.local, mapTheme, options.brightness ?? 1, options.trackColor, PIN_SIZE).options.html} />
     );
     const unheard = (options: Partial<UnheardTrainIconOptions> = {}, x?: number) => (
         <Html x={x} html={createUnheardTrainIcon({
-            kind: 'segment', directions: ['E'], count: 1, dimmed: false, isLocal: false, mapTheme, size: PIN_SIZE, ...options
+            kind: 'segment', directions: ['E'], count: 1, dimmed: false, isLocal: false, trainColor, mapTheme, size: PIN_SIZE, ...options
         }).options.html} />
     );
-    const unheardColor = unheardTrainColor(mapTheme);
+    const unheardColor = TRAIN_COLORS[trainColor][mapTheme];
     const litTrack = (opacity = 1) => (
         <svg viewBox="0 0 84 40" stroke={unheardColor} strokeLinecap="round">
             <path d="M8 20H76" strokeWidth="15" opacity={0.22 * opacity} />
@@ -128,7 +108,7 @@ function legendSections(mapTheme: MapTheme): { title: string; intro?: string; ro
             ],
         },
         {
-            title: 'Trains between antennas',
+            title: TRAINS_BETWEEN,
             intro: 'A dashed pin means the train’s exact location is not known.',
             rows: [
                 [<>{litTrack()}{unheard()}</>, 'Somewhere on the lit track', 'The pin marks the track, not the train’s position.'],
