@@ -86,16 +86,16 @@ namespace Web.ServerTests.Services
         }
 
         [TestMethod]
-        [DataRow("Lomira", "Allenton", "N", "Fond du Lac")]
-        [DataRow("Fond du Lac", "Lomira", "N", "Oshkosh")]
-        [DataRow("Fond du Lac", "Oshkosh", "S", "Lomira")]
+        [DataRow("Lomira", "Allenton", 0, "Fond du Lac")]
+        [DataRow("Fond du Lac", "Lomira", 0, "Oshkosh")]
+        [DataRow("Fond du Lac", "Oshkosh", 180, "Lomira")]
         // The train was not heard at the beacons in between.
-        [DataRow("Lomira", "Waukesha", "N", "Fond du Lac")]
-        // The previous beacon wins over a compass direction that disagrees with it.
-        [DataRow("Lomira", "Allenton", "S", "Fond du Lac")]
-        public void GetOnward_KeepsGoingAwayFromThePreviousBeacon(string at, string cameFrom, string direction, string next)
+        [DataRow("Lomira", "Waukesha", 0, "Fond du Lac")]
+        // The previous beacon wins over a heading that disagrees with it.
+        [DataRow("Lomira", "Allenton", 180, "Fond du Lac")]
+        public void GetOnward_KeepsGoingAwayFromThePreviousBeacon(string at, string cameFrom, int heading, string next)
         {
-            CollectionAssert.AreEqual(new[] { next }, OnwardNames(Map.Value.GetOnward(Cn(at), Cn(cameFrom), direction), Cn(at)));
+            CollectionAssert.AreEqual(new[] { next }, OnwardNames(Map.Value.GetOnward(Cn(at), Cn(cameFrom), heading), Cn(at)));
         }
 
         [TestMethod]
@@ -103,20 +103,20 @@ namespace Web.ServerTests.Services
         {
             var at = Cn("Junction City");
 
-            CollectionAssert.AreEqual(new[] { "Hewitt", "Mosinee" }, OnwardNames(Map.Value.GetOnward(at, Cn("Amherst"), "NW"), at));
+            CollectionAssert.AreEqual(new[] { "Hewitt", "Mosinee" }, OnwardNames(Map.Value.GetOnward(at, Cn("Amherst"), 315), at));
         }
 
         [TestMethod]
-        public void GetOnward_WithoutAPreviousBeacon_UsesTheDirection()
+        public void GetOnward_WithoutAPreviousBeacon_UsesTheHeading()
         {
-            CollectionAssert.AreEqual(new[] { "Lomira" }, OnwardNames(Map.Value.GetOnward(Cn("Allenton"), null, "N"), Cn("Allenton")));
+            CollectionAssert.AreEqual(new[] { "Lomira" }, OnwardNames(Map.Value.GetOnward(Cn("Allenton"), null, 0), Cn("Allenton")));
             Assert.IsNull(Map.Value.GetOnward(Cn("Allenton"), null, null));
         }
 
         [TestMethod]
         public void GetOnward_PastTheLastBeacon_FollowsTheTrackAwayFromIt()
         {
-            var onward = Map.Value.GetOnward(Cn("Mosinee"), Cn("Junction City"), "N")!;
+            var onward = Map.Value.GetOnward(Cn("Mosinee"), Cn("Junction City"), 0)!;
 
             Assert.AreEqual(0, onward.Segments.Count);
             Assert.AreEqual(BeaconNeighborMap.AheadMiles, onward.Ahead!.Miles, 1);
@@ -124,12 +124,12 @@ namespace Web.ServerTests.Services
         }
 
         [TestMethod]
-        public void GetOnward_AtABeaconWithNoNeighbors_FollowsTheTrackInTheDirection()
+        public void GetOnward_AtABeaconWithNoNeighbors_FollowsTheTrackOnTheHeading()
         {
             var eagle = new RailroadBeacon(TestBeacons.Wsor, TestBeacons.Id("Eagle"));
 
             Assert.IsFalse(Map.Value.HasNeighbors(eagle));
-            var ahead = Map.Value.GetOnward(eagle, Cn("Waukesha"), "SW")!.Ahead!;
+            var ahead = Map.Value.GetOnward(eagle, Cn("Waukesha"), 225)!.Ahead!;
             Assert.IsTrue(ahead.Points[^1].Longitude < ahead.Points[0].Longitude);
         }
     }

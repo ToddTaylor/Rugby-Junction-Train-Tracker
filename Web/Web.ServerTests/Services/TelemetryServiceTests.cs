@@ -160,7 +160,6 @@ namespace Web.ServerTests.Services
             var beaconRailroad = new BeaconRailroad
             {
                 BeaconID = 1,
-                Direction = Direction.NorthSouth,
                 SubdivisionID = 1,
                 Subdivision = new Subdivision
                 {

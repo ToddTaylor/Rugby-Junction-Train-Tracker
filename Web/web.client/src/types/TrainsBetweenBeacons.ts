@@ -27,7 +27,10 @@ export type TrainBetweenBeacons = {
     beaconID: number;
     beaconName: string;
     subdivisionID: number;
+    /** Timetable direction (N, S, E or W), shown as text. */
     direction: string | null;
+    /** Compass bearing of the track, for the arrow only. */
+    heading?: number | null;
     isLocal: boolean;
     /** When the train was last heard (UTC). */
     lastUpdate: string;

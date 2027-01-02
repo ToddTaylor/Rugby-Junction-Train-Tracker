@@ -214,6 +214,7 @@ namespace Web.Server.Repositories
                     : await EnsureShareCodeAsync(mapPin.ShareCode, existingMapPin.ID);
                 existingMapPin.CreatedRailroadID = mapPin.CreatedRailroadID;
                 existingMapPin.Direction = mapPin.Direction;
+                existingMapPin.Heading = mapPin.Heading;
                 existingMapPin.Moving = mapPin.Moving;
                 existingMapPin.IsLocal = mapPin.IsLocal;
                 existingMapPin.BeaconRailroad = mapPin.BeaconRailroad;

@@ -17,7 +17,7 @@ import { MapPin } from '../types/MapPin';
 import { CopyIcon } from './CopyIcon';
 import { escapeHtml } from '../utils/escapeHtml';
 import { createTelemetryIcon } from './telemetryMarkerIcon';
-import { formatDirection } from '../utils/trainDirection';
+import { formatDirection, getArrowRotation } from '../utils/trainDirection';
 import { propsEqualWithShallowPin } from '../utils/shallowEqual';
 
 function getPinBrightness(lastUpdate: string, maxPinAgeMinutes?: number): number {
@@ -449,8 +449,8 @@ const TelemetryMarker: React.FC<TelemetryMarkerProps & { mapTheme: 'dark' | 'lig
     // so rebuilding it on every render redrew every train on the map for each update to any one of them.
     const moving = pin.moving != null ? !!pin.moving : undefined;
     const icon = useMemo(
-        () => createTelemetryIcon(pin.direction, moving, pin.isLocal, mapTheme, brightness, trackColor, size),
-        [pin.direction, moving, pin.isLocal, mapTheme, brightness, trackColor, size]
+        () => createTelemetryIcon(getArrowRotation(pin.heading, pin.direction), moving, pin.isLocal, mapTheme, brightness, trackColor, size),
+        [pin.heading, pin.direction, moving, pin.isLocal, mapTheme, brightness, trackColor, size]
     );
 
     return (

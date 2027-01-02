@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import L from 'leaflet';
 import {
-    chevronsAlong, describeCertainty, describeNext, describePlace, formatAge, groupTrains, placePins, splitPath, trimPath, withoutNormalPin
+    chevronsAlong, describeCertainty, describeNext, describePlace, formatAge, groupTrains, pinRotations, placePins, splitPath, trimPath, withoutNormalPin
 } from './trainsBetweenBeacons';
 import type { Beacon } from '../types/Beacon';
 import type { MapPin } from '../types/MapPin';
@@ -167,6 +167,40 @@ describe('placePins beside a row of normal pins', () => {
 
         expect(row).toHaveLength(count + 1);
         for (let i = 1; i < row.length; i++) expect(row[i] - row[i - 1]).toBeCloseTo(spacing, 1);
+    });
+});
+
+describe('pinRotations', () => {
+    const rotations = (trains: TrainBetweenBeacons[], pin?: TrackPoint) => {
+        const [group] = groupTrains(trains, segments, beacons);
+        return pinRotations(group, pin ?? placePins([group], [], ZOOM, SIZE).get(group.key)!, ZOOM);
+    };
+
+    it('follows the track, not the heading at the last beacon', () => {
+        expect(rotations([train(1, { heading: 40 })])).toEqual([0]);
+        expect(rotations([southbound(1, { heading: 200 })])).toEqual([180]);
+    });
+
+    it('gives both ways for trains going toward each other', () => {
+        expect(rotations([train(1), southbound(2)])).toEqual([0, 180]);
+        expect(rotations([southbound(2), train(1)])).toEqual([0, 180]);
+    });
+
+    it('turns with the track past a bend', () => {
+        const path: TrackPoint[] = [[43.58, -88.44], [43.68, -88.44], [43.68, -88.84]];
+        const ahead = train(1, { status: 'PastLastBeacon', nextBeacons: [], aheadPath: path, direction: 'N' });
+        expect(rotations([ahead], [43.62, -88.44])).toEqual([0]);
+        expect(rotations([ahead], [43.68, -88.7])).toEqual([270]);
+    });
+
+    it('uses the heading when two lines part right at the beacon', () => {
+        const parting: BeaconSegment[] = [segments[0], { ...segments[1], path: [[44.59, -89.76], [44.45, -89.29]] }, segments[2]];
+        const [group] = groupTrains([{ ...pastJunction(1), heading: 283 }], parting, beacons);
+        expect(pinRotations(group, [44.59, -89.76], ZOOM)).toEqual([283]);
+    });
+
+    it('is empty when the direction is not known', () => {
+        expect(rotations([noDirection(1)])).toEqual([]);
     });
 });
 

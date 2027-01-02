@@ -10,6 +10,9 @@ namespace Web.Server.Services
         /// <summary>The latest trains and segments. Empty until the first refresh after startup.</summary>
         TrainsBetweenBeaconsSnapshotDTO Current { get; }
 
+        /// <summary>The latest neighbor map. Empty until the first refresh after startup.</summary>
+        BeaconNeighborMap NeighborMap { get; }
+
         /// <summary>The neighbor map for these beacon railroads. Rebuilt only when a beacon was added, moved or removed.</summary>
         BeaconNeighborMap GetNeighborMap(IReadOnlyCollection<BeaconRailroad> beaconRailroads);
 
@@ -38,6 +41,8 @@ namespace Web.Server.Services
 
         public TrainsBetweenBeaconsSnapshotDTO Current => Volatile.Read(ref _current);
 
+        public BeaconNeighborMap NeighborMap => Volatile.Read(ref _map);
+
         public BeaconNeighborMap GetNeighborMap(IReadOnlyCollection<BeaconRailroad> beaconRailroads)
         {
             var version = GetVersion(beaconRailroads);
@@ -46,7 +51,7 @@ namespace Web.Server.Services
                 return _map;
             }
 
-            _map = BeaconNeighborMap.Build(beaconRailroads, _track.Value);
+            Volatile.Write(ref _map, BeaconNeighborMap.Build(beaconRailroads, _track.Value));
             _segments = _map.Segments.Select(segment => new BeaconSegmentDTO
             {
                 ID = segment.ID,
@@ -74,7 +79,7 @@ namespace Web.Server.Services
 
         /// <summary>Everything about a train that can change while the segments stay the same.</summary>
         private static object ToKey(TrainBetweenBeaconsDTO train) =>
-            (train.MapPinID, train.ShareCode, train.BeaconID, train.BeaconName, train.SubdivisionID, (train.Direction, train.IsLocal,
+            (train.MapPinID, train.ShareCode, train.BeaconID, train.BeaconName, train.SubdivisionID, (train.Direction, train.Heading, train.IsLocal,
                 train.LastUpdate, train.Status, string.Join('|', train.NextBeacons.Select(next => $"{next.SegmentID}:{next.BeaconName}"))));
 
         private static string GetVersion(IEnumerable<BeaconRailroad> beaconRailroads)

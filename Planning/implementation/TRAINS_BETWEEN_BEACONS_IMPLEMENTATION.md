@@ -17,7 +17,7 @@ Nothing is stored in the database. The list has no addresses, so every user gets
 - Track of another railroad is not followed, so trackage rights do not make neighbors. WSOR's Eagle has none.
 
 ## Where a train is going
-- It keeps going away from the beacon it was at before. The compass direction is used only when that beacon is not on this railroad's track, because a line can wind.
+- It keeps going away from the beacon it was at before. The map pin's heading is used only when that beacon is not on this railroad's track, because a line can wind.
 - Past a junction there can be more than one next beacon, as for a train from Amherst at Junction City.
 - With no beacon ahead, `aheadPath` is about 5 miles of track leading away.
 

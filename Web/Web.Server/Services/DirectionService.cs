@@ -1,100 +1,72 @@
-﻿using Web.Server.Entities;
+using Web.Server.Entities;
 using Web.Server.Enums;
 
 namespace Web.Server.Services
 {
-    public class DirectionService
+    /// <summary>Which way a train went to reach a beacon.</summary>
+    /// <param name="Direction">The timetable direction, N, S, E or W. Shown to users as text.</param>
+    /// <param name="Heading">The compass bearing of the track there, 0 to 359. Only for drawing the arrow.</param>
+    public sealed record TrainMovement(string Direction, int Heading);
+
+    public static class DirectionService
     {
-        public static string GetDirection(GeoCoordinate from, GeoCoordinate to, Direction directionLimits)
+        /// <summary>
+        /// The direction and heading of a train that moved from one beacon to another, or null when they are level
+        /// with each other, so that neither timetable direction fits.
+        /// </summary>
+        public static TrainMovement? GetMovement(BeaconRailroad from, BeaconRailroad to, BeaconNeighborMap map)
         {
-            double latDiff = to.Latitude - from.Latitude;
-            double lonDiff = to.Longitude - from.Longitude;
+            var railroadId = to.Subdivision.RailroadID;
+            var at = new RailroadBeacon(railroadId, to.BeaconID);
 
-            if (latDiff == 0 && lonDiff == 0)
+            // Measured from the last beacon along the track, even when that one did not hear the train: a route that
+            // turns back, such as Mosinee to Hewitt through Junction City, ends in another direction than it began.
+            var arrival = map.GetArrival(at, new RailroadBeacon(railroadId, from.BeaconID));
+            var previous = arrival?.Previous ?? new TrackPoint(from.Latitude, from.Longitude);
+
+            var direction = GetTimetableDirection(previous, new TrackPoint(to.Latitude, to.Longitude), to.Subdivision.TimetableDirection);
+            if (direction == null)
             {
-                return string.Empty;
+                return null;
             }
 
-            switch (directionLimits)
+            var heading = arrival?.Heading;
+            if (heading == null)
             {
-                case Direction.All:
-                    return GetAllDirections(from, to);
-                case Direction.NorthSouth:
-                    return GetLatitudeDirections(from, to);
-                case Direction.EastWest:
-                    return GetLongitudeDirections(from, to);
-                case Direction.NortheastSouthwest:
-                    return GetDiagonalDirectionNEorSW(from, to);
-                case Direction.NorthwestSoutheast:
-                    return GetDiagonalDirectionNWorSE(from, to);
-                default:
-                    return string.Empty;
+                var straight = GeoMath.BearingDegrees(previous.Latitude, previous.Longitude, to.Latitude, to.Longitude);
+                heading = map.GetTrackHeading(at, straight) ?? straight;
             }
+
+            return new TrainMovement(direction, (int)Math.Round(heading.Value) % 360);
         }
 
-        private static string GetAllDirections(GeoCoordinate from, GeoCoordinate to)
+        public static string? GetTimetableDirection(TrackPoint from, TrackPoint to, TimetableDirection timetable)
         {
-            string latDirection = "";
-            string lonDirection = "";
+            return timetable == TimetableDirection.EastWest
+                ? Pick(to.Longitude - from.Longitude, "E", "W")
+                : Pick(to.Latitude - from.Latitude, "N", "S");
 
-            if (to.Latitude > from.Latitude)
-                latDirection = "N";
-            else if (to.Latitude < from.Latitude)
-                latDirection = "S";
-
-            if (to.Longitude > from.Longitude)
-                lonDirection = "E";
-            else if (to.Longitude < from.Longitude)
-                lonDirection = "W";
-
-            return latDirection + lonDirection;
+            static string? Pick(double change, string increasing, string decreasing) =>
+                change > 0 ? increasing : change < 0 ? decreasing : null;
         }
 
-        private static string GetLatitudeDirections(GeoCoordinate from, GeoCoordinate to)
+        /// <summary>
+        /// The compass bearing a map pin's arrow points, or null when its direction is not known. A pin saved before
+        /// headings were recorded has only a compass direction.
+        /// </summary>
+        public static double? GetHeading(MapPin mapPin) => mapPin.Heading ?? BearingOf(mapPin.Direction);
+
+        private static double? BearingOf(string? direction) => direction?.Trim().ToUpperInvariant() switch
         {
-            string latDirection = "";
-
-            if (to.Latitude > from.Latitude)
-                latDirection = "N";
-            else if (to.Latitude < from.Latitude)
-                latDirection = "S";
-
-            return latDirection;
-        }
-
-        private static string GetLongitudeDirections(GeoCoordinate from, GeoCoordinate to)
-        {
-            string lonDirection = "";
-
-            if (to.Longitude > from.Longitude)
-                lonDirection = "E";
-            else if (to.Longitude < from.Longitude)
-                lonDirection = "W";
-
-            return lonDirection;
-        }
-
-        private static string GetDiagonalDirectionNWorSE(GeoCoordinate from, GeoCoordinate to)
-        {
-            if (to.Latitude > from.Latitude && to.Longitude < from.Longitude)
-                return "NW";
-
-            if (to.Latitude < from.Latitude && to.Longitude > from.Longitude)
-                return "SE";
-
-            return string.Empty;
-        }
-
-        private static string GetDiagonalDirectionNEorSW(GeoCoordinate from, GeoCoordinate to)
-        {
-            if (to.Latitude > from.Latitude && to.Longitude > from.Longitude)
-                return "NE";
-
-            if (to.Latitude < from.Latitude && to.Longitude < from.Longitude)
-                return "SW";
-
-            return string.Empty;
-        }
-
+            "N" => 0,
+            "NE" => 45,
+            "E" => 90,
+            "SE" => 135,
+            "S" => 180,
+            "SW" => 225,
+            "W" => 270,
+            "NW" => 315,
+            _ => null
+        };
     }
 }

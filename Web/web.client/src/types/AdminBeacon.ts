@@ -21,7 +21,6 @@ export interface BeaconRailroad {
   latitude: number;
   longitude: number;
   milepost: number;
-  direction: string;
   online: boolean;
 }
 

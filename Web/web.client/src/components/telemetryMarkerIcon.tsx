@@ -2,18 +2,17 @@ import L from 'leaflet';
 import ReactDOMServer from 'react-dom/server';
 import { ArrowIcon } from './ArrowIcon';
 import { UnknownIcon } from './UnknownIcon';
-import { getRotation } from '../utils/trainDirection';
 
 const ICON_CACHE_BUSTER = import.meta.env.VITE_APP_VERSION
     ? `?v=${import.meta.env.VITE_APP_VERSION}`
     : '';
 
 /**
- * The divIcon for a train: an arrow rotated to its direction, or a question mark when the direction is unknown,
+ * The divIcon for a train: an arrow turned by the given degrees, or a question mark when that is null,
  * tinted by movement and faded by age.
  */
 export function createTelemetryIcon(
-    direction: string | null | undefined,
+    rotation: number | null,
     moving: boolean | undefined,
     isLocal: boolean | undefined,
     mapTheme: 'dark' | 'light',
@@ -21,15 +20,15 @@ export function createTelemetryIcon(
     trackColor: string | undefined,
     size: number
 ): L.DivIcon {
-    const iconSrc = getArrowIconSrc(direction, moving, mapTheme);
-    const html = direction
+    const iconSrc = getArrowIconSrc(rotation !== null, moving, mapTheme);
+    const html = rotation !== null
         ? ReactDOMServer.renderToString(
             <ArrowIcon
                 iconSrc={iconSrc}
                 brightness={brightness}
                 trackColor={trackColor}
                 size={size}
-                rotation={getRotation(direction)}
+                rotation={rotation}
                 isLocal={isLocal}
             />
         )
@@ -52,11 +51,11 @@ export function createTelemetryIcon(
     });
 }
 
-function getArrowIconSrc(direction?: string | null, moving?: boolean, mapTheme: 'dark' | 'light' = 'dark'): string {
+function getArrowIconSrc(hasDirection: boolean, moving?: boolean, mapTheme: 'dark' | 'light' = 'dark'): string {
     const suffix = mapTheme === 'dark' ? '-dark' : '-light';
     const cacheBuster = ICON_CACHE_BUSTER;
 
-    if (!direction) {
+    if (!hasDirection) {
         if (moving === true) return `/icons/unknown-green${suffix}.svg${cacheBuster}`;
         if (moving === false) return `/icons/unknown-red${suffix}.svg${cacheBuster}`;
         return `/icons/unknown${suffix}.svg${cacheBuster}`;

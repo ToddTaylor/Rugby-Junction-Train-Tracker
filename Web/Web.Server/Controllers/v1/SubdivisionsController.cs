@@ -132,6 +132,7 @@ namespace Web.Server.Controllers.v1
                         updateSubdivisionDTO.Name != existingSubdivision.Name ||
                         updateSubdivisionDTO.RailroadID != existingSubdivision.RailroadID ||
                         updateSubdivisionDTO.DpuCapable != existingSubdivision.DpuCapable ||
+                        updateSubdivisionDTO.TimetableDirection != existingSubdivision.TimetableDirection ||
                         updateSubdivisionDTO.CustodianId != existingSubdivision.CustodianId;
 
                     if (changedReadOnlyFields)
@@ -146,6 +147,7 @@ namespace Web.Server.Controllers.v1
                         Name = existingSubdivision.Name,
                         RailroadID = existingSubdivision.RailroadID,
                         DpuCapable = existingSubdivision.DpuCapable,
+                        TimetableDirection = existingSubdivision.TimetableDirection,
                         CustodianId = existingSubdivision.CustodianId,
                         LocalTrainAddressIDs = updateSubdivisionDTO.LocalTrainAddressIDs
                     };

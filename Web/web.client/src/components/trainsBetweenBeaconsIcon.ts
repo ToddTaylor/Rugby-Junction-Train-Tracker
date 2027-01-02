@@ -1,13 +1,12 @@
 import L from 'leaflet';
 import { escapeHtml } from '../utils/escapeHtml';
-import { getRotation } from '../utils/trainDirection';
 import { TRAIN_COLORS, type TrainColor } from '../utils/trainColors';
 import type { TrainGroupKind } from '../utils/trainsBetweenBeacons';
 
 export interface UnheardTrainIconOptions {
     kind: TrainGroupKind;
-    /** The different directions of the trains, in order. */
-    directions: string[];
+    /** The different ways the trains go, in degrees clockwise from north. */
+    rotations: number[];
     count: number;
     dimmed: boolean;
     isLocal: boolean;
@@ -19,7 +18,7 @@ export interface UnheardTrainIconOptions {
     size: number;
 }
 
-/** A dashed ring holding an arrow for each direction, or a question mark. */
+/** A dashed ring holding an arrow for each way, or a question mark. */
 export function createUnheardTrainIcon(options: UnheardTrainIconOptions): L.DivIcon {
     const { size, count, isLocal, trackColor, dimmed } = options;
     const badges = [
@@ -41,22 +40,22 @@ function badge(text: string, style: string, background: string, color: string): 
     return `<div style="position:absolute;box-sizing:content-box;${style}text-align:center;font-weight:900;border-radius:9px;border:1px solid rgba(0,0,0,0.5);background:${escapeHtml(background)};color:${color};">${escapeHtml(text)}</div>`;
 }
 
-function unheardTrainSvg({ kind, directions, trainColor, mapTheme, size }: UnheardTrainIconOptions): string {
+function unheardTrainSvg({ kind, rotations, trainColor, mapTheme, size }: UnheardTrainIconOptions): string {
     const color = TRAIN_COLORS[trainColor][mapTheme];
     const fill = mapTheme === 'dark' ? '#111' : '#fff';
     return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" style="display:block;">`
         + `<circle cx="16" cy="16" r="14" fill="${fill}" stroke="${color}" stroke-width="2.8" stroke-dasharray="5 3.38"/>`
-        + `<g fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${symbol(kind, directions, color)}</g></svg>`;
+        + `<g fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${symbol(kind, rotations, color)}</g></svg>`;
 }
 
-function symbol(kind: TrainGroupKind, directions: string[], color: string): string {
-    if (kind === 'unknown' || directions.length === 0) {
+function symbol(kind: TrainGroupKind, rotations: number[], color: string): string {
+    if (kind === 'unknown' || rotations.length === 0) {
         return `<text x="16" y="21.5" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" fill="${color}" stroke="none">?</text>`;
     }
-    if (directions.length === 1) {
-        return `<path d="M10.5 18.5L16 12.5L21.5 18.5" transform="rotate(${getRotation(directions[0])} 16 16)"/>`;
+    if (rotations.length === 1) {
+        return `<path d="M10.5 18.5L16 12.5L21.5 18.5" transform="rotate(${rotations[0]} 16 16)"/>`;
     }
-    return directions.slice(0, 2).map((direction, i) =>
-        `<path d="M0 5V-5M-3.2 -1.8L0 -5L3.2 -1.8" stroke-width="2.4" transform="translate(${i === 0 ? 11.5 : 20.5} 16) rotate(${getRotation(direction)})"/>`
+    return rotations.slice(0, 2).map((rotation, i) =>
+        `<path d="M0 5V-5M-3.2 -1.8L0 -5L3.2 -1.8" stroke-width="2.4" transform="translate(${i === 0 ? 11.5 : 20.5} 16) rotate(${rotation})"/>`
     ).join('');
 }

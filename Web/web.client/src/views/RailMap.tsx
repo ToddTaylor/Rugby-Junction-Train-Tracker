@@ -292,7 +292,7 @@ const RailMap: React.FC = () => {
                     if (!existingComposite || new Date(mapPin.lastUpdate) >= new Date(existingComposite.lastUpdate)) {
                         return {
                             ...prev,
-                            [keyComposite]: { lastUpdate: mapPin.lastUpdate, direction: mapPin.direction ?? null }
+                            [keyComposite]: { lastUpdate: mapPin.lastUpdate, direction: mapPin.direction ?? null, heading: mapPin.heading ?? null }
                         };
                     }
                     return prev;
@@ -496,7 +496,7 @@ const RailMap: React.FC = () => {
     // Track last known update time and direction for each beacon, even after pin timeout.
     // Seed from localStorage so a full reload retains prior knowledge.
     // Clear old localStorage format (using railroad/subdivision names) to force refresh with new subdivisionID format
-    const [beaconLastUpdateMap, setBeaconLastUpdateMap] = useState<{ [key: string]: { lastUpdate: string; direction: string | null } }>(() => {
+    const [beaconLastUpdateMap, setBeaconLastUpdateMap] = useState<{ [key: string]: { lastUpdate: string; direction: string | null; heading?: number | null } }>(() => {
         try {
             // Always clear old format on load to force refresh with new subdivisionID-based keys
             localStorage.removeItem('beaconLastUpdateMap');
@@ -541,6 +541,7 @@ const RailMap: React.FC = () => {
                     const subdivisionID = item.subdivisionID || item.SubdivisionID;
                     const lastUpdate = item.lastUpdate || item.LastUpdate;
                     const direction = item.direction || item.Direction;
+                    const heading = item.heading ?? item.Heading;
                     
                     // Skip items with invalid IDs (missing, null, or 0)
                     if (!beaconID || beaconID === 0 || !subdivisionID || subdivisionID === 0 || !lastUpdate) {
@@ -551,7 +552,7 @@ const RailMap: React.FC = () => {
                     const keyComposite = makeBeaconKey(beaconID, subdivisionID);
                     const existingComposite = updated[keyComposite];
                     if (!existingComposite || new Date(lastUpdate) >= new Date(existingComposite.lastUpdate)) {
-                        updated[keyComposite] = { lastUpdate, direction: direction ?? null };
+                        updated[keyComposite] = { lastUpdate, direction: direction ?? null, heading: heading ?? null };
                     }
                 });
                 return updated;
@@ -588,7 +589,8 @@ const RailMap: React.FC = () => {
                     if (!prevEntryComposite || new Date(pin.lastUpdate) >= new Date(prevEntryComposite.lastUpdate)) {
                         updated[keyComposite] = {
                             lastUpdate: pin.lastUpdate,
-                            direction: pin.direction ?? null
+                            direction: pin.direction ?? null,
+                            heading: pin.heading ?? null
                         };
                     }
                 }

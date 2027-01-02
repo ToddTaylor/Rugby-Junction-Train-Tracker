@@ -24,7 +24,6 @@ namespace Web.ServerTests.Repositories
             {
                 BeaconID = 1,
                 SubdivisionID = 1,
-                Direction = Direction.NorthSouth,
                 Latitude = 43.3,
                 Longitude = -88.2,
                 Milepost = 101.5,
@@ -55,7 +54,6 @@ namespace Web.ServerTests.Repositories
             {
                 BeaconID = 1,
                 SubdivisionID = 1,
-                Direction = Direction.NorthSouth,
                 Latitude = 43.3,
                 Longitude = -88.2,
                 Milepost = 102.0,
@@ -81,7 +79,6 @@ namespace Web.ServerTests.Repositories
             {
                 BeaconID = 1,
                 SubdivisionID = 1,
-                Direction = Direction.NorthSouth,
                 Latitude = 43.3,
                 Longitude = -88.2,
                 Milepost = 101.5,
@@ -182,7 +179,6 @@ namespace Web.ServerTests.Repositories
                 SubdivisionID = subdivision.ID,
                 Beacon = beacon,
                 Subdivision = subdivision,
-                Direction = Direction.All,
                 Latitude = 44.589494,
                 Longitude = -89.761417,
                 Milepost = milepost,
@@ -265,7 +261,6 @@ namespace Web.ServerTests.Repositories
             {
                 BeaconID = 1,
                 SubdivisionID = 1,
-                Direction = Direction.All,
                 Latitude = 43.2,
                 Longitude = -88.2,
                 Milepost = 100.5,
@@ -339,7 +334,6 @@ namespace Web.ServerTests.Repositories
                 SubdivisionID = 1,
                 Beacon = beacon,
                 Subdivision = subdivision,
-                Direction = Direction.All,
                 Latitude = 43.1,
                 Longitude = -88.1,
                 Milepost = 100.0,

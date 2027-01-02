@@ -31,8 +31,7 @@ function row(
     milepost,
     multipleTracks: false,
     enabled: true,
-    online: true,
-    direction: 'All'
+    online: true
   };
 }
 
@@ -42,6 +41,7 @@ function subdivision(id: number, name: string): Subdivision {
     railroadID: 1,
     railroad: 'CN',
     dpuCapable: false,
+    timetableDirection: 'NorthSouth',
     name,
     createdAt: '',
     lastUpdate: ''

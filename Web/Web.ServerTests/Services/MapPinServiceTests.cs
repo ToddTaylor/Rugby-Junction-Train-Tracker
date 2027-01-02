@@ -115,6 +115,7 @@ namespace Web.ServerTests.Services
                 _trackageRightRepositoryMock.Object,
                 _userTrackedPinRepositoryMock.Object,
                 _mapPinMergeServiceMock.Object,
+                Mock.Of<ITrainsBetweenBeaconsStore>(s => s.NeighborMap == BeaconNeighborMap.Empty),
                 _loggerMock.Object,
                 _configurationMock.Object,
                 new Dictionary<string, Web.Server.Services.Processors.IMapPinProcessor>
@@ -246,36 +247,6 @@ namespace Web.ServerTests.Services
                 NotificationMethods.TrackedPinUpdated,
                 It.Is<object[]>(args => args.Length == 1 && ((UserTrackedPinDTO)args[0]).MapPinId == 2538626 && ((UserTrackedPinDTO)args[0]).BeaconID == beacon.BeaconID && ((UserTrackedPinDTO)args[0]).MapPinLastUpdate.HasValue),
                 It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        [TestMethod]
-        public void CalculateDirection_WhenConstrainedDirectionIsEmpty_FallsBackToAllDirections()
-        {
-            // Arrange
-            var fromBeaconRailroad = new BeaconRailroad
-            {
-                Latitude = 43.0,
-                Longitude = -88.0,
-                Direction = Direction.All
-            };
-
-            var toBeaconRailroad = new BeaconRailroad
-            {
-                Latitude = 44.0,
-                Longitude = -88.0,
-                Direction = Direction.EastWest
-            };
-
-            var calculateDirectionMethod = typeof(MapPinService)
-                .GetMethod("CalculateDirection", BindingFlags.NonPublic | BindingFlags.Static);
-
-            Assert.IsNotNull(calculateDirectionMethod);
-
-            // Act
-            var direction = calculateDirectionMethod!.Invoke(null, [fromBeaconRailroad, toBeaconRailroad]) as string;
-
-            // Assert
-            Assert.AreEqual("N", direction);
         }
 
         [TestMethod]
@@ -749,6 +720,7 @@ namespace Web.ServerTests.Services
                 BeaconID = CNRugbyJunctionBeacon.BeaconID,
                 SubdivisionId = CNRugbyJunctionBeacon.Subdivision.ID,
                 Direction = "S",
+                Heading = 109,
                 CreatedAt = _timeProviderMock.Object.UtcNow,
                 LastUpdate = _timeProviderMock.Object.UtcNow,
                 BeaconRailroad = CNRugbyJunctionBeacon,
@@ -775,6 +747,7 @@ namespace Web.ServerTests.Services
                 {
                     ID = expectedMapPinAfterInsert.ID,
                     Direction = "S",
+                    Heading = 109,
                     BeaconID = telemetry.BeaconID,
                     BeaconName = CNRugbyJunctionBeacon.Beacon.Name,
                     Railroad = CNRugbyJunctionBeacon.Subdivision.Railroad.Name,
@@ -1086,6 +1059,7 @@ namespace Web.ServerTests.Services
                 BeaconID = CNRugbyJunctionBeacon.BeaconID,
                 SubdivisionId = CNRugbyJunctionBeacon.Subdivision.ID,
                 Direction = toDirection,
+                Heading = 355,
                 CreatedAt = _timeProviderMock.Object.UtcNow,
                 LastUpdate = fromMapPin.LastUpdate,
                 BeaconRailroad = CNRugbyJunctionBeacon,
@@ -1113,6 +1087,7 @@ namespace Web.ServerTests.Services
                 {
                     ID = toMapPinAfterUpdate.ID,
                     Direction = toDirection,
+                    Heading = 355,
                     BeaconID = telemetry.BeaconID,
                     BeaconName = CNRugbyJunctionBeacon.Beacon.Name,
                     Railroad = CNRugbyJunctionBeacon.Subdivision.Railroad.Name,
@@ -1384,6 +1359,7 @@ namespace Web.ServerTests.Services
                 BeaconID = CNRugbyJunctionBeaconRailroad.BeaconID,
                 SubdivisionId = CNRugbyJunctionBeaconRailroad.Subdivision.ID,
                 Direction = toDirection,
+                Heading = 163,
                 CreatedAt = _timeProviderMock.Object.UtcNow,
                 LastUpdate = fromMapPin.LastUpdate,
                 BeaconRailroad = CNRugbyJunctionBeaconRailroad,
@@ -1411,6 +1387,7 @@ namespace Web.ServerTests.Services
                 {
                     ID = toMapPinAfterUpdate.ID,
                     Direction = toDirection,
+                    Heading = 163,
                     BeaconID = telemetry.BeaconID,
                     BeaconName = CNRugbyJunctionBeaconRailroad.Beacon.Name,
                     Railroad = CNRugbyJunctionBeaconRailroad.Subdivision.Railroad.Name,
@@ -2779,6 +2756,7 @@ namespace Web.ServerTests.Services
                 BeaconID = CNRugbyJunctionBeacon.BeaconID,
                 SubdivisionId = CNRugbyJunctionBeacon.Subdivision.ID,
                 Direction = "N",
+                Heading = 355,
                 CreatedAt = _timeProviderMock.Object.UtcNow,
                 LastUpdate = _timeProviderMock.Object.UtcNow,
                 BeaconRailroad = CNRugbyJunctionBeacon,
@@ -2817,6 +2795,7 @@ namespace Web.ServerTests.Services
                 {
                     ID = toMapPinAfterUpdate.ID,
                     Direction = "N",
+                    Heading = 355,
                     BeaconID = telemetry.BeaconID,
                     BeaconName = CNRugbyJunctionBeacon.Beacon.Name,
                     Railroad = CNRugbyJunctionBeacon.Subdivision.Railroad.Name,
@@ -3330,6 +3309,7 @@ namespace Web.ServerTests.Services
                 BeaconID = CNRugbyJunctionBeacon.BeaconID,
                 SubdivisionId = CNRugbyJunctionBeacon.Subdivision.ID,
                 Direction = "N",
+                Heading = 355,
                 CreatedAt = _timeProviderMock.Object.UtcNow.AddMinutes(-15),
                 LastUpdate = _timeProviderMock.Object.UtcNow.AddMinutes(-15),
                 BeaconRailroad = CNRugbyJunctionBeacon,
@@ -3368,6 +3348,7 @@ namespace Web.ServerTests.Services
                 {
                     ID = toMapPinAfterUpdate.ID,
                     Direction = "N",
+                    Heading = 355,
                     BeaconID = telemetry.BeaconID,
                     BeaconName = CNRugbyJunctionBeacon.Beacon.Name,
                     Railroad = CNRugbyJunctionBeacon.Subdivision.Railroad.Name,
@@ -4838,7 +4819,6 @@ namespace Web.ServerTests.Services
                     Beacon = TestData.JunctionCity_WI(),
                     SubdivisionID = 4,
                     Subdivision = TestData.CN_Superior(currentDateTime),
-                    Direction = Direction.All,
                     Latitude = 44.589494,
                     Longitude = -89.761417,
                     Milepost = 260.0,
@@ -4856,7 +4836,6 @@ namespace Web.ServerTests.Services
                     Beacon = TestData.Oshkosh_WI(),
                     SubdivisionID = 3,
                     Subdivision = TestData.CN_Neenah(currentDateTime),
-                    Direction = Direction.NorthSouth,
                     Latitude = 44.02356,
                     Longitude = -88.531553,
                     Milepost = 174.0,
@@ -4874,7 +4853,6 @@ namespace Web.ServerTests.Services
                     Beacon = TestData.RugbyJunction_WI(),
                     SubdivisionID = 1,
                     Subdivision = TestData.CN_Waukesha(currentDateTime),
-                    Direction = Direction.NorthSouth,
                     Latitude = 43.280958,
                     Longitude = -88.214682,
                     Milepost = 117.2,
@@ -4892,7 +4870,6 @@ namespace Web.ServerTests.Services
                     Beacon = TestData.Sussex_WI(),
                     SubdivisionID = 1,
                     Subdivision = TestData.CN_Waukesha(currentDateTime),
-                    Direction = Direction.NorthSouth,
                     Latitude = 43.159517,
                     Longitude = -88.200492,
                     Milepost = 108.6,
@@ -4910,7 +4887,6 @@ namespace Web.ServerTests.Services
                     Beacon = TestData.Waukesha_WI(),
                     SubdivisionID = 1,
                     Subdivision = TestData.CN_Waukesha(currentDateTime),
-                    Direction = Direction.NorthSouth,
                     Latitude = 43.009341,
                     Longitude = -88.225405,
                     Milepost = 97.6,
@@ -4928,7 +4904,6 @@ namespace Web.ServerTests.Services
                     Beacon = TestData.Sussex_WI(),
                     SubdivisionID = 5,
                     Subdivision = TestData.UP_Adams(currentDateTime),
-                    Direction = Direction.EastWest,
                     Latitude = 43.137439,
                     Longitude = -88.209657,
                     Milepost = 306,
@@ -4946,7 +4921,6 @@ namespace Web.ServerTests.Services
                     Beacon = TestData.RugbyJunction_WI(),
                     SubdivisionID = 2,
                     Subdivision = TestData.WSOR_Milwaukee(currentDateTime),
-                    Direction = Direction.NorthwestSoutheast,
                     Latitude = 43.280958,
                     Longitude = -88.213966,
                     Milepost = 112.16,
@@ -4964,7 +4938,6 @@ namespace Web.ServerTests.Services
                     Beacon = TestData.Hartford_WI(),
                     SubdivisionID = 2,
                     Subdivision = TestData.WSOR_Milwaukee(currentDateTime),
-                    Direction = Direction.NorthwestSoutheast,
                     Latitude = 43.319359,
                     Longitude = -88.367589,
                     Milepost = 121,

@@ -205,6 +205,7 @@ try
             sp.GetRequiredService<Web.Server.Repositories.ISubdivisionTrackageRightRepository>(),
             sp.GetRequiredService<Web.Server.Repositories.IUserTrackedPinRepository>(),
             sp.GetRequiredService<Web.Server.Services.IMapPinMergeService>(),
+            sp.GetRequiredService<Web.Server.Services.ITrainsBetweenBeaconsStore>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Web.Server.Services.MapPinService>>(),
             sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>(),
             processorMap);

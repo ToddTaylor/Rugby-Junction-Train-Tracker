@@ -67,8 +67,8 @@ namespace Web.Server.Services
             mapPin.Addresses is { Count: > 0 } && mapPin.Addresses.All(a => a.Source == SourceEnum.DPU);
 
         /// <summary>
-        /// Whether two known directions contradict each other, such as N and S or NW and SE. N and NW do
-        /// not: one track can give either, depending on the beacon.
+        /// Whether two known directions contradict each other, such as N and S. N and W do not: two
+        /// subdivisions of one line can have different timetable directions.
         /// </summary>
         public static bool AreOppositeDirections(string? first, string? second)
         {

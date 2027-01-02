@@ -28,7 +28,11 @@ namespace Web.Server.Entities
         [NotMapped]
         public BeaconRailroad? BeaconRailroad { get; set; }
 
+        /// <summary>The timetable direction, N, S, E or W, shown as text. Null when it is not known.</summary>
         public string? Direction { get; set; }
+
+        /// <summary>The compass bearing of the track, 0 to 359, for drawing the arrow. Null when <see cref="Direction"/> is.</summary>
+        public int? Heading { get; set; }
 
         public bool? Moving { get; set; }
 
@@ -49,6 +53,7 @@ namespace Web.Server.Entities
                 ShareCode = this.ShareCode,
                 CreatedRailroadID = this.CreatedRailroadID,
                 Direction = this.Direction,
+                Heading = this.Heading,
                 LastUpdate = this.LastUpdate,
                 Moving = this.Moving,
                 IsLocal = this.IsLocal,
@@ -94,6 +99,7 @@ namespace Web.Server.Entities
                    CreatedRailroadID == other.CreatedRailroadID &&
                    EqualityComparer<BeaconRailroad?>.Default.Equals(BeaconRailroad, other.BeaconRailroad) &&
                    Direction == other.Direction &&
+                   Heading == other.Heading &&
                    Moving == other.Moving &&
                    IsLocal == other.IsLocal &&
                    Addresses.SequenceEqual(other.Addresses);    // Custom comparer that works.
@@ -111,6 +117,7 @@ namespace Web.Server.Entities
             hash.Add(CreatedRailroadID);
             hash.Add(BeaconRailroad);
             hash.Add(Direction);
+            hash.Add(Heading);
             hash.Add(IsLocal);
             hash.Add(Moving);
             hash.Add(Addresses);

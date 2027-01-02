@@ -90,6 +90,7 @@ namespace Web.ServerTests.Services
                 trackageRights,
                 new UserTrackedPinRepository(context),
                 new MapPinMergeService(new MapPinMergeRepository(context, _time.Object), mapPins, telemetries, _time.Object),
+                Mock.Of<ITrainsBetweenBeaconsStore>(s => s.NeighborMap == BeaconNeighborMap.Empty),
                 NullLogger<MapPinService>.Instance,
                 settings,
                 new Dictionary<string, IMapPinProcessor>
@@ -153,6 +154,7 @@ namespace Web.ServerTests.Services
 
             var pin = (await GetPinsAsync()).Single();
             Assert.AreEqual("N", pin.Direction);
+            Assert.AreEqual(0, pin.Heading);
             Assert.AreEqual(B, pin.BeaconID);
             CollectionAssert.AreEquivalent(new[] { "DPU", "EOT", "HOT" }, pin.Addresses.Select(a => a.Source).ToArray());
 
@@ -178,6 +180,7 @@ namespace Web.ServerTests.Services
             var pin = (await GetPinsAsync()).Single();
             Assert.AreEqual(A, pin.BeaconID);
             Assert.AreEqual("S", pin.Direction);
+            Assert.AreEqual(180, pin.Heading);
         }
 
         [TestMethod]

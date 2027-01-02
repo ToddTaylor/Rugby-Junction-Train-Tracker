@@ -67,7 +67,7 @@ Some antennas sit at a junction where one railroad's subdivisions meet, such as 
 
 ### Last Train
 
-Below each name tag, "Last Train" shows the time a train was last detected at the antenna and an arrow pointing in the direction it was heading.
+Below each name tag, "Last Train" shows the time a train was last detected at the antenna and an arrow pointing along the track the way it was going (see [Train Direction](#train-direction)).
 
 ### Online Status
 
@@ -96,7 +96,7 @@ An antenna with a hollow dot inside a solid blue ring is online but hasn't detec
 A map pin appears at an antenna location when the antenna has detected the presence of a train. Clicking the map pin opens a fly-out with:
 
 *   The antenna name, railroad, subdivision, and milepost.
-*   The train's direction and whether it is moving, when known.
+*   The train's direction (see [Train Direction](#train-direction)) and whether it is moving, when known.
 *   The time the train was last detected.
 *   A train label, such as "Train 7KQ2ZD", or the name you gave the train if you are tracking it. Click the label to track the train (see [Track a Train](#track-a-train)).
 *   The types of devices detected on the train: head-of-train (HOT), end-of-train (EOT), and distributed power (DPU).
@@ -111,6 +111,12 @@ Each new map pin appears at full brightness and gradually fades. The pin disappe
 The location of the map pin, which is usually centered above the antenna location, is not usually the exact location of the train. In most cases, the train is within a 2 mile radius of the antenna. This could mean the locomotive is 2 miles away and approaching the antenna, or the train has already passed the antenna and the end-of-train is already 2 miles past it.
 
 :::
+
+### Train Direction
+
+The direction written on the map, such as "Northbound", is the one the railroad's timetable uses for that subdivision. The arrow shows which way the train is going along the track. The two can differ, because a railroad calls a train northbound for the whole subdivision even where the track runs west.
+
+For example, a Canadian National train on the Superior Subdivision can be northbound while its arrow points west.
 
 ### Map Pin History
 
@@ -159,7 +165,7 @@ Click the dashed pin or the lit track to see when each train left the last anten
 
 | Map Pin | Description |
 | :---: | --- |
-| <img src={useBaseUrl('/img/userguide/between.svg')} alt="Dashed ring with an arrow" width="34" /> | A train between two antennas, and its direction. |
+| <img src={useBaseUrl('/img/userguide/between.svg')} alt="Dashed ring with an arrow" width="34" /> | A train between two antennas. The arrow points the way it is going along the track. |
 | <img src={useBaseUrl('/img/userguide/between-two.svg')} alt="Dashed ring with two arrows and the number 2" width="34" /> | More than one train on the same stretch of track. The number says how many, and two arrows mean they are going different ways. |
 | <img src={useBaseUrl('/img/userguide/between-unknown.svg')} alt="Dashed ring with a question mark" width="34" /> | Only one antenna has detected the train, so its direction isn't known. It stays at that antenna. |
 

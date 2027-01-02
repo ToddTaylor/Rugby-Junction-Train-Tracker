@@ -37,7 +37,11 @@ namespace Web.Server.DTOs
 
         public required int SubdivisionID { get; init; }
 
+        /// <summary>The timetable direction, N, S, E or W, shown as text. Null when it is not known.</summary>
         public string? Direction { get; init; }
+
+        /// <summary>The compass bearing of the track, 0 to 359, for drawing the arrow. Null when <see cref="Direction"/> is.</summary>
+        public int? Heading { get; init; }
 
         public bool IsLocal { get; init; }
 

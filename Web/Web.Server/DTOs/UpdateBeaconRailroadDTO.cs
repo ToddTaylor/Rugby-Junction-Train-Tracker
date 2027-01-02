@@ -22,7 +22,6 @@ namespace Web.Server.DTOs
                    Milepost == other.Milepost &&
                    MultipleTracks == other.MultipleTracks &&
                    Online == other.Online &&
-                   Direction == other.Direction &&
                    BeaconID == other.BeaconID &&
                    SubdivisionID == other.SubdivisionID;
         }
@@ -38,7 +37,6 @@ namespace Web.Server.DTOs
             hash.Add(Milepost);
             hash.Add(MultipleTracks);
             hash.Add(Online);
-            hash.Add(Direction);
             hash.Add(BeaconID);
             hash.Add(SubdivisionID);
             return hash.ToHashCode();

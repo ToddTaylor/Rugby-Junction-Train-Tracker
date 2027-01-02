@@ -347,10 +347,6 @@ namespace Web.Server.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Direction")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
                     b.Property<bool>("Enabled")
                         .HasColumnType("INTEGER");
 
@@ -523,6 +519,9 @@ namespace Web.Server.Migrations
                     b.Property<string>("Direction")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("Heading")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsLocal")
                         .HasColumnType("INTEGER");
 
@@ -572,6 +571,9 @@ namespace Web.Server.Migrations
 
                     b.Property<string>("Direction")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("Heading")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsLocal")
                         .HasColumnType("INTEGER");
@@ -824,6 +826,10 @@ namespace Web.Server.Migrations
 
                     b.Property<int>("RailroadID")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("TimetableDirection")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.HasKey("ID");
 

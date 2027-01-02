@@ -11,8 +11,6 @@ namespace Web.Server.Entities
 
         public Beacon? Beacon { get; set; }
 
-        [Required]
-        public Direction Direction { get; set; }
 
         [Required]
         public int SubdivisionID { get; set; }
@@ -60,7 +58,6 @@ namespace Web.Server.Entities
                    LastUpdate == other.LastUpdate &&
                    BeaconID == other.BeaconID &&
                    EqualityComparer<Beacon?>.Default.Equals(Beacon, other.Beacon) &&
-                   Direction == other.Direction &&
                    SubdivisionID == other.SubdivisionID &&
                    EqualityComparer<Subdivision?>.Default.Equals(Subdivision, other.Subdivision) &&
                    Latitude == other.Latitude &&
@@ -79,7 +76,6 @@ namespace Web.Server.Entities
             hash.Add(LastUpdate);
             hash.Add(BeaconID);
             hash.Add(Beacon);
-            hash.Add(Direction);
             hash.Add(SubdivisionID);
             hash.Add(Subdivision);
             hash.Add(Latitude);

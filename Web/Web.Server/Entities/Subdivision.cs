@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Web.Server.Enums;
 
 namespace Web.Server.Entities
 {
@@ -23,6 +24,12 @@ namespace Web.Server.Entities
 
         [Required]
         public string Name { get; set; }
+
+        /// <summary>
+        /// The directions trains are shown to travel in, as in the railroad's timetable.
+        /// </summary>
+        [Required]
+        public TimetableDirection TimetableDirection { get; set; } = TimetableDirection.NorthSouth;
 
         /// <summary>
         /// Comma or line-separated list of Address IDs that are considered local trains in this subdivision.
@@ -57,6 +64,7 @@ namespace Web.Server.Entities
                    EqualityComparer<Railroad>.Default.Equals(Railroad, other.Railroad) &&
                    DpuCapable == other.DpuCapable &&
                    Name == other.Name &&
+                   TimetableDirection == other.TimetableDirection &&
                    LocalTrainAddressIDs == other.LocalTrainAddressIDs &&
                    BeaconRailroads.SequenceEqual(other.BeaconRailroads); // Custom comparer that works.
         }

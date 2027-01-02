@@ -15,7 +15,11 @@ namespace Web.Server.DTOs
         public double Latitude { get; set; }
         public double Longitude { get; set; }
         public double Milepost { get; set; }
+        /// <summary>The timetable direction, N, S, E or W, shown as text. Null when it is not known.</summary>
         public string? Direction { get; set; }
+
+        /// <summary>The compass bearing of the track, 0 to 359, for drawing the arrow. Null when <see cref="Direction"/> is.</summary>
+        public int? Heading { get; set; }
         public bool? Moving { get; set; }
         public bool IsLocal { get; set; }
         public string CreatedAt { get; set; } = string.Empty;

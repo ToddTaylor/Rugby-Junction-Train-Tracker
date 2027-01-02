@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, Fragment } from 'react';
-import { AdminBeaconRailroad, CreateBeaconRailroad, UpdateBeaconRailroad, Direction } from '../types/AdminBeaconRailroad';
+import { AdminBeaconRailroad, CreateBeaconRailroad, UpdateBeaconRailroad } from '../types/AdminBeaconRailroad';
 import { AdminBeacon } from '../types/AdminBeacon';
 import { Subdivision } from '../types/Subdivision';
 import { getBeaconRailroads, createBeaconRailroad, updateBeaconRailroad, deleteBeaconRailroad, setBeaconRailroadEnabled } from '../api/beaconRailroads';
@@ -23,7 +23,6 @@ import { compareCoordinates, formatSeparation } from '../utils/beaconCoordinates
 type SortField = 'beaconName' | 'subdivisionName' | 'railroadName' | 'milepost';
 type SortDirection = 'asc' | 'desc' | null;
 
-const DIRECTION_OPTIONS: Direction[] = ['All', 'NorthSouth', 'EastWest', 'NortheastSouthwest', 'NorthwestSoutheast'];
 
 /**
  * Validates the optional telemetryStaleHoursOverride value.
@@ -196,7 +195,6 @@ const AdminBeaconRailroads = () => {
     milepost: 0,
     multipleTracks: false,
     online: true,
-    direction: 'All',
     telemetryStaleHoursOverride: null
   });
   // Subdivision ID of the row this entry mirrors coordinates from, or null when the coordinates
@@ -386,7 +384,6 @@ const AdminBeaconRailroads = () => {
       milepost: 0,
       multipleTracks: false,
       online: true,
-      direction: 'All',
       telemetryStaleHoursOverride: null
     });
     setError(undefined);
@@ -405,7 +402,6 @@ const AdminBeaconRailroads = () => {
       milepost: beaconRailroad.milepost,
       multipleTracks: beaconRailroad.multipleTracks,
       online: beaconRailroad.online,
-      direction: beaconRailroad.direction,
       telemetryStaleHoursOverride: beaconRailroad.telemetryStaleHoursOverride ?? null
     });
     setError(undefined);
@@ -433,7 +429,6 @@ const AdminBeaconRailroads = () => {
       milepost: 0,
       multipleTracks: sibling.multipleTracks,
       online: true,
-      direction: 'All',
       telemetryStaleHoursOverride: null
     });
     setError(undefined);
@@ -546,23 +541,13 @@ const AdminBeaconRailroads = () => {
     }
   };
 
-  const formatDirection = (direction: Direction) => {
-    switch (direction) {
-      case 'NorthSouth': return 'North-South';
-      case 'EastWest': return 'East-West';
-      case 'NortheastSouthwest': return 'Northeast-Southwest';
-      case 'NorthwestSoutheast': return 'Northwest-Southeast';
-      default: return direction;
-    }
-  };
-
   if (loading) return <div className="admin-loading">Loading...</div>;
 
   return (
     <div className="admin-beacon-railroads admin-page admin-page--wide">
       <AdminPageHeader
         title="Beacon Railroads"
-        description="Configure beacon to subdivision mappings and directional metadata."
+        description="Configure beacon to subdivision mappings."
       />
 
       <div className="admin-controls">
@@ -612,7 +597,6 @@ const AdminBeaconRailroads = () => {
               <th className="sortable" onClick={() => handleSort('milepost')}>
                 Milepost {getSortIcon('milepost')}
               </th>
-              <th>Direction</th>
               <th>Multi-Track</th>
               <th>Actions</th>
             </tr>
@@ -626,7 +610,7 @@ const AdminBeaconRailroads = () => {
               return (
               <Fragment key={group.beaconID}>
                 <tr className="group-head">
-                  <td colSpan={7}>
+                  <td colSpan={6}>
                     <div className="group-title">
                       <span className="name">{group.beaconName}</span>
                       <span className={`count${multipleSubdivisions ? ' multi' : ''}`}>
@@ -662,7 +646,6 @@ const AdminBeaconRailroads = () => {
                   </span>
                 </td>
                 <td>{br.milepost.toFixed(1)}</td>
-                <td>{formatDirection(br.direction)}</td>
                 <td>{br.multipleTracks ? 'Yes' : 'No'}</td>
                 <td className="actions-cell">
                   {isAdmin && (
@@ -883,22 +866,6 @@ const AdminBeaconRailroads = () => {
                     placeholder="123.4"
                     disabled={!canEditStructuralFields}
                   />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="direction">Direction *</label>
-                  <select
-                    id="direction"
-                    value={formData.direction}
-                    onChange={(e) => setFormData({ ...formData, direction: e.target.value as Direction })}
-                    disabled={!canEditStructuralFields}
-                  >
-                    {DIRECTION_OPTIONS.map(dir => (
-                      <option key={dir} value={dir}>
-                        {formatDirection(dir)}
-                      </option>
-                    ))}
-                  </select>
                 </div>
               </div>
 

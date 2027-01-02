@@ -65,12 +65,12 @@ const Html: React.FC<{ html: string | HTMLElement | false | undefined; x?: numbe
 );
 
 function legendSections(mapTheme: MapTheme, trainColor: TrainColor): { title: string; intro?: string; rows: LegendRow[] }[] {
-    const train = (direction: string | null, moving?: boolean, options: { local?: boolean; trackColor?: string; brightness?: number; x?: number } = {}) => (
-        <Html x={options.x} html={createTelemetryIcon(direction, moving, options.local, mapTheme, options.brightness ?? 1, options.trackColor, PIN_SIZE).options.html} />
+    const train = (rotation: number | null, moving?: boolean, options: { local?: boolean; trackColor?: string; brightness?: number; x?: number } = {}) => (
+        <Html x={options.x} html={createTelemetryIcon(rotation, moving, options.local, mapTheme, options.brightness ?? 1, options.trackColor, PIN_SIZE).options.html} />
     );
     const unheard = (options: Partial<UnheardTrainIconOptions> = {}, x?: number) => (
         <Html x={x} html={createUnheardTrainIcon({
-            kind: 'segment', directions: ['E'], count: 1, dimmed: false, isLocal: false, trainColor, mapTheme, size: PIN_SIZE, ...options
+            kind: 'segment', rotations: [90], count: 1, dimmed: false, isLocal: false, trainColor, mapTheme, size: PIN_SIZE, ...options
         }).options.html} />
     );
     const unheardColor = TRAIN_COLORS[trainColor][mapTheme];
@@ -95,16 +95,16 @@ function legendSections(mapTheme: MapTheme, trainColor: TrainColor): { title: st
         {
             title: 'Trains at an antenna',
             rows: [
-                [train('N', true), 'Moving', 'The arrow is the train’s direction.'],
-                [train('N', false), 'Not moving'],
-                [train('N'), 'Movement not known'],
+                [train(0, true), 'Moving', 'The arrow follows the track. Tap the train for its timetable direction.'],
+                [train(0, false), 'Not moving'],
+                [train(0), 'Movement not known'],
                 [train(null, true), 'Direction not known', 'The color still shows whether it is moving.'],
                 [
-                    <>{train('N', true, { x: 0 })}{train('N', true, { brightness: 0.6, x: 28 })}{train('N', true, { brightness: 0.35, x: 56 })}</>,
+                    <>{train(0, true, { x: 0 })}{train(0, true, { brightness: 0.6, x: 28 })}{train(0, true, { brightness: 0.35, x: 56 })}</>,
                     'Fading', 'Not detected lately. The pin is removed after 5 minutes at most.'
                 ],
-                [train('N', true, { trackColor: '#4fc3f7' }), 'A train you are tracking'],
-                [train('N', true, { local: true }), 'A local train'],
+                [train(0, true, { trackColor: '#4fc3f7' }), 'A train you are tracking'],
+                [train(0, true, { local: true }), 'A local train'],
             ],
         },
         {
@@ -112,7 +112,7 @@ function legendSections(mapTheme: MapTheme, trainColor: TrainColor): { title: st
             intro: 'A dashed pin means the train’s exact location is not known.',
             rows: [
                 [<>{litTrack()}{unheard()}</>, 'Somewhere on the lit track', 'The pin marks the track, not the train’s position.'],
-                [<>{litTrack()}{unheard({ directions: ['N', 'S'], count: 2 })}</>, 'More than one train', 'Tap to list them.'],
+                [<>{litTrack()}{unheard({ rotations: [0, 180], count: 2 })}</>, 'More than one train', 'Tap to list them.'],
                 [<>{litTrack(0.4)}{unheard({ dimmed: true })}</>, 'Dimmed', 'It may have stopped: it is overdue, or was not moving when last detected.'],
                 [
                     <><svg viewBox="0 0 84 40"><path d="M4 20H80" stroke={unheardColor} strokeWidth="6" strokeDasharray="12 9" /></svg>{unheard()}</>,
